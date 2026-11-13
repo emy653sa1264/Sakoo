@@ -586,6 +586,9 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused)"
+          },
           "401": {
             "description": "UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer."
           },
@@ -603,6 +606,9 @@
           },
           "429": {
             "description": "DOCUMENT_UPLOAD_LIMIT: 30 requests per hour, or 30 uploads waiting (Retry-After header when time based)"
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper)"
           }
         },
         "summary": "Create a document row and a 5-minute presigned upload for it",
@@ -636,6 +642,9 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused)"
+          },
           "401": {
             "description": "UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer."
           },
@@ -646,10 +655,13 @@
             "description": "DOCUMENT_NOT_FOUND (unknown id or another user's document: indistinguishable)"
           },
           "409": {
-            "description": "DOCUMENT_NOT_UPLOADED (no object in storage yet) | DOCUMENT_LOCKED (approved document on an approved account would be replaced, or the document was rejected by staff)"
+            "description": "DOCUMENT_NOT_UPLOADED (no object in storage yet) | DOCUMENT_LOCKED (approved document on an approved account would be replaced, or the document was rejected by staff) | DOCUMENT_UPLOAD_EXPIRED (more than 1 hour since upload-url: request a new one)"
           },
           "422": {
             "description": "DOCUMENT_CONTENT_INVALID (content does not match the declared type: the object is deleted) | DOCUMENT_TOO_LARGE (stored object above the limit or the declared size: deleted)"
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper)"
           }
         },
         "summary": "Verify the uploaded file (size and content sniff) and mark it uploaded; idempotent",
@@ -676,11 +688,17 @@
               }
             }
           },
+          "400": {
+            "description": "VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused)"
+          },
           "401": {
             "description": "UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer."
           },
           "403": {
             "description": "FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web)"
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper)"
           }
         },
         "summary": "My documents (no URLs, no storage keys)",
@@ -707,6 +725,9 @@
           "204": {
             "description": ""
           },
+          "400": {
+            "description": "VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused)"
+          },
           "401": {
             "description": "UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer."
           },
@@ -718,6 +739,9 @@
           },
           "409": {
             "description": "DOCUMENT_LOCKED (approved documents cannot be deleted by the user)"
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper)"
           }
         },
         "summary": "Delete one of my documents and its file (never an approved one)",
@@ -1211,12 +1235,8 @@
           "status": {
             "type": "string",
             "enum": [
-              "pending_upload",
               "uploaded",
-              "rejected_content",
-              "approved",
-              "rejected",
-              "replaced"
+              "approved"
             ]
           }
         },
@@ -1250,12 +1270,9 @@
           "status": {
             "type": "string",
             "enum": [
-              "pending_upload",
               "uploaded",
-              "rejected_content",
               "approved",
-              "rejected",
-              "replaced"
+              "rejected"
             ]
           },
           "rejectReason": {

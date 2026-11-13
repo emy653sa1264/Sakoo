@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
+  CopyObjectCommand,
   CreateBucketCommand,
   DeleteObjectCommand,
   GetObjectCommand,
@@ -21,7 +22,7 @@ const MAX_EXPIRY = 300;
 const OP_TIMEOUT_MS = 2000;
 const SNIFF_BYTES = 4096;
 const USER_ID = /^[a-f0-9]{24}$/;
-const KEY_SHAPE = /^docs\/([a-f0-9]{24})\/[0-9a-f-]{36}\.(jpg|png|pdf)$/;
+const KEY_SHAPE = /^docs\/([a-f0-9]{24})\/(final\/)?[0-9a-f-]{36}\.(jpg|png|pdf)$/;
 const EXT_MIME: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf' };
 
 export function createS3Client(env: Pick<Env, 'S3_ENDPOINT' | 'S3_ACCESS_KEY' | 'S3_SECRET_KEY' | 'S3_REGION' | 'S3_FORCE_PATH_STYLE'>): S3Client {
@@ -87,10 +88,15 @@ export class StorageService {
   }
 
   /** Keys are always server-generated; never build one from client input. */
-  static newObjectKey(userId: string, ext: string): string {
+  static newObjectKey(userId: string, ext: string, final = false): string {
     if (!USER_ID.test(userId)) throw new Error('invalid user id for object key');
     if (!Object.prototype.hasOwnProperty.call(EXT_MIME, ext)) throw new Error('invalid extension for object key');
-    return `docs/${userId}/${randomUUID()}.${ext}`;
+    return `docs/${userId}/${final ? 'final/' : ''}${randomUUID()}.${ext}`;
+  }
+
+  /** Final keys (`docs/{uid}/final/...`) are written only by copy(); a presigned upload may never target one. */
+  static isFinalKey(key: string): boolean {
+    return KEY_SHAPE.exec(key)?.[2] !== undefined;
   }
 
   /** Throws FORBIDDEN unless the key has exactly the server-generated shape AND belongs to this user. */
@@ -135,8 +141,9 @@ export class StorageService {
     opts: { maxBytes: number; contentType: string; expiresSeconds?: number },
   ): Promise<{ url: string; fields: Record<string, string> }> {
     if (!Number.isInteger(opts.maxBytes) || opts.maxBytes < 1) throw new Error('maxBytes must be a positive integer');
-    const ext = KEY_SHAPE.exec(key)?.[2];
-    if (!ext) throw new Error('invalid object key shape');
+    const m = KEY_SHAPE.exec(key);
+    const ext = m?.[3];
+    if (!ext || m?.[2]) throw new Error('invalid object key shape');
     if (EXT_MIME[ext] !== opts.contentType) throw new Error('content type not allowed for this key');
     const expires = Math.min(Math.max(Math.floor(opts.expiresSeconds ?? MAX_EXPIRY), 1), MAX_EXPIRY);
     await this.ensureBucket();
@@ -154,6 +161,18 @@ export class StorageService {
     } catch (err) {
       throw this.unavailable(err);
     }
+  }
+
+  /**
+   * Server-side copy inside the private bucket (no ACL). Source and destination must both be well-formed keys of
+   * the same owner; a missing source is a typed 404 AppError.
+   */
+  async copy(srcKey: string, destKey: string): Promise<void> {
+    const s = KEY_SHAPE.exec(srcKey);
+    const d = KEY_SHAPE.exec(destKey);
+    if (!s || !d || s[1] !== d[1] || srcKey === destKey) throw new Error('invalid copy keys');
+    await this.ensureBucket();
+    await this.send(new CopyObjectCommand({ Bucket: this.bucket, Key: destKey, CopySource: `${this.bucket}/${srcKey}` }));
   }
 
   async head(key: string): Promise<{ size: number; contentType?: string } | null> {

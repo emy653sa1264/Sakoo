@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsInt, IsString, MaxLength, Min, MinLength } from 'class-validator';
 import { z } from 'zod';
 import { DOCUMENT_TYPES, type DocumentType } from './document-requirements';
-import { DOCUMENT_STATUSES } from './document.schema';
+export const LISTED_STATUSES = ['uploaded', 'approved', 'rejected'] as const;
 
 export class UploadUrlRequest {
   @ApiProperty({ enum: DOCUMENT_TYPES }) @IsIn(DOCUMENT_TYPES) type!: DocumentType;
@@ -34,14 +34,14 @@ export class UploadUrlResponseDto {
 export class DocumentSummaryDto {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: DOCUMENT_TYPES }) type!: DocumentType;
-  @ApiProperty({ enum: DOCUMENT_STATUSES }) status!: string;
+  @ApiProperty({ enum: LISTED_STATUSES }) status!: string;
   @ApiPropertyOptional({ description: 'Present only for a document rejected by staff.' }) rejectReason?: string;
 }
 
 export class DocumentCompletedDto {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: DOCUMENT_TYPES }) type!: DocumentType;
-  @ApiProperty({ enum: DOCUMENT_STATUSES }) status!: string;
+  @ApiProperty({ enum: ['uploaded', 'approved'] }) status!: string;
 }
 
 // Runtime shape guards: a response can only ever carry exactly these keys (no storage key, size, mime, owner...).
@@ -52,11 +52,11 @@ export const uploadUrlResponseSchema = z.strictObject({
 export const documentSummarySchema = z.strictObject({
   id: z.string().min(1),
   type: z.enum(DOCUMENT_TYPES),
-  status: z.enum(DOCUMENT_STATUSES),
+  status: z.enum(LISTED_STATUSES),
   rejectReason: z.string().optional(),
 });
 export const documentCompletedSchema = z.strictObject({
   id: z.string().min(1),
   type: z.enum(DOCUMENT_TYPES),
-  status: z.enum(DOCUMENT_STATUSES),
+  status: z.enum(['uploaded', 'approved']),
 });

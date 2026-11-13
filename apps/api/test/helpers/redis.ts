@@ -15,7 +15,7 @@ import { repoEnvValue, requireEnv } from './env';
  *  - cleanTestKeys() refuses to run without our sentinel and only touches the app prefixes below.
  */
 export const SENTINEL = 'sakko:itest:owner';
-export const APP_PREFIXES = ['sess:', 'user_sessions:', 'rl:', 'otp:'] as const;
+export const APP_PREFIXES = ['sess:', 'user_sessions:', 'rl:', 'otp:', 'lock:'] as const;
 const SENTINEL_VALUE_PREFIX = 'sakko-itest:';
 
 /** Dedicated db index per spec file. */

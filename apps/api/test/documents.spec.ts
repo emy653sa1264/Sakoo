@@ -15,12 +15,23 @@ function build(role: Role = 'student', limits = DEFAULT_DOCUMENT_LIMITS) {
     sniff: jest.fn(),
     delete: jest.fn(async (k: string) => void calls.push(`delete:${k}`)),
   };
-  const rows: { _id: Types.ObjectId; key: string; status: string; createdAt: Date }[] = [];
+  const rows: { _id: Types.ObjectId; userId: Types.ObjectId; key: string; status: string; createdAt: Date; cleanupKeys?: string[] }[] = [];
   const model = {
     exists: jest.fn(async () => null),
     countDocuments: jest.fn(async () => 0),
     create: jest.fn(async (d: object) => ({ _id: new Types.ObjectId(), ...d })),
-    find: jest.fn(() => ({ limit: () => ({ lean: async () => rows.filter((r) => r.status === 'pending_upload') }) })),
+    find: jest.fn(() => ({ limit: () => ({ lean: async () => rows.filter((r) => r.cleanupKeys?.length) }) })),
+    updateOne: jest.fn(async (q: { _id: Types.ObjectId }, u: { $unset?: object }) => {
+      const r = rows.find((x) => x._id.equals(q._id));
+      if (r && u.$unset) delete r.cleanupKeys;
+      return { modifiedCount: r ? 1 : 0 };
+    }),
+    collection: {
+      // stands in for the atomic pending_upload -> purging claim (pipeline update)
+      updateMany: jest.fn(async (q: { createdAt: { $lt: Date } }) => {
+        for (const r of rows) if (r.status === 'pending_upload' && r.createdAt < q.createdAt.$lt) Object.assign(r, { status: 'purging', cleanupKeys: [r.key] });
+      }),
+    },
     deleteOne: jest.fn(async (q: { _id: Types.ObjectId }) => {
       const i = rows.findIndex((r) => r._id.equals(q._id));
       if (i >= 0) rows.splice(i, 1);
@@ -89,27 +100,39 @@ describe('DocumentsService.createUploadUrl validation (fakes)', () => {
   });
 });
 
+const K1 = `docs/${UID}/0b9a3c1e-5d2f-4a77-9c10-3e8f6a2b7d41.jpg`;
+const K2 = `docs/${UID}/1b9a3c1e-5d2f-4a77-9c10-3e8f6a2b7d41.jpg`;
+
 describe('DocumentsService.purgeStalePending (fakes)', () => {
-  it('deletes the object then the row for each stale pending row; passes the 24 h cutoff to the query', async () => {
+  it('claims stale pending rows (1 h cutoff), deletes their object, then the row; fresh rows are untouched', async () => {
     const { svc, model, storage, rows, calls } = build();
-    const id = new Types.ObjectId();
-    rows.push({ _id: id, key: `docs/${UID}/k1.jpg`, status: 'pending_upload', createdAt: new Date(0) });
     const now = new Date('2026-11-13T12:00:00Z');
+    rows.push({ _id: new Types.ObjectId(), userId: new Types.ObjectId(UID), key: K1, status: 'pending_upload', createdAt: new Date(now.getTime() - STALE_PENDING_MS - 1) });
+    rows.push({ _id: new Types.ObjectId(), userId: new Types.ObjectId(UID), key: K2, status: 'pending_upload', createdAt: new Date(now.getTime() - 60_000) });
     expect(await svc.purgeStalePending(now)).toEqual({ purged: 1, failed: 0 });
-    expect(calls).toEqual([`delete:docs/${UID}/k1.jpg`]);
-    expect(rows).toHaveLength(0);
-    const q = (model.find.mock.calls[0] as unknown as [{ status: string; createdAt: { $lt: Date } }])[0];
+    expect(calls).toEqual([`delete:${K1}`]);
+    expect(rows.map((r) => r.key)).toEqual([K2]);
+    const q = (model.collection.updateMany.mock.calls[0] as unknown as [{ status: string; createdAt: { $lt: Date } }])[0];
     expect(q.status).toBe('pending_upload');
     expect(q.createdAt.$lt.getTime()).toBe(now.getTime() - STALE_PENDING_MS);
     expect(storage.delete).toHaveBeenCalledTimes(1);
   });
-  it('keeps the row when the storage delete fails and counts it', async () => {
+  it("refuses to delete a key that is not the owner's (shape and ownership asserted) and counts it failed", async () => {
     const { svc, storage, rows } = build();
-    rows.push({ _id: new Types.ObjectId(), key: `docs/${UID}/k2.jpg`, status: 'pending_upload', createdAt: new Date(0) });
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    rows.push({ _id: new Types.ObjectId(), userId: new Types.ObjectId(UID), key: `docs/${'b'.repeat(24)}/x.jpg`, status: 'pending_upload', createdAt: new Date(0) });
+    expect(await svc.purgeStalePending()).toEqual({ purged: 0, failed: 1 });
+    expect(storage.delete).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+  it('keeps the claimed row when the storage delete fails and counts it', async () => {
+    const { svc, storage, rows } = build();
+    rows.push({ _id: new Types.ObjectId(), userId: new Types.ObjectId(UID), key: K2, status: 'pending_upload', createdAt: new Date(0) });
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     storage.delete.mockRejectedValueOnce(new Error('endpoint http://secret'));
     expect(await svc.purgeStalePending()).toEqual({ purged: 0, failed: 1 });
     expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe('purging'); // claimed, retried by the next run
     expect(JSON.stringify(warn.mock.calls)).not.toContain('secret'); // the error message is never logged
     warn.mockRestore();
   });

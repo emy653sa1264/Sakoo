@@ -8,6 +8,8 @@ import { DocumentsService } from './documents.service';
 
 const authDocs = () =>
   applyDecorators(
+    ApiResponse({ status: 400, description: 'VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused)' }),
+    ApiResponse({ status: 503, description: 'SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper)' }),
     ApiResponse({
       status: 401,
       description:
@@ -54,7 +56,7 @@ export class DocumentsController {
   @idParam()
   @authDocs()
   @notFoundDoc()
-  @ApiResponse({ status: 409, description: 'DOCUMENT_NOT_UPLOADED (no object in storage yet) | DOCUMENT_LOCKED (approved document on an approved account would be replaced, or the document was rejected by staff)' })
+  @ApiResponse({ status: 409, description: 'DOCUMENT_NOT_UPLOADED (no object in storage yet) | DOCUMENT_LOCKED (approved document on an approved account would be replaced, or the document was rejected by staff) | DOCUMENT_UPLOAD_EXPIRED (more than 1 hour since upload-url: request a new one)' })
   @ApiResponse({ status: 422, description: 'DOCUMENT_CONTENT_INVALID (content does not match the declared type: the object is deleted) | DOCUMENT_TOO_LARGE (stored object above the limit or the declared size: deleted)' })
   complete(@RequestOwner() owner: Owner, @Req() req: AuthedRequest, @Param('id') id: string): Promise<DocumentCompletedDto> {
     return this.documents.complete(this.who(owner, req), id);

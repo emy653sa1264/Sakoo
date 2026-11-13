@@ -54,6 +54,20 @@ describe('StorageService.newObjectKey / assertOwnKey', () => {
     expect(() => StorageService.assertOwnKey(`docs/${UID}/${U1}.html`, UID)).toThrow();
     expect(() => StorageService.assertOwnKey(`docs/${UID}/${U1}.jpg/x`, UID)).toThrow();
   });
+  it('final keys: docs/{uid}/final/{uuid}.{ext}, distinct shape, still strictly owner-checked', () => {
+    const f = StorageService.newObjectKey(UID, 'png', true);
+    expect(f).toMatch(new RegExp(`^docs/${UID}/final/[0-9a-f-]{36}\.png$`));
+    expect(StorageService.isFinalKey(f)).toBe(true);
+    expect(StorageService.isFinalKey(KEY)).toBe(false);
+    expect(() => StorageService.assertOwnKey(f, UID)).not.toThrow();
+    expect(() => StorageService.assertOwnKey(f, 'b'.repeat(24))).toThrow();
+    expect(() => StorageService.assertOwnKey(`docs/${UID}/final/final/${U1}.jpg`, UID)).toThrow();
+    expect(() => StorageService.assertOwnKey(`docs/${UID}/finalx/${U1}.jpg`, UID)).toThrow();
+  });
+  it('a final key can never be used as an upload target', async () => {
+    const { svc } = make(async () => ({}));
+    await expect(svc.createUploadTarget(StorageService.newObjectKey(UID, 'jpg', true), { maxBytes: 10, contentType: 'image/jpeg' })).rejects.toThrow();
+  });
   it('assertOwnPrefix checks the prefix only', () => {
     expect(() => StorageService.assertOwnPrefix(`docs/${UID}/anything`, UID)).not.toThrow();
     expect(() => StorageService.assertOwnPrefix(`docs/${'b'.repeat(24)}/x`, UID)).toThrow();
@@ -266,6 +280,21 @@ describe('StorageService I/O (mocked client)', () => {
     await expect(svc.delete('gone')).resolves.toBeUndefined();
     const del = send.mock.calls.map((c) => c[0] as unknown as { constructor: { name: string }; input: { Key: string } });
     expect(del.find((c) => c.constructor.name === 'DeleteObjectCommand')?.input.Key).toBe('docs/x');
+  });
+
+  it('copy issues a server-side CopyObject within the bucket, with no ACL; 404 source is a typed not-found', async () => {
+    const { svc, send } = make(async (cmd) => {
+      if (cmd.constructor.name === 'CopyObjectCommand' && (cmd.input as { Key: string }).Key.includes('1111')) throw named('NoSuchKey', 404);
+      return {};
+    });
+    await svc.copy(KEY, `docs/${UID}/final/${U1}.jpg`);
+    const c = send.mock.calls.map((x) => x[0] as unknown as { constructor: { name: string }; input: Record<string, string> }).find((x) => x.constructor.name === 'CopyObjectCommand')!;
+    expect(c.input.Key).toBe(`docs/${UID}/final/${U1}.jpg`);
+    expect(c.input.CopySource).toMatch(/^[^/]+\/docs\/a1b2c3d4e5f6a1b2c3d4e5f6\/0b9a3c1e-5d2f-4a77-9c10-3e8f6a2b7d41\.jpg$/);
+    expect(c.input.ACL).toBeUndefined();
+    await expect(svc.copy(KEY, `docs/${UID}/final/11111111-1111-4111-8111-111111111111.jpg`)).rejects.toMatchObject({ status: 404 });
+    await expect(svc.copy(`../x`, `docs/${UID}/final/${U1}.jpg`)).rejects.toThrow();
+    await expect(svc.copy(KEY, KEY)).rejects.toThrow();
   });
 
   it.each(['head', 'sniff', 'delete', 'ensureBucket'] as const)(

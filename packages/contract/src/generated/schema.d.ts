@@ -558,14 +558,14 @@ export interface components {
             /** @enum {string} */
             type: "profile_photo" | "national_card" | "coaching_certificate" | "education_certificate" | "club_license" | "club_stamp" | "establishment_notice" | "representative_letter" | "referee_certificate" | "other";
             /** @enum {string} */
-            status: "pending_upload" | "uploaded" | "rejected_content" | "approved" | "rejected" | "replaced";
+            status: "uploaded" | "approved";
         };
         DocumentSummaryDto: {
             id: string;
             /** @enum {string} */
             type: "profile_photo" | "national_card" | "coaching_certificate" | "education_certificate" | "club_license" | "club_stamp" | "establishment_notice" | "representative_letter" | "referee_certificate" | "other";
             /** @enum {string} */
-            status: "pending_upload" | "uploaded" | "rejected_content" | "approved" | "rejected" | "replaced";
+            status: "uploaded" | "approved" | "rejected";
             /** @description Present only for a document rejected by staff. */
             rejectReason?: string;
         };
@@ -1207,6 +1207,13 @@ export interface operations {
                     "application/json": components["schemas"]["UploadUrlResponseDto"];
                 };
             };
+            /** @description VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer. */
             401: {
                 headers: {
@@ -1249,6 +1256,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     completeDocumentUpload: {
@@ -1271,6 +1285,13 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentCompletedDto"];
                 };
             };
+            /** @description VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer. */
             401: {
                 headers: {
@@ -1292,7 +1313,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description DOCUMENT_NOT_UPLOADED (no object in storage yet) | DOCUMENT_LOCKED (approved document on an approved account would be replaced, or the document was rejected by staff) */
+            /** @description DOCUMENT_NOT_UPLOADED (no object in storage yet) | DOCUMENT_LOCKED (approved document on an approved account would be replaced, or the document was rejected by staff) | DOCUMENT_UPLOAD_EXPIRED (more than 1 hour since upload-url: request a new one) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1301,6 +1322,13 @@ export interface operations {
             };
             /** @description DOCUMENT_CONTENT_INVALID (content does not match the declared type: the object is deleted) | DOCUMENT_TOO_LARGE (stored object above the limit or the declared size: deleted) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1325,6 +1353,13 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentSummaryDto"][];
                 };
             };
+            /** @description VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer. */
             401: {
                 headers: {
@@ -1334,6 +1369,13 @@ export interface operations {
             };
             /** @description FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1354,6 +1396,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused) */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1382,6 +1431,13 @@ export interface operations {
             };
             /** @description DOCUMENT_LOCKED (approved documents cannot be deleted by the user) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

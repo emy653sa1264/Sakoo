@@ -19,13 +19,14 @@ import { configureApp } from '../src/configure-app';
 import { requiredDocuments, type DocumentType } from '../src/documents/document-requirements';
 import { DocumentRecord } from '../src/documents/document.schema';
 import { DocumentsModule } from '../src/documents/documents.module';
-import { DocumentsService, MAX_PENDING_PER_USER, UPLOAD_URL_LIMIT } from '../src/documents/documents.service';
+import { DocumentsService, MAX_PENDING_PER_USER, STALE_PENDING_MS, UPLOAD_URL_LIMIT } from '../src/documents/documents.service';
+import { DocumentsSweeper, SWEEP_LOCK_KEY } from '../src/documents/documents.sweeper';
 import { RedisModule } from '../src/redis/redis.module';
 import { REDIS } from '../src/redis/redis.token';
 import { SettingsService } from '../src/settings/settings.service';
 import { DEFAULT_DOCUMENT_LIMITS } from '../src/settings/defaults';
 import { StorageModule } from '../src/storage/storage.module';
-import { StorageService } from '../src/storage/storage.service';
+import { StorageService, StorageUnavailableError } from '../src/storage/storage.service';
 import type { AccountStatus, Role } from '../src/users/account-status';
 import { UsersService } from '../src/users/users.service';
 import { loadTestEnv } from './helpers/env';
@@ -63,6 +64,7 @@ describe('Documents (real Mongo + Redis + MinIO, full HTTP stack)', () => {
   let audit: AuditService;
   let storage: StorageService;
   let docs: DocumentsService;
+  let sweeper: DocumentsSweeper;
   let settings: SettingsService;
   let model: Model<DocumentRecord>;
   let adminRedis: Redis;
@@ -140,6 +142,7 @@ describe('Documents (real Mongo + Redis + MinIO, full HTTP stack)', () => {
     audit = app.get(AuditService);
     storage = app.get(StorageService);
     docs = app.get(DocumentsService);
+    sweeper = app.get(DocumentsSweeper);
     settings = app.get(SettingsService);
     model = app.get(getModelToken(DocumentRecord.name));
     await model.init();
@@ -191,7 +194,7 @@ describe('Documents (real Mongo + Redis + MinIO, full HTTP stack)', () => {
       }
       // the object lives under the owner's prefix and is never revealed to the client
       const row = await model.findById(ids[required[0]]).lean();
-      expect(row!.key).toMatch(new RegExp(`^docs/${u.id}/[0-9a-f-]{36}\\.(jpg|png|pdf)$`));
+      expect(row!.key).toMatch(new RegExp(`^docs/${u.id}/final/[0-9a-f-]{36}\\.(jpg|png|pdf)$`));
       expect(JSON.stringify(l.body)).not.toContain(row!.key);
     });
 
@@ -622,6 +625,212 @@ describe('Documents (real Mongo + Redis + MinIO, full HTTP stack)', () => {
       expect(await model.findById(id).lean()).not.toBeNull();
       expect((await docs.purgeStalePending()).failed).toBe(0);
       expect(await model.findById(id).lean()).toBeNull();
+    });
+  });
+
+  describe('fix round 1', () => {
+    const ago = (ms: number) => new Date(Date.now() - ms);
+    const backdate = (id: string, ms: number) => model.collection.updateOne({ _id: new Types.ObjectId(id) }, { $set: { createdAt: ago(ms) } });
+    const live = async (userId: string, type: string) =>
+      (await model.find({ userId: new Types.ObjectId(userId), type, status: { $in: ['uploaded', 'approved'] } } as never).lean()) as unknown as { _id: Types.ObjectId; key: string }[];
+    const down = () => jest.spyOn(StorageService.prototype, 'delete').mockRejectedValueOnce(new StorageUnavailableError());
+
+    it('out-of-order completion: complete B then A leaves exactly one live row (the last completer) and one final object', async () => {
+      const u = await mk('student');
+      const auth = reg(u);
+      const a = await stage(auth, 'profile_photo', JPEG, 'image/jpeg');
+      const b = await stage(auth, 'profile_photo', PNG, 'image/png');
+      expect((await complete(auth, b)).status).toBe(200);
+      const bKey = await keyOf(b);
+      expect((await complete(auth, a)).status).toBe(200);
+      const rows = await live(u.id, 'profile_photo');
+      expect(rows.map((r) => String(r._id))).toEqual([a]);
+      expect((await model.findById(b).lean())!.status).toBe('replaced');
+      expect(await exists(bKey)).toBe(false);
+      expect((await list(auth)).body).toEqual([{ id: a, type: 'profile_photo', status: 'uploaded' }]);
+    });
+
+    it('a NEWER approved row blocks an OLDER pending complete on an approved account (no _id ordering)', async () => {
+      const u = await mk('trainer', 'pending_review');
+      const auth = await access(u);
+      const older = await stage(auth, 'national_card', JPEG, 'image/jpeg');
+      const olderUpload = await keyOf(older);
+      const key = StorageService.newObjectKey(u.id, 'jpg', true);
+      const newer = await model.create({ userId: new Types.ObjectId(u.id), type: 'national_card', status: 'approved', key, declaredMime: 'image/jpeg', declaredSize: 10, originalNameSafe: 'a' });
+      expect(String(newer._id) > older).toBe(true);
+      await users.setStatus(u.id, 'approved', admin);
+      const c = await complete(auth, older);
+      expect([c.status, c.body.code]).toEqual([409, 'DOCUMENT_LOCKED']);
+      expect(await exists(olderUpload)).toBe(false);
+      expect((await live(u.id, 'national_card')).map((r) => String(r._id))).toEqual([String(newer._id)]);
+      await model.deleteOne({ _id: newer._id });
+    });
+
+    it('parallel completes of two rows of the same (user,type) leave exactly one live row', async () => {
+      const u = await mk('student');
+      const auth = reg(u);
+      const a = await stage(auth, 'profile_photo', JPEG, 'image/jpeg');
+      const b = await stage(auth, 'profile_photo', PNG, 'image/png');
+      const rs = await Promise.all([complete(auth, a), complete(auth, b)]);
+      for (const r of rs) expect([200, 409]).toContain(r.status);
+      const rows = await live(u.id, 'profile_photo');
+      expect(rows).toHaveLength(1);
+      expect(await exists(rows[0].key)).toBe(true);
+    });
+
+    it('the partial unique index itself refuses a second live row', async () => {
+      const u = await mk('student');
+      const base = { userId: new Types.ObjectId(u.id), type: 'profile_photo', status: 'uploaded', declaredMime: 'image/jpeg', declaredSize: 1, originalNameSafe: 'a' };
+      await model.create({ ...base, key: StorageService.newObjectKey(u.id, 'jpg', true) } as never);
+      await expect(model.create({ ...base, status: 'approved', key: StorageService.newObjectKey(u.id, 'jpg', true) } as never)).rejects.toMatchObject({ code: 11000 });
+      await model.create({ ...base, status: 'rejected', key: StorageService.newObjectKey(u.id, 'jpg', true) } as never); // rejected rows are not live
+    });
+
+    it('copy-on-complete: re-POSTing to the old upload target after complete cannot change the final object', async () => {
+      const u = await mk('student');
+      const auth = reg(u);
+      const r = await upUrl(auth, { type: 'profile_photo', fileName: 'a.jpg', size: JPEG.length + 1000, mime: 'image/jpeg' });
+      expect(await put(r.body.upload, JPEG)).toBe(204);
+      const id = r.body.documentId as string;
+      const uploadKey = await keyOf(id);
+      expect((await complete(auth, id)).status).toBe(200);
+      const row = (await model.findById(id).lean())!;
+      expect(row.key).not.toBe(uploadKey);
+      expect(row.key).toMatch(/^docs\/[0-9a-f]{24}\/final\//);
+      expect(row.size).toBe(JPEG.length);
+      // attacker swaps the bytes through the still-valid presigned policy
+      const evil = Buffer.concat([JPEG.subarray(0, 20), Buffer.from('EVIL-REPLACEMENT-BYTES'.repeat(5))]);
+      await put(r.body.upload, evil);
+      const head = await storage.head(row.key);
+      expect(head!.size).toBe(row.size);
+      const dl = await fetch(await storage.createDownloadUrl(row.key));
+      expect(Buffer.from(await dl.arrayBuffer()).equals(JPEG)).toBe(true);
+      expect((await model.findById(id).lean())!.key).toBe(row.key);
+      await storage.delete(uploadKey); // test cleanup of the orphan the re-POST recreated
+    });
+
+    it('stale pending rows (> 1 h) do not count toward the cap and are purged opportunistically; fresh ones still count', async () => {
+      const u = await mk('student');
+      const mkRows = (n: number, createdAt: Date) =>
+        Array.from({ length: n }, () => ({
+          userId: new Types.ObjectId(u.id), type: 'profile_photo', status: 'pending_upload',
+          key: StorageService.newObjectKey(u.id, 'jpg'), declaredMime: 'image/jpeg', declaredSize: 10, originalNameSafe: 'a', createdAt, updatedAt: createdAt,
+        }));
+      await model.collection.insertMany(mkRows(MAX_PENDING_PER_USER, ago(STALE_PENDING_MS + 60_000)));
+      expect((await upUrl(reg(u), { type: 'profile_photo', fileName: 'a.jpg', size: 1000, mime: 'image/jpeg' })).status).toBe(201);
+      expect(await model.countDocuments({ userId: new Types.ObjectId(u.id) })).toBe(1); // 30 stale rows gone, the new one in
+      await model.collection.insertMany(mkRows(MAX_PENDING_PER_USER - 1, ago(60_000)));
+      expect((await upUrl(reg(u), { type: 'profile_photo', fileName: 'a.jpg', size: 1000, mime: 'image/jpeg' })).status).toBe(429);
+    });
+
+    it('complete on a row older than the stale window: 409 DOCUMENT_UPLOAD_EXPIRED, then the purge removes it and its object', async () => {
+      const u = await mk('student');
+      const auth = reg(u);
+      const id = await stage(auth, 'profile_photo', JPEG, 'image/jpeg');
+      const key = await keyOf(id);
+      await backdate(id, STALE_PENDING_MS + 60_000);
+      const c = await complete(auth, id);
+      expect([c.status, c.body.code, c.body.message]).toEqual([409, 'DOCUMENT_UPLOAD_EXPIRED', messages.DOCUMENT_UPLOAD_EXPIRED]);
+      await docs.purgeStalePending();
+      expect(await model.findById(id).lean()).toBeNull();
+      expect(await exists(key)).toBe(false);
+    });
+
+    it('sweeper: removes only stale pending rows and their objects; the Redis lock prevents a second run', async () => {
+      await adminRedis.unlink(SWEEP_LOCK_KEY);
+      const u = await mk('trainer');
+      const auth = reg(u);
+      const stale = await stage(auth, 'profile_photo', JPEG, 'image/jpeg');
+      const fresh = await stage(auth, 'national_card', JPEG, 'image/jpeg');
+      const done = await stage(auth, 'coaching_certificate', PDF, 'application/pdf');
+      await complete(auth, done);
+      const [staleKey, freshKey, doneKey] = [await keyOf(stale), await keyOf(fresh), await keyOf(done)];
+      await backdate(stale, STALE_PENDING_MS + 60_000);
+      await backdate(done, 5 * STALE_PENDING_MS);
+      expect(await sweeper.runOnce()).toBe(true);
+      expect(await sweeper.runOnce()).toBe(false); // lock held
+      expect(await model.findById(stale).lean()).toBeNull();
+      expect(await exists(staleKey)).toBe(false);
+      expect((await model.findById(fresh).lean())!.status).toBe('pending_upload');
+      expect(await exists(freshKey)).toBe(true);
+      expect((await model.findById(done).lean())!.status).toBe('uploaded');
+      expect(await exists(doneKey)).toBe(true);
+      await adminRedis.unlink(SWEEP_LOCK_KEY);
+    });
+
+    it('delete tombstones first: storage failure -> 503, row `deleting` (hidden everywhere, audited), the sweeper finishes it', async () => {
+      await adminRedis.unlink(SWEEP_LOCK_KEY);
+      const u = await mk('student');
+      const auth = reg(u);
+      const id = await stage(auth, 'profile_photo', JPEG, 'image/jpeg');
+      await complete(auth, id);
+      const key = await keyOf(id);
+      down();
+      const d = await del(auth, id);
+      expect([d.status, d.body.code]).toEqual([503, 'SERVICE_UNAVAILABLE']);
+      expect((await model.findById(id).lean())!.status).toBe('deleting');
+      expect(await exists(key)).toBe(true);
+      expect((await list(auth)).body).toEqual([]);
+      expect((await complete(auth, id)).status).toBe(404);
+      expect((await del(auth, id)).status).toBe(404);
+      expect(await live(u.id, 'profile_photo')).toHaveLength(0); // a tombstone is not live
+      expect(await audit.list({ action: 'document.delete', targetId: id }, { page: 1, pageSize: 5 })).toHaveLength(1);
+      expect(await sweeper.runOnce()).toBe(true);
+      await adminRedis.unlink(SWEEP_LOCK_KEY);
+      expect(await model.findById(id).lean()).toBeNull();
+      expect(await exists(key)).toBe(false);
+    });
+
+    it('invalid content with a storage outage: 503, row already `rejected_content` (never uploaded), sweeper removes the object', async () => {
+      const u = await mk('student');
+      const auth = reg(u);
+      const id = await stage(auth, 'profile_photo', TEXT, 'image/jpeg');
+      const key = await keyOf(id);
+      down();
+      const c = await complete(auth, id);
+      expect(c.status).toBe(503);
+      const row = (await model.findById(id).lean())!;
+      expect([row.status, row.cleanupKeys]).toEqual(['rejected_content', [key]]);
+      expect(await exists(key)).toBe(true);
+      expect((await list(auth)).body).toEqual([]);
+      expect((await docs.sweepCleanup()).failed).toBe(0);
+      expect(await exists(key)).toBe(false);
+      expect((await model.findById(id).lean())!.cleanupKeys).toBeUndefined();
+    });
+
+    it('complete vs purge race: a purge claiming the row mid-complete wins; no new live row, no final object, previous document untouched', async () => {
+      const u = await mk('student');
+      const auth = reg(u);
+      const prev = await stage(auth, 'profile_photo', JPEG, 'image/jpeg');
+      await complete(auth, prev);
+      const id = await stage(auth, 'profile_photo', PNG, 'image/png');
+      const realHead = StorageService.prototype.head;
+      let first = true;
+      jest.spyOn(StorageService.prototype, 'head').mockImplementation(async function (this: StorageService, k: string) {
+        const r = await realHead.call(this, k);
+        if (first) {
+          first = false;
+          await backdate(id, STALE_PENDING_MS + 60_000);
+          await docs.purgeStalePending();
+        }
+        return r;
+      });
+      const c = await complete(auth, id);
+      jest.restoreAllMocks();
+      expect([c.status, c.body.code]).toEqual([404, 'DOCUMENT_NOT_FOUND']);
+      expect(await model.findById(id).lean()).toBeNull();
+      expect((await live(u.id, 'profile_photo')).map((r) => String(r._id))).toEqual([prev]);
+      const rows = await model.find({ userId: new Types.ObjectId(u.id) }).lean();
+      expect(rows).toHaveLength(1);
+      expect(await exists(rows[0].key)).toBe(true);
+    });
+
+    it('size boundary: exactly maxBytes is accepted, maxBytes + 1 is 422', async () => {
+      const u = await mk('student');
+      const max = DEFAULT_DOCUMENT_LIMITS.profile_photo.maxBytes;
+      expect((await upUrl(reg(u), { type: 'profile_photo', fileName: 'a.jpg', size: max, mime: 'image/jpeg' })).status).toBe(201);
+      const over = await upUrl(reg(u), { type: 'profile_photo', fileName: 'a.jpg', size: max + 1, mime: 'image/jpeg' });
+      expect([over.status, over.body.code]).toEqual([422, 'DOCUMENT_TOO_LARGE']);
     });
   });
 
