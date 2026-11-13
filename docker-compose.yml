@@ -22,7 +22,8 @@ services:
     volumes:
       - redis_data:/data
   minio:
-    # Pinned release (the floating :latest tag is not reproducible). Local image label confirms this tag.
+    # Pinned release (the floating :latest tag is not reproducible).
+    # UNVERIFIED for pull availability: the tag was taken from a local image label; see docs/reports/phase0.md.
     image: minio/minio:RELEASE.2025-09-07T16-13-09Z
     command: server /data --console-address ":9001"
     environment:
