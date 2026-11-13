@@ -16,9 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      # pnpm version comes from the root package.json packageManager field.
       - uses: pnpm/action-setup@v5
-        with:
-          version: 11
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -33,14 +32,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      # pnpm version comes from the root package.json packageManager field.
       - uses: pnpm/action-setup@v5
-        with:
-          version: 11
       - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter admin typecheck
       - run: pnpm --filter admin test
       - run: pnpm --filter admin build
 
@@ -48,24 +47,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      # pnpm version comes from the root package.json packageManager field.
       - uses: pnpm/action-setup@v5
-        with:
-          version: 11
       - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @sakko/contract typecheck
+      - run: pnpm --filter @sakko/contract test
       - run: pnpm contract:generate
       - run: git diff --exit-code packages/contract
+      # Also fails on untracked generated files, which git diff ignores.
+      - run: test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
 
   tokens:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      # pnpm version comes from the root package.json packageManager field.
       - uses: pnpm/action-setup@v5
-        with:
-          version: 11
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -73,6 +74,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm tokens:build
       - run: git diff --exit-code apps design
+      - run: test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
 
   claude:
     runs-on: ubuntu-latest

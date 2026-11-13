@@ -13,9 +13,9 @@ Product docs in `docs/` are Persian and are the source of truth; `docs/CLAUDE.md
 - `.claude/agents`, `.claude/skills` project agents and skills; `scripts/` repo tooling.
 
 ## Commands
-- Install: `pnpm install`
-- Infra (Docker Desktop must be running): `pnpm dev:infra`
-- All tests: `pnpm test`; lint: `pnpm lint`
+- Install: `pnpm install`, then `cp .env.example .env` (git-ignored; adjust ports, see below)
+- Infra (Docker Desktop must be running): `pnpm dev:infra` (ports bind to 127.0.0.1 only)
+- Unit tests of api/contract/admin: `pnpm test`; plus API e2e: `pnpm test:all`; type checks: `pnpm typecheck`. No linter is configured yet.
 - API: `pnpm --filter api test`, `pnpm --filter api test:e2e`, `pnpm --filter api start:dev`, `pnpm --filter api build`
 - Admin: `pnpm --filter admin test`, `pnpm --filter admin dev`, `pnpm --filter admin build`
 - Contract: `pnpm contract:generate` (after any API DTO/route change), `pnpm --filter @sakko/contract test`
@@ -23,7 +23,7 @@ Product docs in `docs/` are Persian and are the source of truth; `docs/CLAUDE.md
 - Flutter is NOT on PATH: use `C:\flutter-sdk\bin\flutter` (run from `apps/mobile`: `pub get`, `analyze`, `test`).
 
 ## Environment gotchas
-- Host ports 27017/6379 may be held by other local projects. SAKKO uses `MONGO_PORT=27117` and `REDIS_PORT=6479` in a git-ignored `.env`, with `MONGO_URI=mongodb://localhost:27117/sakko?replicaSet=rs0&directConnection=true` (keep `directConnection=true`) and `REDIS_URL=redis://localhost:6479`.
+- Host ports 27017/6379/9000/9001 may be held by other local projects; override with `MONGO_PORT`, `REDIS_PORT`, `MINIO_PORT`, `MINIO_CONSOLE_PORT` (also when running `docker compose` directly). SAKKO uses `MONGO_PORT=27117` and `REDIS_PORT=6479` in a git-ignored `.env`, with `MONGO_URI=mongodb://localhost:27117/sakko?replicaSet=rs0&directConnection=true` (keep `directConnection=true`) and `REDIS_URL=redis://localhost:6479`.
 - pub.dev is blocked from this network. Use Flutter's mirror ONLY as per-command env vars: `PUB_HOSTED_URL=https://pub.flutter-io.cn FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn`. Never persist them in config or CI. Keep `pubspec.lock` hosted urls at `https://pub.dev` (fix them after `pub get`).
 - `corepack enable` fails with EPERM: ignore it, pnpm is already installed.
 - No global git identity: commit with `git -c user.name=sakko-dev -c user.email=dev@sakuu.ir commit`.
@@ -42,7 +42,7 @@ Product docs in `docs/` are Persian and are the source of truth; `docs/CLAUDE.md
 
 ## Conventions
 - RTL: logical Tailwind utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`); never `ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `text-right`.
-- Persian digits, Jalali dates and toman formatting live in `apps/admin/src/lib/persian.ts` and `apps/mobile/lib/core/{persian,jalali}.dart`. They must stay behaviourally identical; change both and their tests together.
+- Persian digits, Jalali dates and toman formatting live in `apps/admin/src/lib/persian.ts` and `apps/mobile/lib/core/{persian,jalali}.dart`. They must stay behaviourally identical (same shared test vectors); Tehran time is a FIXED +03:30 offset in both (no tz database; Iran has no DST since 2022). Change both and their tests together.
 - Money is integer toman, fields named with the `_toman` suffix. Never floats.
 - The backend is the sole authority for permissions; clients only hide UI. Admin auth uses HttpOnly cookies (no tokens in JS-readable storage).
 - API pattern: one Nest module per domain, DTOs with `@nestjs/swagger` decorators and an explicit `operationId` (see `apps/api/src/health`). Unit specs and e2e specs in `apps/api/test`.
