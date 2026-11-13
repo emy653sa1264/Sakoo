@@ -84,19 +84,3 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/check-claude-workspace.mjs
-
-  mobile:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/mobile
-    steps:
-      - uses: actions/checkout@v6
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      # Direct pub.dev access: this is the first real validation of the pinned pubspec.lock.
-      - run: flutter pub get --enforce-lockfile
-      - run: flutter analyze
-      - run: flutter test

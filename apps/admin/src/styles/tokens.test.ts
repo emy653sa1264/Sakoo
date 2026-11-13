@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(import.meta.dirname, '../../../..');
 const tokens = JSON.parse(readFileSync(path.join(root, 'design/tokens.json'), 'utf8'));
 const css = readFileSync(path.join(root, 'apps/admin/src/styles/tokens.css'), 'utf8');
-const dart = readFileSync(path.join(root, 'apps/mobile/lib/core/design_tokens.dart'), 'utf8');
 
 const cssPrefix: Record<string, string> = {
   color: 'color',
@@ -61,12 +60,4 @@ describe('design tokens', () => {
     },
   );
 
-  it.each(Object.entries(tokens.color).filter(([k]) => !k.startsWith('$')))(
-    'design_tokens.dart contains color %s',
-    (name, value) => {
-      const camel = 'color' + name.split('-').map((p) => p[0].toUpperCase() + p.slice(1)).join('');
-      expect(dart).toContain(camel);
-      expect(dart).toContain(`0xFF${(value as string).slice(1).toUpperCase()}`);
-    },
-  );
 });

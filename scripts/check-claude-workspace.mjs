@@ -1,6 +1,7 @@
 // Verifies the Claude workspace (CLAUDE.md, agents, skills). No deps. Run: pnpm check:claude
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,7 +29,7 @@ else {
 }
 
 // agents
-const agents = ['api-architect', 'flutter-dev', 'admin-ui-dev', 'security-reviewer', 'qa-tester', 'finance-auditor'];
+const agents = ['api-architect', 'admin-ui-dev', 'pwa-dev', 'security-reviewer', 'qa-tester', 'finance-auditor'];
 for (const a of agents) {
   const p = `.claude/agents/${a}.md`;
   const fm = frontmatter(p);
@@ -40,6 +41,17 @@ for (const a of agents) {
     else if (/\b(Write|Edit|Bash|MultiEdit|NotebookEdit|PowerShell)\b/.test(fm.tools))
       fail(`${p}: read-only agent has write/exec tool: ${fm.tools}`);
   }
+}
+
+// Native app retired (2026-11-13): only admin/api/web may exist under apps/, no stray agents, no CI job named mobile
+{
+  const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n');
+  const badApp = tracked.find((f) => /^apps\/[^/]+\//.test(f) && !/^apps\/(admin|api|web)\//.test(f));
+  if (badApp) fail(`unexpected app directory tracked: ${badApp}`);
+  const extra = readdirSync(join(root, '.claude/agents')).filter((f) => !agents.includes(f.replace(/\.md$/, '')));
+  if (extra.length) fail(`unexpected agents: ${extra.join(', ')}`);
+  if (existsSync(join(root, '.github/workflows/ci.yml')) && /^  mobile:/m.test(read('.github/workflows/ci.yml')))
+    fail('ci.yml still has a job named mobile');
 }
 
 // skills

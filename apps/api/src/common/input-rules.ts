@@ -1,4 +1,4 @@
-/** Shared input rules. Pure, dependency-free; Dart twin is tested against packages/vectors. */
+/** Shared input rules. Pure, dependency-free; shared vectors in packages/vectors. */
 
 export function normalizeDigits(input: string): string {
   return input.replace(/[۰-۹٠-٩]/g, (c) => {

@@ -31,7 +31,7 @@ describe('toJalali', () => {
     expect(toJalali(new Date('2025-03-20T20:29:00Z'))).toBe('۱۴۰۳/۱۲/۳۰'));
   it('Esfand 30 of a leap year', () =>
     expect(toJalali(new Date('2025-03-20T12:00:00Z'))).toBe('۱۴۰۳/۱۲/۳۰'));
-  it('fixed +03:30 offset, even for a pre-2022 summer instant (shared vector with Dart)', () =>
+  it('fixed +03:30 offset, even for a pre-2022 summer instant (shared vector)', () =>
     expect(toJalali(new Date('2021-06-01T19:45:00Z'))).toBe('۱۴۰۰/۰۳/۱۱'));
 });
 

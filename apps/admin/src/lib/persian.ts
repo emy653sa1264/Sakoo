@@ -15,7 +15,7 @@ export function normalizeDigits(input: string): string {
 
 /**
  * Integer toman amount -> "۱۰۰٬۰۰۰ تومان". -0 prints as zero.
- * Throws RangeError for non-integers, NaN, ±Infinity and |amount| > 2^53-1 (mirrors Dart).
+ * Throws RangeError for non-integers, NaN, ±Infinity and |amount| > 2^53-1.
  */
 export function formatToman(amountToman: number): string {
   if (!Number.isSafeInteger(amountToman)) {
@@ -28,9 +28,9 @@ export function formatToman(amountToman: number): string {
   return `${amount < 0 ? '-' : ''}${toPersianDigits(grouped)} تومان`;
 }
 
-// Tehran time is a FIXED +03:30 offset in both clients (no tzdata/ICU zone dependence), so the
-// admin and mobile twins agree on every instant. Iran abolished DST in 2022, so this is exact
-// for 2022+; pre-2022 summer instants deliberately show the non-DST day in both clients.
+// Tehran time is a FIXED +03:30 offset in every client (no tzdata/ICU zone dependence), so
+// all clients agree on every instant. Iran abolished DST in 2022, so this is exact
+// for 2022+; pre-2022 summer instants deliberately show the non-DST day.
 // Revisit if legacy pre-2022 history is imported or Iran reintroduces DST.
 const TEHRAN_OFFSET_MS = (3 * 60 + 30) * 60 * 1000;
 
