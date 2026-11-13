@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type Redis from 'ioredis';
+import { AppError } from '../common/errors';
 import { REDIS } from './redis.token';
 
 export interface RateLimitResult {
@@ -20,12 +21,30 @@ end
 return {c, ttl}
 `;
 
+export class RateLimiterUnavailableError extends AppError {
+  constructor() {
+    super('SERVICE_UNAVAILABLE', 503);
+  }
+}
+
+const NS = 'rl:';
+
 @Injectable()
 export class RateLimiter {
   constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
+  /** Fails closed (RateLimiterUnavailableError); callers must not catch-and-allow. */
   async hit(key: string, limit: number, windowSeconds: number): Promise<RateLimitResult> {
-    const [count, ttl] = (await this.redis.eval(HIT_SCRIPT, 1, key, String(windowSeconds))) as [number, number];
+    if (!Number.isSafeInteger(limit) || limit <= 0 || !Number.isSafeInteger(windowSeconds) || windowSeconds <= 0) {
+      throw new Error('RateLimiter: invalid limit/window');
+    }
+    let count: number;
+    let ttl: number;
+    try {
+      [count, ttl] = (await this.redis.eval(HIT_SCRIPT, 1, NS + key, String(windowSeconds))) as [number, number];
+    } catch {
+      throw new RateLimiterUnavailableError();
+    }
     const allowed = count <= limit;
     return {
       allowed,
@@ -34,7 +53,12 @@ export class RateLimiter {
     };
   }
 
+  /** Fails closed (RateLimiterUnavailableError); callers must not catch-and-allow. */
   async reset(key: string): Promise<void> {
-    await this.redis.del(key);
+    try {
+      await this.redis.del(NS + key);
+    } catch {
+      throw new RateLimiterUnavailableError();
+    }
   }
 }

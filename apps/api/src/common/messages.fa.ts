@@ -11,9 +11,11 @@ export type ErrorCode =
   | 'PAYLOAD_TOO_LARGE'
   | 'UNSUPPORTED_MEDIA_TYPE'
   | 'METHOD_NOT_ALLOWED'
-  | 'CONFLICT';
+  | 'CONFLICT'
+  | 'SERVICE_UNAVAILABLE';
 
 export const messages: Record<ErrorCode, string> = {
+  SERVICE_UNAVAILABLE: 'سرویس موقتاً در دسترس نیست؛ لطفاً دقایقی دیگر دوباره تلاش کنید.',
   NOT_FOUND: 'مورد درخواستی یافت نشد.',
   VALIDATION_FAILED: 'اطلاعات واردشده معتبر نیست.',
   UNAUTHORIZED: 'برای ادامه باید وارد حساب کاربری شوید.',

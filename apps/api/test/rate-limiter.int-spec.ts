@@ -22,7 +22,7 @@ describe('RateLimiter (real Redis)', () => {
   });
   afterAll(async () => {
     try {
-      const keys = await redis.keys(`${prefix}*`);
+      const keys = await redis.keys(`rl:${prefix}*`);
       if (keys.length) await redis.del(...keys);
     } finally {
       redis.disconnect();
@@ -49,6 +49,22 @@ describe('RateLimiter (real Redis)', () => {
     const key = `${prefix}conc`;
     const results = await Promise.all(Array.from({ length: 20 }, () => rl.hit(key, 10, 60)));
     expect(results.filter((r) => r.allowed)).toHaveLength(10);
+  });
+
+  it('denied hits keep the TTL and retryAfterSeconds never grows', async () => {
+    const key = `${prefix}ttl`;
+    await rl.hit(key, 1, 3);
+    const ttl0 = await redis.ttl(`rl:${key}`);
+    let prev = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const r = await rl.hit(key, 1, 3);
+      expect(r.allowed).toBe(false);
+      expect(r.retryAfterSeconds).toBeLessThanOrEqual(3);
+      expect(r.retryAfterSeconds).toBeLessThanOrEqual(prev);
+      prev = r.retryAfterSeconds;
+      expect(await redis.ttl(`rl:${key}`)).toBeLessThanOrEqual(ttl0);
+      await new Promise((res) => setTimeout(res, 300));
+    }
   });
 
   it('reset clears the counter', async () => {

@@ -1,5 +1,10 @@
 import type Redis from 'ioredis';
-import { RateLimiter } from '../src/redis/rate-limiter';
+import { Controller, Get, INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppExceptionFilter } from '../src/common/http-exception.filter';
+import { messages } from '../src/common/messages.fa';
+import { RateLimiter, RateLimiterUnavailableError } from '../src/redis/rate-limiter';
 
 // Emulates the single Lua script RateLimiter evals: INCR, EXPIRE on first hit, TTL.
 class FakeRedis {
@@ -46,5 +51,64 @@ describe('RateLimiter (fake client)', () => {
     await rl.hit('a', 1, 60);
     await rl.reset('a');
     expect((await rl.hit('a', 1, 60)).allowed).toBe(true);
+  });
+});
+
+describe('RateLimiter hardening', () => {
+  const failing = () =>
+    new RateLimiter({
+      eval: async () => {
+        throw new Error("Stream isn't writeable and enableOfflineQueue options is false");
+      },
+      del: async () => {
+        throw new Error('down');
+      },
+    } as unknown as Redis);
+
+  it('fails closed with RateLimiterUnavailableError (503) when Redis errors', async () => {
+    const err = await failing().hit('k', 5, 60).catch((e) => e);
+    expect(err).toBeInstanceOf(RateLimiterUnavailableError);
+    expect(err).toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+    await expect(failing().reset('k')).rejects.toBeInstanceOf(RateLimiterUnavailableError);
+  });
+
+  it.each([[0, 60], [-1, 60], [1.5, 60], [NaN, 60], [5, 0], [5, -1], [5, 1.5], [5, NaN]])(
+    'rejects invalid limit/window (%p, %p)',
+    async (limit, window) => {
+      const rl = new RateLimiter(new FakeRedis() as unknown as Redis);
+      await expect(rl.hit('k', limit, window)).rejects.toThrow('RateLimiter: invalid limit/window');
+    },
+  );
+
+  it('prefixes keys with rl:', async () => {
+    const evalFn = jest.fn(async (..._a: unknown[]) => [1, 60]);
+    const del = jest.fn(async () => 1);
+    const rl = new RateLimiter({ eval: evalFn, del } as unknown as Redis);
+    await rl.hit('x', 1, 60);
+    await rl.reset('x');
+    expect(evalFn.mock.calls[0][2]).toBe('rl:x');
+    expect(del).toHaveBeenCalledWith('rl:x');
+  });
+
+  it('returns HTTP 503 with the catalog body and no ioredis text', async () => {
+    const rl = failing();
+    @Controller('t')
+    class C {
+      @Get() async get() {
+        await rl.hit('k', 5, 60);
+        return {};
+      }
+    }
+    const mod = await Test.createTestingModule({ controllers: [C] }).compile();
+    const app: INestApplication = mod.createNestApplication({ logger: false });
+    app.useGlobalFilters(new AppExceptionFilter());
+    await app.init();
+    try {
+      const res = await request(app.getHttpServer()).get('/t').expect(503);
+      expect(res.body).toEqual({ code: 'SERVICE_UNAVAILABLE', message: messages.SERVICE_UNAVAILABLE });
+      expect(JSON.stringify(res.body)).not.toMatch(/Stream|ioredis|enableOfflineQueue/);
+    } finally {
+      await app.close();
+    }
   });
 });
