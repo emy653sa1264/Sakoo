@@ -366,7 +366,7 @@ describe('OtpService deliver:false and verify IP budget (fakes)', () => {
 
   it('verify charges otp:vip:{ip bucket} (60/h) before touching the code, and refuses over the limit', async () => {
     const { svc, limiter, redis } = setup();
-    for (let i = 0; i < 60; i++) await svc.verify(MOBILE, 'login', '123456', { ip: '::ffff:203.0.113.5' });
+    for (let i = 0; i < 60; i++) await svc.verify(`0991${1000000 + i}`, 'login', '123456', { ip: '::ffff:203.0.113.5' });
     expect(limiter.counts.get('otp:vip:203.0.113.5')).toBe(60);
     const seenBefore = redis.seen.length;
     await expectAppError(svc.verify(MOBILE, 'login', '123456', { ip: '203.0.113.5' }), 'OTP_IP_LIMIT', 429);
