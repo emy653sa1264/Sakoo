@@ -2,3 +2,6 @@ packages:
   - apps/api
   - apps/admin
   - packages/*
+allowBuilds:
+  '@parcel/watcher': false
+  '@scarf/scarf': false
