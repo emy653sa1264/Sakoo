@@ -108,6 +108,7 @@ describe('Admin documents review (real Mongo + Redis, full HTTP stack)', () => {
       .useValue(env())
       .overrideProvider(ACCOUNT_EVENTS)
       .useValue({
+        registrationSubmitted: async () => undefined,
         accountApproved: async (id: string) => void events.push({ kind: 'approved', id }),
         accountRejected: async (id: string, reason: string) => void events.push({ kind: 'rejected', id, reason }),
       })

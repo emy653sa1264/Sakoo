@@ -15,6 +15,7 @@ import { RegistrationModule } from './registration/registration.module';
 import { PanelModule } from './panel/panel.module';
 import { GeoModule } from './geo/geo.module';
 import { SettingsModule } from './settings/settings.module';
+import { SmsModule } from './sms/sms.module';
 import { UsersModule } from './users/users.module';
 import { HealthService } from './health/health.service';
 
@@ -32,6 +33,7 @@ import { HealthService } from './health/health.service';
     AdminModule,
     DocumentsModule,
     RegistrationModule,
+    SmsModule,
     MongooseModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({

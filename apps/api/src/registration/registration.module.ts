@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module';
 import { DocumentsModule } from '../documents/documents.module';
 import { GeoModule } from '../geo/geo.module';
+import { SmsModule } from '../sms/sms.module';
 import { ClubManagerProfile, ClubManagerProfileSchema } from '../users/profiles/club-manager-profile.schema';
 import { OrganizationProfile, OrganizationProfileSchema } from '../users/profiles/organization-profile.schema';
 import { RefereeProfile, RefereeProfileSchema } from '../users/profiles/referee-profile.schema';
@@ -17,6 +18,7 @@ import { RegistrationSweeper } from './registration.sweeper';
     AuthModule, // UsersService, PasswordService, OtpService, TokenService
     DocumentsModule,
     GeoModule,
+    SmsModule, // ACCOUNT_EVENTS (SMS-01)
     MongooseModule.forFeature([
       { name: StudentProfile.name, schema: StudentProfileSchema },
       { name: TrainerProfile.name, schema: TrainerProfileSchema },

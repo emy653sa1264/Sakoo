@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { AuditService } from '../audit/audit.service';
@@ -7,6 +7,7 @@ import { PasswordService } from '../auth/password.service';
 import { TokenService } from '../auth/token.service';
 import { AppError } from '../common/errors';
 import { isStrongPassword, isValidIranMobile, isValidIranianNationalId, normalizeDigits } from '../common/input-rules';
+import { ACCOUNT_EVENTS, type AccountEvents } from '../documents/account-events';
 import { DocumentsService } from '../documents/documents.service';
 import { GeoService } from '../geo/geo.service';
 import type { AccountStatus, Role } from '../users/account-status';
@@ -43,6 +44,7 @@ export class RegistrationService {
     private readonly tokens: TokenService,
     private readonly geo: GeoService,
     private readonly documents: DocumentsService,
+    @Inject(ACCOUNT_EVENTS) private readonly events: AccountEvents,
     private readonly audit: AuditService,
     @InjectModel(StudentProfile.name) private readonly studentProfiles: Model<StudentProfile>,
     @InjectModel(TrainerProfile.name) private readonly trainerProfiles: Model<TrainerProfile>,
@@ -168,6 +170,11 @@ export class RegistrationService {
     await this.audit.record({
       actorId: userId, actorRole: s.role, action: 'registration.submit', targetType: 'user', targetId: userId, ...(ctx.ip ? { ip: ctx.ip } : {}),
     });
+    try {
+      await this.events.registrationSubmitted(userId); // SMS-01
+    } catch {
+      this.logger.error('registration-submitted event failed');
+    }
     return { status: await this.evaluate(userId) };
   }
 

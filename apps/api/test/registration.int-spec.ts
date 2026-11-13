@@ -130,6 +130,7 @@ describe('Registration API (real Mongo + Redis, full HTTP stack)', () => {
       .useValue({ send: async (mobile: string, code: string, purpose: string) => void sms.push({ mobile, code, purpose }) })
       .overrideProvider(ACCOUNT_EVENTS)
       .useValue({
+        registrationSubmitted: async (id: string) => void events.push(`submitted:${id}`),
         accountApproved: async (id: string) => void events.push(`approved:${id}`),
         accountRejected: async (id: string) => void events.push(`rejected:${id}`),
       })

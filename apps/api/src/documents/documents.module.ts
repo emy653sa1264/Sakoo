@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { SettingsModule } from '../settings/settings.module';
+import { SmsModule } from '../sms/sms.module';
 import { UsersModule } from '../users/users.module';
 import { User, UserSchema } from '../users/user.schema';
-import { ACCOUNT_EVENTS, NoopAccountEvents } from './account-events';
 import { DocumentRecord, DocumentRecordSchema } from './document.schema';
 import { DocumentsController } from './documents.controller';
 import { DocumentsSweeper } from './documents.sweeper';
@@ -17,11 +17,11 @@ import { DocumentsService } from './documents.service';
       { name: User.name, schema: UserSchema },
     ]),
     SettingsModule,
+    SmsModule, // binds ACCOUNT_EVENTS (SMS-03 / SMS-04)
     UsersModule,
   ],
   controllers: [DocumentsController],
-  // Task 16 replaces the no-op with the SMS-backed implementation (SMS-03 / SMS-04).
-  providers: [DocumentsService, DocumentsSweeper, { provide: ACCOUNT_EVENTS, useClass: NoopAccountEvents }],
+  providers: [DocumentsService, DocumentsSweeper],
   exports: [DocumentsService],
 })
 export class DocumentsModule {}

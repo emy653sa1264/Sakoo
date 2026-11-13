@@ -256,6 +256,13 @@ export class UsersService {
     return u ? { role: u.role!, status: u.status! } : null;
   }
 
+  /** Where to text a user and whether they accept informational SMS. */
+  async getSmsPreference(id: string): Promise<{ mobile: string; smsInformational: boolean } | null> {
+    if (!isValidObjectId(id)) return null;
+    const u = await guardedRead(this.users.findById(id).select('mobile smsInformational').lean<Raw>());
+    return u ? { mobile: u.mobile!, smsInformational: u.smsInformational !== false } : null;
+  }
+
   async isActive(id: string): Promise<boolean> {
     if (!isValidObjectId(id)) return false;
     const u = await guardedRead(this.users.findById(id).select('status').lean<Raw>());

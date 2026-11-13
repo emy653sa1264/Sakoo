@@ -26,6 +26,7 @@ const schema = z
     (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
     z.coerce.number().int().min(0).max(3).default(1),
   ),
+  KAVENEGAR_OTP_TEMPLATE: blankToUndefined(z.string().min(1).default('sakko-otp')),
   SMS_PROVIDER: z.enum(['fake', 'kavenegar']).default('fake'),
   // Blank (as in .env.example) means "not set". Only `pnpm seed:admin` uses these; the API itself never reads them.
   INITIAL_ADMIN_NATIONAL_ID: blankToUndefined(z.string().min(1).optional()),
