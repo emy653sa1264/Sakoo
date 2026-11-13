@@ -18,6 +18,7 @@ Spec v1.1 (`docs/v1.1/`, Persian) supplements `docs/01-14` and WINS on conflict;
 - Infra (Docker Desktop must be running): `pnpm dev:infra` (ports bind to 127.0.0.1 only)
 - Unit tests of api/contract/web-common/admin/web: `pnpm test`; plus API e2e: `pnpm test:all`; type checks: `pnpm typecheck`. No linter is configured yet.
 - API: `pnpm --filter api test`, `pnpm --filter api test:e2e`, `pnpm --filter api start:dev`, `pnpm --filter api build`
+- API integration (real Mongo/Redis/MinIO, needs `pnpm dev:infra`): `pnpm --filter api test:int`; seeds: `pnpm --filter api seed:geo`, `pnpm --filter api seed:admin`; Phase 1 smoke (API running, dev + fake SMS): `SMOKE_API=http://localhost:<port> node scripts/smoke-phase1.mjs`
 - Admin: `pnpm --filter admin test`, `pnpm --filter admin dev`, `pnpm --filter admin build`
 - Web PWA: `pnpm --filter web test`, `pnpm --filter web dev`, `pnpm --filter web build`; placeholder icons `pnpm --filter web icons`; `pnpm tokens:build` writes the same `tokens.css` into admin and web
 - Contract: `pnpm contract:generate` (after any API DTO/route change), `pnpm --filter @sakko/contract test`
@@ -26,6 +27,7 @@ Spec v1.1 (`docs/v1.1/`, Persian) supplements `docs/01-14` and WINS on conflict;
 ## Environment gotchas
 - Host ports 27017/6379/9000/9001 may be held by other local projects; override with `MONGO_PORT`, `REDIS_PORT`, `MINIO_PORT`, `MINIO_CONSOLE_PORT` (also when running `docker compose` directly). SAKKO uses `MONGO_PORT=27117` and `REDIS_PORT=6479` in a git-ignored `.env`, with `MONGO_URI=mongodb://localhost:27117/sakko?replicaSet=rs0&directConnection=true` (keep `directConnection=true`) and `REDIS_URL=redis://localhost:6479`.
 - `TRUST_PROXY_HOPS` (0-3, default 1): exactly one trusted reverse-proxy hop for `X-Forwarded-For`; the API must never be directly exposed (a direct client could forge the header and dodge per-IP limits); 0 = use the socket address.
+- Port 3000 may be held by another local project's API: check what answers `/api/health` before trusting it, or run SAKKO with `PORT=3100` (and point the web dev proxy at it). SMS: `SMS_PROVIDER=fake` (default) never sends; the dev-only `GET /api/dev/last-sms` exists only with `NODE_ENV=development` + fake; integration tests need Mongo to stay up (it can be OOM-killed on a full disk).
 - `corepack enable` fails with EPERM: ignore it, pnpm is already installed.
 - No global git identity: commit with `git -c user.name=sakko-dev -c user.email=dev@sakuu.ir commit`.
 
