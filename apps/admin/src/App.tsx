@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@sakko/contract';
+import { toJalali } from '@sakko/web-common';
 import { Badge } from '@/components/ui/badge';
 
 type HealthState = 'loading' | 'ok' | 'degraded' | 'error';
@@ -51,6 +52,7 @@ export default function App() {
         <header className="flex items-center justify-between border-b border-border px-6 py-3">
           <h1 className="text-lg font-bold">پنل مدیریت</h1>
           <div className="flex items-center gap-2 text-sm">
+            <span>{toJalali(new Date())}</span>
             <span>وضعیت سرور:</span>
             <HealthBadge />
           </div>

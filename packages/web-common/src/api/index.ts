@@ -1,2 +1,2 @@
-export { createApiClient, type ApiClient, type ApiClientOptions } from './client';
+export { createApiClient, AUTH_PATHS, type ApiClient, type ApiClientOptions, type RequestOptions } from './client';
 export { ApiError } from './errors';
