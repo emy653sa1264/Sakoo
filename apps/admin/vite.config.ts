@@ -21,5 +21,6 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
     css: false,
+    env: { VITE_API_URL: 'http://test.local' },
   },
 });
