@@ -38,7 +38,16 @@ export type ErrorCode =
   | 'SPORT_NAME_TAKEN'
   | 'SPORT_SLUG_TAKEN'
   | 'CITY_NAME_TAKEN'
-  | 'SELF_ACTION_FORBIDDEN';
+  | 'SELF_ACTION_FORBIDDEN'
+  | 'DOCUMENT_NOT_FOUND'
+  | 'DOCUMENT_TYPE_NOT_ALLOWED'
+  | 'DOCUMENT_TOO_LARGE'
+  | 'DOCUMENT_FORMAT_NOT_ALLOWED'
+  | 'DOCUMENT_CONTENT_INVALID'
+  | 'DOCUMENT_NOT_UPLOADED'
+  | 'DOCUMENT_LOCKED'
+  | 'DOCUMENT_UPLOAD_LIMIT'
+  | 'DOCUMENT_UPLOAD_EXPIRED';
 
 export const messages: Record<ErrorCode, string> = {
   SERVICE_UNAVAILABLE: 'سرویس موقتاً در دسترس نیست؛ لطفاً دقایقی دیگر دوباره تلاش کنید.',
@@ -81,4 +90,13 @@ export const messages: Record<ErrorCode, string> = {
   SPORT_SLUG_TAKEN: 'این شناسهٔ لاتین قبلاً برای رشتهٔ دیگری استفاده شده است.',
   CITY_NAME_TAKEN: 'این شهر قبلاً در همین استان ثبت شده است.',
   SELF_ACTION_FORBIDDEN: 'تغییر وضعیت حساب خودتان مجاز نیست.',
+  DOCUMENT_NOT_FOUND: 'مدرک مورد نظر یافت نشد.',
+  DOCUMENT_TYPE_NOT_ALLOWED: 'این نوع مدرک برای نقش شما مجاز نیست.',
+  DOCUMENT_TOO_LARGE: 'حجم فایل بیش از حد مجاز است.',
+  DOCUMENT_FORMAT_NOT_ALLOWED: 'قالب فایل مجاز نیست؛ فقط قالب‌های مجاز برای این مدرک پذیرفته می‌شود.',
+  DOCUMENT_CONTENT_INVALID: 'محتوای فایل با قالب اعلام‌شده مطابقت ندارد؛ لطفاً فایل معتبر بارگذاری کنید.',
+  DOCUMENT_NOT_UPLOADED: 'فایل هنوز بارگذاری نشده است؛ ابتدا فایل را بارگذاری کنید.',
+  DOCUMENT_LOCKED: 'این مدرک در وضعیتی است که تغییر یا حذف آن ممکن نیست.',
+  DOCUMENT_UPLOAD_EXPIRED: 'مهلت بارگذاری این مدرک تمام شده است؛ لطفاً دوباره درخواست بارگذاری بدهید.',
+  DOCUMENT_UPLOAD_LIMIT: 'تعداد درخواست‌های بارگذاری مدرک بیش از حد مجاز است؛ لطفاً بعداً تلاش کنید.',
 };

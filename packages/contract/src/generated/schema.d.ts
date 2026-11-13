@@ -463,6 +463,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search users (POST so that q never appears in a URL). National ID and mobile are masked. */
+        post: operations["searchAdminUsers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Full user record (audited as user.view_full). Full national ID and mobile only for super_admin / users_admin. */
+        get: operations["getAdminUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit profile fields (names, birth date, gender, province, city, sport). Mobile, national ID and role are not editable. */
+        patch: operations["updateAdminUser"];
+        trace?: never;
+    };
+    "/api/admin/users/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve, reject, suspend, block or reactivate an account; suspend/block revoke all sessions */
+        post: operations["changeAdminUserStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a document row and a 5-minute presigned upload for it */
+        post: operations["createDocumentUploadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify the uploaded file (size and content sniff) and mark it uploaded; idempotent */
+        post: operations["completeDocumentUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My documents (no URLs, no storage keys) */
+        get: operations["listMyDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of my documents and its file (never an approved one) */
+        delete: operations["deleteMyDocument"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -637,6 +757,161 @@ export interface components {
         };
         RenameCityDto: {
             name: string;
+        };
+        SearchUsersDto: {
+            /** @enum {string} */
+            role?: "student" | "trainer" | "club_manager" | "organization" | "referee" | "super_admin" | "users_admin" | "finance_admin" | "shop_admin" | "clubs_admin" | "judging_admin" | "content_admin" | "support";
+            /** @enum {string} */
+            status?: "unverified" | "pending_review" | "approved" | "rejected" | "suspended" | "blocked";
+            /** @description OR within the list; 24-hex ids */
+            provinceIds?: string[];
+            /** @description OR within the list; 24-hex ids */
+            cityIds?: string[];
+            /** @description OR within the list; 24-hex ids */
+            sportIds?: string[];
+            /** @description Search text, at least 2 characters after normalisation. Digits only: mobile prefix and national-ID prefix; otherwise name prefix (first+last or last+first; Arabic/Persian letter variants, spaces and ZWNJ ignored). */
+            q?: string;
+            /** @default 1 */
+            page: number;
+            /** @default 20 */
+            pageSize: number;
+        };
+        UserListItemDto: {
+            id: string;
+            fullName: string;
+            /** @enum {string} */
+            role: "student" | "trainer" | "club_manager" | "organization" | "referee" | "super_admin" | "users_admin" | "finance_admin" | "shop_admin" | "clubs_admin" | "judging_admin" | "content_admin" | "support";
+            /** @enum {string} */
+            status: "unverified" | "pending_review" | "approved" | "rejected" | "suspended" | "blocked";
+            /** @description First 3 + **** + last 3 digits */
+            maskedNationalId: string;
+            /** @description Masked: 0912***4567 */
+            mobile: string;
+            /** @description Province name, empty when unknown */
+            province: string;
+            /** @description City name, empty when unknown */
+            city: string;
+            /** @description Sport name, empty when unknown */
+            sport: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        UserSearchResultDto: {
+            items: components["schemas"]["UserListItemDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        RefNameDto: {
+            id: string;
+            name: string;
+        };
+        UserDocumentItemDto: {
+            id: string;
+            type: string;
+            status: string;
+            rejectReason?: string;
+        };
+        StatusHistoryItemDto: {
+            /** @enum {string} */
+            from: "unverified" | "pending_review" | "approved" | "rejected" | "suspended" | "blocked";
+            /** @enum {string} */
+            to: "unverified" | "pending_review" | "approved" | "rejected" | "suspended" | "blocked";
+            reason?: string;
+            /** @description Absent for system-driven transitions */
+            actorName?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        UserDetailDto: {
+            id: string;
+            /** @enum {string} */
+            role: "student" | "trainer" | "club_manager" | "organization" | "referee" | "super_admin" | "users_admin" | "finance_admin" | "shop_admin" | "clubs_admin" | "judging_admin" | "content_admin" | "support";
+            /** @enum {string} */
+            status: "unverified" | "pending_review" | "approved" | "rejected" | "suspended" | "blocked";
+            /** @description Current rejection/suspension/block reason */
+            statusReason?: string;
+            firstName: string;
+            lastName: string;
+            /** @description Full only for super_admin / users_admin (FULL_PII_ROLES); masked for any other role */
+            nationalId: string;
+            /** @description Full only for FULL_PII_ROLES; masked otherwise */
+            mobile: string;
+            /** @description YYYY-MM-DD */
+            birthDate: string;
+            gender: string;
+            province: components["schemas"]["RefNameDto"] | null;
+            city: components["schemas"]["RefNameDto"] | null;
+            sport: components["schemas"]["RefNameDto"] | null;
+            /** @description Role-specific profile fields */
+            profile: {
+                [key: string]: unknown;
+            };
+            documents: components["schemas"]["UserDocumentItemDto"][];
+            /** @description Newest first */
+            statusHistory: components["schemas"]["StatusHistoryItemDto"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastLoginAt?: string;
+        };
+        ChangeStatusDto: {
+            /** @enum {string} */
+            to: "approved" | "rejected" | "suspended" | "blocked";
+            /** @description Required (non-empty) for rejected, suspended, blocked and for lifting a block */
+            reason?: string;
+        };
+        PatchUserDto: {
+            firstName?: string;
+            lastName?: string;
+            /** @description YYYY-MM-DD */
+            birthDate?: string;
+            /** @enum {string} */
+            gender?: "male" | "female";
+            provinceId?: string;
+            cityId?: string;
+            sportId?: string;
+        };
+        UploadUrlRequest: {
+            /** @enum {string} */
+            type: "profile_photo" | "national_card" | "coaching_certificate" | "education_certificate" | "club_license" | "club_stamp" | "establishment_notice" | "representative_letter" | "referee_certificate" | "other";
+            /** @description Display name only (sanitised and truncated to 120 characters); never part of the storage key. */
+            fileName: string;
+            /** @description Declared size in bytes; checked against the documents.limits setting and enforced by the upload policy. */
+            size: number;
+            /**
+             * @description Declared mime type; must be allowed for this document type by documents.limits.
+             * @example image/jpeg
+             */
+            mime: string;
+        };
+        PresignedUploadDto: {
+            /** @description Upload endpoint for a multipart/form-data POST. */
+            url: string;
+            /** @description Form fields to send first, in order, followed by the `file` part. Valid 5 minutes. */
+            fields: {
+                [key: string]: string;
+            };
+        };
+        UploadUrlResponseDto: {
+            documentId: string;
+            upload: components["schemas"]["PresignedUploadDto"];
+        };
+        DocumentCompletedDto: {
+            id: string;
+            /** @enum {string} */
+            type: "profile_photo" | "national_card" | "coaching_certificate" | "education_certificate" | "club_license" | "club_stamp" | "establishment_notice" | "representative_letter" | "referee_certificate" | "other";
+            /** @enum {string} */
+            status: "uploaded" | "approved";
+        };
+        DocumentSummaryDto: {
+            id: string;
+            /** @enum {string} */
+            type: "profile_photo" | "national_card" | "coaching_certificate" | "education_certificate" | "club_license" | "club_stamp" | "establishment_notice" | "representative_letter" | "referee_certificate" | "other";
+            /** @enum {string} */
+            status: "uploaded" | "approved" | "rejected";
+            /** @description Present only for a document rejected by staff. */
+            rejectReason?: string;
         };
     };
     responses: never;
@@ -1527,6 +1802,499 @@ export interface operations {
             };
             /** @description CITY_NAME_TAKEN */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    searchAdminUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchUsersDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSearchResultDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (details.fields: q shorter than 2 characters, bad ids, pageSize > 100, ...) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_POLICY (role without manage_users) | ACCOUNT_NOT_APPROVED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RATE_LIMITED: 60 searches per minute per admin (Retry-After header) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SERVICE_UNAVAILABLE (database or Redis unreachable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAdminUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetailDto"];
+                };
+            };
+            /** @description UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_POLICY | ACCOUNT_NOT_APPROVED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description USER_NOT_FOUND (malformed id, unknown user, or a staff account seen by a non-super_admin) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RATE_LIMITED: 120 detail views per minute per admin (Retry-After header) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateAdminUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchUserDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetailDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (details.fields lists the offending fields) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_POLICY (also: non-super_admin acting on a staff account) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description USER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RATE_LIMITED: 30 changes per minute per admin (Retry-After header) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    changeAdminUserStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeStatusDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetailDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (reason required for rejected | suspended | blocked and for lifting a block; max 500) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_POLICY (also: non-super_admin acting on a staff account) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description USER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATUS_TRANSITION | SELF_ACTION_FORBIDDEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RATE_LIMITED: 30 changes per minute per admin (Retry-After header) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createDocumentUploadUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadUrlRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadUrlResponseDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_TYPE_NOT_ALLOWED (type not part of this role's document set) | DOCUMENT_LOCKED (an approved document of this type exists on an approved account) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_FORMAT_NOT_ALLOWED (mime not allowed for this type by documents.limits) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_TOO_LARGE (size above documents.limits for this type) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_UPLOAD_LIMIT: 30 requests per hour, or 30 uploads waiting (Retry-After header when time based) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    completeDocumentUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCompletedDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_NOT_FOUND (unknown id or another user's document: indistinguishable) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_NOT_UPLOADED (no object in storage yet) | DOCUMENT_LOCKED (approved document on an approved account would be replaced, or the document was rejected by staff) | DOCUMENT_UPLOAD_EXPIRED (more than 1 hour since upload-url: request a new one) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_CONTENT_INVALID (content does not match the declared type: the object is deleted) | DOCUMENT_TOO_LARGE (stored object above the limit or the declared size: deleted) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMyDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSummaryDto"][];
+                };
+            };
+            /** @description VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteMyDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_NOT_FOUND (unknown id or another user's document: indistinguishable) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_LOCKED (approved documents cannot be deleted by the user) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

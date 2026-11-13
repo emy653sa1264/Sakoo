@@ -8,7 +8,9 @@ import { HealthController } from './health/health.controller';
 import { RedisModule } from './redis/redis.module';
 import { AdminModule } from './admin/admin.module';
 import { AuditModule } from './audit/audit.module';
+import { StorageModule } from './storage/storage.module';
 import { AuthModule } from './auth/auth.module';
+import { DocumentsModule } from './documents/documents.module';
 import { PanelModule } from './panel/panel.module';
 import { GeoModule } from './geo/geo.module';
 import { SettingsModule } from './settings/settings.module';
@@ -20,12 +22,14 @@ import { HealthService } from './health/health.service';
     ConfigModule,
     RedisModule,
     AuditModule,
+    StorageModule,
     UsersModule,
     AuthModule,
     PanelModule,
     SettingsModule,
     GeoModule,
     AdminModule,
+    DocumentsModule,
     MongooseModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({

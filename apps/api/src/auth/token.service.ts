@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AppError } from '../common/errors';
@@ -12,11 +13,15 @@ export const REFRESH_TTL_SECONDS = 30 * 24 * 60 * 60;
 const CLOCK_TOLERANCE_SECONDS = 5;
 const ALGORITHM = 'HS256' as const;
 const MAX_TOKEN_LENGTH = 4096;
+const MAX_REGISTRATION_TTL_SECONDS = 3600;
 
 export interface AccessClaims {
   sub: string;
   sid: string;
   role: Role;
+}
+export interface RegistrationClaims {
+  sub: string;
 }
 export interface RefreshClaims {
   sub: string;
@@ -37,6 +42,8 @@ export class TokenService {
 
   private readonly accessSecret: string;
   private readonly refreshSecret: string;
+  /** Derived (HMAC of the access secret with a fixed label): a third, distinct key without a new env var. */
+  private readonly registrationSecret: string;
 
   constructor(
     private readonly jwt: JwtService,
@@ -47,6 +54,7 @@ export class TokenService {
     }
     this.accessSecret = env.JWT_ACCESS_SECRET;
     this.refreshSecret = env.JWT_REFRESH_SECRET;
+    this.registrationSecret = createHmac('sha256', env.JWT_ACCESS_SECRET).update('sakko:registration-token:v1').digest('hex');
   }
 
   signAccess(user: { id: string; role: Role }, sessionId: string): string {
@@ -63,6 +71,34 @@ export class TokenService {
     );
   }
 
+  /** Short-lived token for the not-yet-approved registration flow (documents, OTP). Carries no role and no session. */
+  issueRegistration(userId: string, expiresInSeconds: number): string {
+    if (!isId(userId)) throw new Error('invalid user id for registration token');
+    if (!Number.isInteger(expiresInSeconds) || expiresInSeconds < 1 || expiresInSeconds > MAX_REGISTRATION_TTL_SECONDS) {
+      throw new Error('registration token ttl must be an integer between 1 and 3600 seconds');
+    }
+    return this.jwt.sign(
+      { sub: userId, scope: 'registration', typ: 'registration' },
+      { secret: this.registrationSecret, algorithm: ALGORITHM, expiresIn: expiresInSeconds, issuer: ISSUER, audience: AUDIENCE },
+    );
+  }
+
+  verifyRegistration(token: unknown): RegistrationClaims {
+    const p = this.verify(token, this.registrationSecret, 'registration');
+    if (!isId(p.sub) || p.scope !== 'registration') throw unauthorized();
+    return { sub: p.sub };
+  }
+
+  /**
+   * The UNVERIFIED `typ` claim, used only to route a request to the right guard. It grants nothing: whoever
+   * routes on it must still verify the token with the matching verify method.
+   */
+  peekType(token: unknown): string | undefined {
+    if (typeof token !== 'string' || token.length === 0 || token.length > MAX_TOKEN_LENGTH) return undefined;
+    const d = this.jwt.decode<Record<string, unknown> | null>(token);
+    return typeof d?.typ === 'string' ? d.typ : undefined;
+  }
+
   verifyAccess(token: unknown): AccessClaims {
     const p = this.verify(token, this.accessSecret, 'access');
     if (!isId(p.sub) || !isId(p.sid) || typeof p.role !== 'string' || !ROLES.includes(p.role as Role)) throw unauthorized();
@@ -75,7 +111,7 @@ export class TokenService {
     return { sub: p.sub, sid: p.sid, jti: p.jti };
   }
 
-  private verify(token: unknown, secret: string, typ: 'access' | 'refresh'): Record<string, unknown> {
+  private verify(token: unknown, secret: string, typ: 'access' | 'refresh' | 'registration'): Record<string, unknown> {
     if (typeof token !== 'string' || token.length === 0 || token.length > MAX_TOKEN_LENGTH) throw unauthorized();
     let payload: Record<string, unknown>;
     try {

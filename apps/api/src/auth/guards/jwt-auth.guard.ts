@@ -4,6 +4,7 @@ import { AppError } from '../../common/errors';
 import { UsersService } from '../../users/users.service';
 import { ACCESS_COOKIE, hasCsrfHeader, type AuthedRequest } from '../auth.types';
 import { IS_PUBLIC } from '../decorators/public.decorator';
+import { REGISTRATION_SCOPE, type RegistrationMode } from '../decorators/registration-scope.decorator';
 import { SessionStore } from '../session.store';
 import { TokenService } from '../token.service';
 
@@ -28,8 +29,15 @@ export class JwtAuthGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [context.getHandler(), context.getClass()])) return true;
     const req = context.switchToHttp().getRequest<AuthedRequest>();
 
+    // Registration-scope routes: 'only' is left entirely to RegistrationScopeGuard; 'either' too, but only when the
+    // presented Bearer token CLAIMS to be a registration token (RegistrationScopeGuard then verifies it, and a route
+    // marked this way is refused unless that verification or this guard's own access check succeeded).
+    const mode = this.reflector.getAllAndOverride<RegistrationMode | undefined>(REGISTRATION_SCOPE, [context.getHandler(), context.getClass()]);
+    if (mode === 'only') return true;
+
     const { token, viaCookie } = this.extract(req);
     if (!token) throw new AppError('UNAUTHORIZED', 401);
+    if (mode === 'either' && !viaCookie && this.tokens.peekType(token) === 'registration') return true;
     const claims = this.tokens.verifyAccess(token);
 
     // Cookies ride along on cross-site requests; a custom header cannot be sent cross-site without CORS approval.

@@ -896,6 +896,398 @@
           "catalog-admin"
         ]
       }
+    },
+    "/api/admin/users/search": {
+      "post": {
+        "operationId": "searchAdminUsers",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchUsersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSearchResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (details.fields: q shorter than 2 characters, bad ids, pageSize > 100, ...)"
+          },
+          "401": {
+            "description": "UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED"
+          },
+          "403": {
+            "description": "FORBIDDEN_POLICY (role without manage_users) | ACCOUNT_NOT_APPROVED"
+          },
+          "429": {
+            "description": "RATE_LIMITED: 60 searches per minute per admin (Retry-After header)"
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (database or Redis unreachable)"
+          }
+        },
+        "summary": "Search users (POST so that q never appears in a URL). National ID and mobile are masked.",
+        "tags": [
+          "admin-users"
+        ]
+      }
+    },
+    "/api/admin/users/{id}": {
+      "get": {
+        "operationId": "getAdminUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED"
+          },
+          "403": {
+            "description": "FORBIDDEN_POLICY | ACCOUNT_NOT_APPROVED"
+          },
+          "404": {
+            "description": "USER_NOT_FOUND (malformed id, unknown user, or a staff account seen by a non-super_admin)"
+          },
+          "429": {
+            "description": "RATE_LIMITED: 120 detail views per minute per admin (Retry-After header)"
+          }
+        },
+        "summary": "Full user record (audited as user.view_full). Full national ID and mobile only for super_admin / users_admin.",
+        "tags": [
+          "admin-users"
+        ]
+      },
+      "patch": {
+        "operationId": "updateAdminUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (details.fields lists the offending fields)"
+          },
+          "401": {
+            "description": "UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED"
+          },
+          "403": {
+            "description": "FORBIDDEN_POLICY (also: non-super_admin acting on a staff account)"
+          },
+          "404": {
+            "description": "USER_NOT_FOUND"
+          },
+          "429": {
+            "description": "RATE_LIMITED: 30 changes per minute per admin (Retry-After header)"
+          }
+        },
+        "summary": "Edit profile fields (names, birth date, gender, province, city, sport). Mobile, national ID and role are not editable.",
+        "tags": [
+          "admin-users"
+        ]
+      }
+    },
+    "/api/admin/users/{id}/status": {
+      "post": {
+        "operationId": "changeAdminUserStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (reason required for rejected | suspended | blocked and for lifting a block; max 500)"
+          },
+          "401": {
+            "description": "UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED"
+          },
+          "403": {
+            "description": "FORBIDDEN_POLICY (also: non-super_admin acting on a staff account)"
+          },
+          "404": {
+            "description": "USER_NOT_FOUND"
+          },
+          "409": {
+            "description": "INVALID_STATUS_TRANSITION | SELF_ACTION_FORBIDDEN"
+          },
+          "429": {
+            "description": "RATE_LIMITED: 30 changes per minute per admin (Retry-After header)"
+          }
+        },
+        "summary": "Approve, reject, suspend, block or reactivate an account; suspend/block revoke all sessions",
+        "tags": [
+          "admin-users"
+        ]
+      }
+    },
+    "/api/documents/upload-url": {
+      "post": {
+        "operationId": "createDocumentUploadUrl",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadUrlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadUrlResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused)"
+          },
+          "401": {
+            "description": "UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer."
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web)"
+          },
+          "409": {
+            "description": "DOCUMENT_TYPE_NOT_ALLOWED (type not part of this role's document set) | DOCUMENT_LOCKED (an approved document of this type exists on an approved account)"
+          },
+          "415": {
+            "description": "DOCUMENT_FORMAT_NOT_ALLOWED (mime not allowed for this type by documents.limits)"
+          },
+          "422": {
+            "description": "DOCUMENT_TOO_LARGE (size above documents.limits for this type)"
+          },
+          "429": {
+            "description": "DOCUMENT_UPLOAD_LIMIT: 30 requests per hour, or 30 uploads waiting (Retry-After header when time based)"
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper)"
+          }
+        },
+        "summary": "Create a document row and a 5-minute presigned upload for it",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{id}/complete": {
+      "post": {
+        "operationId": "completeDocumentUpload",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Document id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCompletedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused)"
+          },
+          "401": {
+            "description": "UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer."
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web)"
+          },
+          "404": {
+            "description": "DOCUMENT_NOT_FOUND (unknown id or another user's document: indistinguishable)"
+          },
+          "409": {
+            "description": "DOCUMENT_NOT_UPLOADED (no object in storage yet) | DOCUMENT_LOCKED (approved document on an approved account would be replaced, or the document was rejected by staff) | DOCUMENT_UPLOAD_EXPIRED (more than 1 hour since upload-url: request a new one)"
+          },
+          "422": {
+            "description": "DOCUMENT_CONTENT_INVALID (content does not match the declared type: the object is deleted) | DOCUMENT_TOO_LARGE (stored object above the limit or the declared size: deleted)"
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper)"
+          }
+        },
+        "summary": "Verify the uploaded file (size and content sniff) and mark it uploaded; idempotent",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents": {
+      "get": {
+        "operationId": "listMyDocuments",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused)"
+          },
+          "401": {
+            "description": "UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer."
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web)"
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper)"
+          }
+        },
+        "summary": "My documents (no URLs, no storage keys)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{id}": {
+      "delete": {
+        "operationId": "deleteMyDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Document id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (details.fields lists the offending fields; unknown fields such as userId are refused)"
+          },
+          "401": {
+            "description": "UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer."
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web)"
+          },
+          "404": {
+            "description": "DOCUMENT_NOT_FOUND (unknown id or another user's document: indistinguishable)"
+          },
+          "409": {
+            "description": "DOCUMENT_LOCKED (approved documents cannot be deleted by the user)"
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (storage, database or Redis unreachable; a half-finished delete is retried by the background sweeper)"
+          }
+        },
+        "summary": "Delete one of my documents and its file (never an approved one)",
+        "tags": [
+          "documents"
+        ]
+      }
     }
   },
   "info": {
@@ -1418,6 +1810,594 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "SearchUsersDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "student",
+              "trainer",
+              "club_manager",
+              "organization",
+              "referee",
+              "super_admin",
+              "users_admin",
+              "finance_admin",
+              "shop_admin",
+              "clubs_admin",
+              "judging_admin",
+              "content_admin",
+              "support"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unverified",
+              "pending_review",
+              "approved",
+              "rejected",
+              "suspended",
+              "blocked"
+            ]
+          },
+          "provinceIds": {
+            "description": "OR within the list; 24-hex ids",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cityIds": {
+            "description": "OR within the list; 24-hex ids",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sportIds": {
+            "description": "OR within the list; 24-hex ids",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "Search text, at least 2 characters after normalisation. Digits only: mobile prefix and national-ID prefix; otherwise name prefix (first+last or last+first; Arabic/Persian letter variants, spaces and ZWNJ ignored)."
+          },
+          "page": {
+            "type": "number",
+            "minimum": 1,
+            "default": 1
+          },
+          "pageSize": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        }
+      },
+      "UserListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "student",
+              "trainer",
+              "club_manager",
+              "organization",
+              "referee",
+              "super_admin",
+              "users_admin",
+              "finance_admin",
+              "shop_admin",
+              "clubs_admin",
+              "judging_admin",
+              "content_admin",
+              "support"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unverified",
+              "pending_review",
+              "approved",
+              "rejected",
+              "suspended",
+              "blocked"
+            ]
+          },
+          "maskedNationalId": {
+            "type": "string",
+            "description": "First 3 + **** + last 3 digits"
+          },
+          "mobile": {
+            "type": "string",
+            "description": "Masked: 0912***4567"
+          },
+          "province": {
+            "type": "string",
+            "description": "Province name, empty when unknown"
+          },
+          "city": {
+            "type": "string",
+            "description": "City name, empty when unknown"
+          },
+          "sport": {
+            "type": "string",
+            "description": "Sport name, empty when unknown"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "fullName",
+          "role",
+          "status",
+          "maskedNationalId",
+          "mobile",
+          "province",
+          "city",
+          "sport",
+          "createdAt"
+        ]
+      },
+      "UserSearchResultDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserListItemDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "RefNameDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "UserDocumentItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "rejectReason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status"
+        ]
+      },
+      "StatusHistoryItemDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "enum": [
+              "unverified",
+              "pending_review",
+              "approved",
+              "rejected",
+              "suspended",
+              "blocked"
+            ]
+          },
+          "to": {
+            "type": "string",
+            "enum": [
+              "unverified",
+              "pending_review",
+              "approved",
+              "rejected",
+              "suspended",
+              "blocked"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string",
+            "description": "Absent for system-driven transitions"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "createdAt"
+        ]
+      },
+      "UserDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "student",
+              "trainer",
+              "club_manager",
+              "organization",
+              "referee",
+              "super_admin",
+              "users_admin",
+              "finance_admin",
+              "shop_admin",
+              "clubs_admin",
+              "judging_admin",
+              "content_admin",
+              "support"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unverified",
+              "pending_review",
+              "approved",
+              "rejected",
+              "suspended",
+              "blocked"
+            ]
+          },
+          "statusReason": {
+            "type": "string",
+            "description": "Current rejection/suspension/block reason"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "nationalId": {
+            "type": "string",
+            "description": "Full only for super_admin / users_admin (FULL_PII_ROLES); masked for any other role"
+          },
+          "mobile": {
+            "type": "string",
+            "description": "Full only for FULL_PII_ROLES; masked otherwise"
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD"
+          },
+          "gender": {
+            "type": "string"
+          },
+          "province": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefNameDto"
+              }
+            ]
+          },
+          "city": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefNameDto"
+              }
+            ]
+          },
+          "sport": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefNameDto"
+              }
+            ]
+          },
+          "profile": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Role-specific profile fields"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserDocumentItemDto"
+            }
+          },
+          "statusHistory": {
+            "description": "Newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusHistoryItemDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "status",
+          "firstName",
+          "lastName",
+          "nationalId",
+          "mobile",
+          "birthDate",
+          "gender",
+          "province",
+          "city",
+          "sport",
+          "profile",
+          "documents",
+          "statusHistory",
+          "createdAt"
+        ]
+      },
+      "ChangeStatusDto": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected",
+              "suspended",
+              "blocked"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required (non-empty) for rejected, suspended, blocked and for lifting a block"
+          }
+        },
+        "required": [
+          "to"
+        ]
+      },
+      "PatchUserDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "birthDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "male",
+              "female"
+            ]
+          },
+          "provinceId": {
+            "type": "string"
+          },
+          "cityId": {
+            "type": "string"
+          },
+          "sportId": {
+            "type": "string"
+          }
+        }
+      },
+      "UploadUrlRequest": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "profile_photo",
+              "national_card",
+              "coaching_certificate",
+              "education_certificate",
+              "club_license",
+              "club_stamp",
+              "establishment_notice",
+              "representative_letter",
+              "referee_certificate",
+              "other"
+            ]
+          },
+          "fileName": {
+            "type": "string",
+            "description": "Display name only (sanitised and truncated to 120 characters); never part of the storage key."
+          },
+          "size": {
+            "type": "number",
+            "description": "Declared size in bytes; checked against the documents.limits setting and enforced by the upload policy."
+          },
+          "mime": {
+            "type": "string",
+            "example": "image/jpeg",
+            "description": "Declared mime type; must be allowed for this document type by documents.limits."
+          }
+        },
+        "required": [
+          "type",
+          "fileName",
+          "size",
+          "mime"
+        ]
+      },
+      "PresignedUploadDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Upload endpoint for a multipart/form-data POST."
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Form fields to send first, in order, followed by the `file` part. Valid 5 minutes."
+          }
+        },
+        "required": [
+          "url",
+          "fields"
+        ]
+      },
+      "UploadUrlResponseDto": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string"
+          },
+          "upload": {
+            "$ref": "#/components/schemas/PresignedUploadDto"
+          }
+        },
+        "required": [
+          "documentId",
+          "upload"
+        ]
+      },
+      "DocumentCompletedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "profile_photo",
+              "national_card",
+              "coaching_certificate",
+              "education_certificate",
+              "club_license",
+              "club_stamp",
+              "establishment_notice",
+              "representative_letter",
+              "referee_certificate",
+              "other"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploaded",
+              "approved"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status"
+        ]
+      },
+      "DocumentSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "profile_photo",
+              "national_card",
+              "coaching_certificate",
+              "education_certificate",
+              "club_license",
+              "club_stamp",
+              "establishment_notice",
+              "representative_letter",
+              "referee_certificate",
+              "other"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploaded",
+              "approved",
+              "rejected"
+            ]
+          },
+          "rejectReason": {
+            "type": "string",
+            "description": "Present only for a document rejected by staff."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status"
         ]
       }
     }
