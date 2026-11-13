@@ -19,6 +19,11 @@ import { TokenService } from './token.service';
 export const REFRESH_IP_LIMIT = 30;
 export const REFRESH_WINDOW_SECONDS = 60;
 
+/** Web (cookie) clients must prove same-origin intent on the unauthenticated unsafe routes too (login CSRF, SMS abuse). */
+function assertWebCsrf(req: AuthedRequest): void {
+  if (isWebClient(req) && !hasCsrfHeader(req)) throw new AppError('CSRF_HEADER_REQUIRED', 403);
+}
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -41,6 +46,7 @@ export class AuthController {
   @ApiResponse({ status: 403, description: 'ACCOUNT_SUSPENDED | ACCOUNT_BLOCKED | ACCOUNT_UNVERIFIED (only after a correct password)' })
   @ApiResponse({ status: 429, description: 'LOGIN_LOCKED (Retry-After header); refused even with the correct password' })
   login(@Body() body: LoginRequest, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response): Promise<AuthResponse> {
+    assertWebCsrf(req);
     return this.auth.login(req, res, body);
   }
 
@@ -51,6 +57,7 @@ export class AuthController {
   @ApiResponse({ status: 202, type: OtpRequestResponseDto, description: 'Same answer for every well-formed mobile, registered or not' })
   @ApiResponse({ status: 429, description: 'OTP_TOO_SOON | OTP_DAILY_LIMIT | OTP_IP_LIMIT (Retry-After header)' })
   otpRequest(@Body() body: OtpRequestRequest, @Req() req: AuthedRequest): Promise<OtpRequestResponseDto> {
+    assertWebCsrf(req);
     return this.auth.otpRequest(req, body.mobile);
   }
 
@@ -63,6 +70,7 @@ export class AuthController {
   @ApiResponse({ status: 403, description: 'ACCOUNT_SUSPENDED | ACCOUNT_BLOCKED | ACCOUNT_UNVERIFIED' })
   @ApiResponse({ status: 429, description: 'OTP_LOCKED | OTP_IP_LIMIT (Retry-After header)' })
   otpVerify(@Body() body: OtpVerifyRequest, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response): Promise<AuthResponse> {
+    assertWebCsrf(req);
     return this.auth.otpVerify(req, res, body);
   }
 
@@ -110,7 +118,7 @@ export class AuthController {
         targetType: 'session',
         targetId: claims.sid,
         meta: { sid: claims.sid },
-        ip: req.ip,
+        ip: ipBucket(req.ip),
       });
       this.transport.clearSession(res);
       throw new AppError('REFRESH_REUSED', 401);

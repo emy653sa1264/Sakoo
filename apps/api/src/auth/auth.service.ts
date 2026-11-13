@@ -52,34 +52,38 @@ export class AuthService {
     const ipKey = `login:${ip}:${nidValid ? nid : 'invalid'}`;
     const nidKey = nidValid ? `login:nid:${nid}` : null;
 
-    // 1. Lockout BEFORE any credential work (and before any DB read).
-    const [ipLock, nidLock] = await Promise.all([
-      this.limiter.peek(ipKey, LOGIN_IP_NID_LIMIT.limit),
-      nidKey ? this.limiter.peek(nidKey, LOGIN_NID_LIMIT.limit) : Promise.resolve({ blocked: false, retryAfterSeconds: 0 }),
-    ]);
-    if (ipLock.blocked || nidLock.blocked) {
-      throw new AppError('LOGIN_LOCKED', 429, { retryAfterSeconds: Math.max(ipLock.retryAfterSeconds, nidLock.retryAfterSeconds) });
-    }
+    // 1. ATOMIC reservation on both lock counters BEFORE any DB or argon2 work: a parallel burst can never get more
+    //    than `limit` attempts through. A locked identity is refused even with the correct password.
+    const entries = [{ key: ipKey, ...LOGIN_IP_NID_LIMIT }, ...(nidKey ? [{ key: nidKey, ...LOGIN_NID_LIMIT }] : [])];
+    const reservation = await this.limiter.reserve(entries);
+    if (reservation.blocked) throw new AppError('LOGIN_LOCKED', 429, { retryAfterSeconds: reservation.retryAfterSeconds });
 
-    // 2. Exactly one argon2 verification on every path (real hash or dummy), so timing does not reveal the account.
-    const user = nidValid && passwordValid ? await this.users.findAuthByNationalId(nid) : null;
-    let ok = false;
-    if (user) {
-      ok = await this.passwords.verify(user.passwordHash, password);
-    } else {
-      await this.passwords.verifyAgainstDummy(passwordValid ? password : PLACEHOLDER_PASSWORD);
-    }
-    if (!user || !ok) {
-      await this.recordLoginFailure(ipKey, nidKey);
-      throw new AppError('AUTH_INVALID_CREDENTIALS', 401);
-    }
+    // Failures-only: the reservation is given back unless the credentials turned out to be wrong.
+    let credentialFailure = false;
+    try {
+      // 2. Exactly one argon2 verification on every path (real hash or dummy), so timing does not reveal the account.
+      const user = nidValid && passwordValid ? await this.users.findAuthByNationalId(nid) : null;
+      let ok = false;
+      if (user) {
+        ok = await this.passwords.verify(user.passwordHash, password);
+      } else {
+        await this.passwords.verifyAgainstDummy(passwordValid ? password : PLACEHOLDER_PASSWORD);
+      }
+      if (!user || !ok) {
+        credentialFailure = true;
+        await this.auditLocks(entries.map((e) => e.key), reservation.reachedLimit);
+        throw new AppError('AUTH_INVALID_CREDENTIALS', 401);
+      }
 
-    // 3. Only now (password proven) may the account state be revealed.
-    await this.assertMayLogin(req, user, 'password');
+      // 3. Only now (password proven) may the account state be revealed.
+      await this.assertMayLogin(req, user, 'password');
 
-    // Success does not reset the failure counters: they expire on their own.
-    if (this.passwords.needsRehash(user.passwordHash)) await this.rehash(user.id, user.passwordHash, password);
-    return this.completeLogin(req, res, user, 'password');
+      if (this.passwords.needsRehash(user.passwordHash)) await this.rehash(user.id, user.passwordHash, password);
+      return await this.completeLogin(req, res, user, 'password');
+    } finally {
+      // Success never resets other attempts; it only returns its own reservation (also after a DB outage).
+      if (!credentialFailure) await this.refundQuietly(entries.map((e) => e.key));
+    }
   }
 
   async otpRequest(req: Request, mobile: string): Promise<{ expiresInSeconds: number; resendAfterSeconds: number }> {
@@ -87,7 +91,14 @@ export class AuthService {
     const user = await this.users.findByMobile(mobile);
     // Unknown and ineligible mobiles run the identical limiter/cooldown/storage path; only the SMS is skipped.
     const deliver = !!user && LOGIN_ELIGIBLE.has(user.status);
-    return this.otp.request(mobile, 'login', { ip: req.ip, deliver });
+    // A failing SMS provider must not make known and unknown mobiles distinguishable: log the class only, keep the
+    // record and cooldown (exactly like an unknown mobile), answer the same 202. The send call itself is awaited
+    // (Task 16 will queue it so latency is identical too).
+    return this.otp.request(mobile, 'login', {
+      ip: req.ip,
+      deliver,
+      onSendError: (err) => this.logger.error(`otp delivery failed: ${err instanceof Error ? err.constructor.name : typeof err}`),
+    });
   }
 
   async otpVerify(req: Request, res: Response, body: { mobile: string; code: string }): Promise<AuthResponse> {
@@ -95,12 +106,14 @@ export class AuthService {
     if (!valid) throw new AppError('AUTH_INVALID_OTP', 401);
     const user = await this.users.findByMobile(body.mobile);
     if (!user) throw new AppError('AUTH_INVALID_OTP', 401);
+    // A VALID code that reaches an account which became ineligible after the code was sent (suspended/blocked/unverified)
+    // is answered with the specific 403: the caller just proved ownership of the mobile, so nothing is enumerated.
     await this.assertMayLogin(req, user, 'otp');
     return this.completeLogin(req, res, user, 'otp');
   }
 
   private async assertMayLogin(req: Request, user: LoginSubject, method: 'password' | 'otp'): Promise<void> {
-    if (user.status === 'suspended' || user.status === 'blocked') {
+    if (user.status === 'suspended' || user.status === 'blocked' || user.status === 'unverified') {
       await this.audit.record({
         actorId: user.id,
         actorRole: user.role,
@@ -108,11 +121,10 @@ export class AuthService {
         targetType: 'user',
         targetId: user.id,
         meta: { method, status: user.status },
-        ip: req.ip,
+        ip: ipBucket(req.ip),
       });
-      throw new AppError(user.status === 'suspended' ? 'ACCOUNT_SUSPENDED' : 'ACCOUNT_BLOCKED', 403);
+      throw new AppError(user.status === 'suspended' ? 'ACCOUNT_SUSPENDED' : user.status === 'blocked' ? 'ACCOUNT_BLOCKED' : 'ACCOUNT_UNVERIFIED', 403);
     }
-    if (user.status === 'unverified') throw new AppError('ACCOUNT_UNVERIFIED', 403);
   }
 
   private async completeLogin(req: Request, res: Response, user: LoginSubject, method: 'password' | 'otp'): Promise<AuthResponse> {
@@ -131,21 +143,27 @@ export class AuthService {
       targetType: 'user',
       targetId: user.id,
       meta: { method },
-      ip: req.ip,
+      ip: ipBucket(req.ip),
     });
     return session;
   }
 
-  /** Counts a failed attempt on both counters and audits (once) the moment a counter reaches its limit. */
-  private async recordLoginFailure(ipKey: string, nidKey: string | null): Promise<void> {
-    const a = await this.limiter.hit(ipKey, LOGIN_IP_NID_LIMIT.limit, LOGIN_IP_NID_LIMIT.windowSeconds);
-    const b = nidKey ? await this.limiter.hit(nidKey, LOGIN_NID_LIMIT.limit, LOGIN_NID_LIMIT.windowSeconds) : null;
-    const fresh: string[] = [];
-    if (a.allowed && a.remaining === 0) fresh.push('ip_nid'); // the hit that made the count reach the limit
-    if (b && b.allowed && b.remaining === 0) fresh.push('nid');
-    for (const scope of fresh) {
-      // meta carries the scope only: never the national ID, the ip or their combination
+  /** Audits (once) the failure whose reservation brought a counter up to its limit. meta = scope only. */
+  private async auditLocks(keys: string[], reached: boolean[]): Promise<void> {
+    for (let i = 0; i < keys.length; i++) {
+      if (!reached[i]) continue;
+      const scope = keys[i].startsWith('login:nid:') ? 'nid' : 'ip_nid';
+      // never the national ID, the ip or their combination; no ip field either
       await this.audit.record({ actorId: null, actorRole: null, action: 'auth.login_locked', targetType: 'auth', targetId: null, meta: { scope } });
+    }
+  }
+
+  /** A failed refund only leaves the counter higher (safe direction), so it must not fail a good login. */
+  private async refundQuietly(keys: string[]): Promise<void> {
+    try {
+      await this.limiter.refund(keys);
+    } catch {
+      // RateLimiter already logged the class name
     }
   }
 

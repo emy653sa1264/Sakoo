@@ -50,7 +50,8 @@ describe('Login, OTP login, lockout (real Mongo + Redis, full HTTP stack)', () =
   let otp: OtpService;
   let HASH: string;
   const sent: { mobile: string; code: string; purpose: string }[] = [];
-  const sender: OtpSender = { send: async (mobile, code, purpose) => void sent.push({ mobile, code, purpose }) };
+  let sendImpl: OtpSender['send'] = async (mobile, code, purpose) => void sent.push({ mobile, code, purpose });
+  const sender: OtpSender = { send: (m, c, p) => sendImpl(m, c, p) };
   const logSpies: jest.SpyInstance[] = [];
   const env = (): Env => loadEnv(process.env);
   const server = () => app.getHttpServer();
@@ -168,7 +169,7 @@ describe('Login, OTP login, lockout (real Mongo + Redis, full HTTP stack)', () =
 
     it('web client: tokens only in HttpOnly cookies, none in the body', async () => {
       const u = await mkUser();
-      const res = await login(u.nationalId, PASSWORD, nextIp(), { 'x-sakko-client': 'web' }).expect(200);
+      const res = await login(u.nationalId, PASSWORD, nextIp(), { 'x-sakko-client': 'web', 'x-requested-with': 'sakko-web' }).expect(200);
       expect(res.body.accessToken).toBeUndefined();
       expect(res.body.refreshToken).toBeUndefined();
       expect(res.body.user.id).toBe(u.id);
@@ -321,8 +322,9 @@ describe('Login, OTP login, lockout (real Mongo + Redis, full HTTP stack)', () =
       const u = await mkUser();
       const ip = nextIp();
       for (let i = 0; i < 12; i++) await login(u.nationalId, PASSWORD, ip).expect(200);
-      expect(await redis.get(ipKey(ip, u.nationalId))).toBeNull();
-      expect(await redis.get(`rl:login:nid:${u.nationalId}`)).toBeNull();
+      // every success reserves and then refunds: the counters are back to 0
+      expect(Number((await redis.get(ipKey(ip, u.nationalId))) ?? 0)).toBe(0);
+      expect(Number((await redis.get(`rl:login:nid:${u.nationalId}`)) ?? 0)).toBe(0);
     });
 
     it('the lock ends when the window expires', async () => {
@@ -356,16 +358,83 @@ describe('Login, OTP login, lockout (real Mongo + Redis, full HTTP stack)', () =
 
     it('the limiter sees the NORMALISED req.ip derived from x-forwarded-for (trust proxy 1)', async () => {
       const u = await mkUser();
-      const hit = jest.spyOn(RateLimiter.prototype, 'hit');
-      const peek = jest.spyOn(RateLimiter.prototype, 'peek');
+      const reserve = jest.spyOn(RateLimiter.prototype, 'reserve');
       await login(u.nationalId, WRONG, '198.51.100.23').expect(401);
       await login(u.nationalId, WRONG, '::ffff:198.51.100.24').expect(401);
-      expect(peek.mock.calls.map((c) => c[0])).toEqual(
-        expect.arrayContaining([`login:198.51.100.23:${u.nationalId}`, `login:198.51.100.24:${u.nationalId}`, `login:nid:${u.nationalId}`]),
-      );
-      expect(hit.mock.calls.map((c) => c[0])).toEqual(
-        expect.arrayContaining([`login:198.51.100.23:${u.nationalId}`, `login:198.51.100.24:${u.nationalId}`]),
-      );
+      expect(reserve.mock.calls.map((c) => c[0].map((e) => e.key))).toEqual([
+        [`login:198.51.100.23:${u.nationalId}`, `login:nid:${u.nationalId}`],
+        [`login:198.51.100.24:${u.nationalId}`, `login:nid:${u.nationalId}`],
+      ]);
+    });
+
+    it('ATOMIC: 50 parallel wrong attempts for one ip+nid run EXACTLY 10 argon2 verifications; the other 40 are 429', async () => {
+      const u = await mkUser();
+      const ip = nextIp();
+      const verify = jest.spyOn(PasswordService.prototype, 'verify');
+      const res = await Promise.all(Array.from({ length: 50 }, () => login(u.nationalId, WRONG, ip)));
+      expect(verify).toHaveBeenCalledTimes(10);
+      expect(res.filter((r) => r.status === 401)).toHaveLength(10);
+      expect(res.filter((r) => r.status === 429)).toHaveLength(40);
+      expect(res.every((r) => r.status === 401 || r.status === 429)).toBe(true);
+      expect(await redis.get(ipKey(ip, u.nationalId))).toBe('10');
+    });
+
+    it('ATOMIC: the same national ID from 25 different IPs in parallel runs exactly 20 verifications in total', async () => {
+      const u = await mkUser();
+      const verify = jest.spyOn(PasswordService.prototype, 'verify');
+      const res = await Promise.all(Array.from({ length: 25 }, () => login(u.nationalId, WRONG, nextIp())));
+      expect(verify).toHaveBeenCalledTimes(20);
+      expect(res.filter((r) => r.status === 401)).toHaveLength(20);
+      expect(res.filter((r) => r.status === 429)).toHaveLength(5);
+    });
+
+    it('ATOMIC: the malformed-ID bucket is reserved atomically too (exactly 10 dummy verifications out of 30)', async () => {
+      const ip = nextIp();
+      const dummy = jest.spyOn(PasswordService.prototype, 'verifyAgainstDummy');
+      const res = await Promise.all(Array.from({ length: 30 }, (_, i) => login(`junk-${i}`, WRONG, ip)));
+      expect(dummy).toHaveBeenCalledTimes(10);
+      expect(res.filter((r) => r.status === 429)).toHaveLength(20);
+    });
+
+    it('a parallel burst containing ONE correct password after 9 failures stays bounded: at most 10 verifications, at most one 200, never a lock bypass', async () => {
+      const u = await mkUser();
+      const ip = nextIp();
+      for (let i = 0; i < 9; i++) await login(u.nationalId, WRONG, ip).expect(401);
+      const verify = jest.spyOn(PasswordService.prototype, 'verify');
+      // Either the correct password takes the 10th reservation (allowed, then refunded) or it is refused as locked;
+      // a refund may let later arrivals through, so the invariant is only the bound on concurrent verifications.
+      const res = await Promise.all([login(u.nationalId, PASSWORD, ip), ...Array.from({ length: 9 }, () => login(u.nationalId, WRONG, ip))]);
+      expect(verify.mock.calls.length).toBeLessThanOrEqual(10);
+      expect(res.filter((r) => r.status === 200).length).toBeLessThanOrEqual(1);
+      expect(res.every((r) => [200, 401, 429].includes(r.status))).toBe(true);
+    });
+
+    it('a successful login gives its reservation back: 3 failures + success leaves the counters at 3', async () => {
+      const u = await mkUser();
+      const ip = nextIp();
+      for (let i = 0; i < 3; i++) await login(u.nationalId, WRONG, ip).expect(401);
+      await login(u.nationalId, PASSWORD, ip).expect(200);
+      expect(await redis.get(ipKey(ip, u.nationalId))).toBe('3');
+      expect(await redis.get(`rl:login:nid:${u.nationalId}`)).toBe('3');
+    });
+
+    it('a correct password on a suspended account also gives the reservation back', async () => {
+      const u = await mkUser('suspended');
+      const ip = nextIp();
+      await login(u.nationalId, PASSWORD, ip).expect(403);
+      expect(await redis.get(ipKey(ip, u.nationalId))).toBe('0');
+    });
+
+    it('the lock audit fires once, for the failure whose reservation reached the limit', async () => {
+      const u = await mkUser();
+      const ip = nextIp();
+      const before = await countAudit('auth.login_locked');
+      for (let i = 0; i < 9; i++) await login(u.nationalId, WRONG, ip).expect(401);
+      expect(await countAudit('auth.login_locked')).toBe(before);
+      await login(u.nationalId, WRONG, ip).expect(401); // the 10th reservation reaches the limit and fails
+      expect(await countAudit('auth.login_locked')).toBe(before + 1);
+      await login(u.nationalId, WRONG, ip).expect(429);
+      expect(await countAudit('auth.login_locked')).toBe(before + 1);
     });
   });
 
@@ -384,7 +453,7 @@ describe('Login, OTP login, lockout (real Mongo + Redis, full HTTP stack)', () =
       expect(res.headers['set-cookie']).toBeUndefined();
       expect(await redis.smembers(`user_sessions:${u.id}`)).toEqual([]);
       const audited = await auditRows({ action: 'auth.login_blocked_account', actorId: u.id });
-      expect(audited).toHaveLength(status === 'unverified' ? 0 : 1);
+      expect(audited).toHaveLength(1);
       if (audited[0]) expect(audited[0].meta).toEqual({ method: 'password', status });
     });
 
@@ -490,6 +559,7 @@ describe('Login, OTP login, lockout (real Mongo + Redis, full HTTP stack)', () =
         .post('/api/auth/otp/verify')
         .set('x-forwarded-for', nextIp())
         .set('x-sakko-client', 'web')
+        .set('x-requested-with', 'sakko-web')
         .send({ mobile: u.mobile, purpose: 'login', code: lastCode(u.mobile) })
         .expect(200);
       expect(res.body.accessToken).toBeUndefined();
@@ -583,6 +653,75 @@ describe('Login, OTP login, lockout (real Mongo + Redis, full HTTP stack)', () =
 
     it('the OtpService instance the HTTP layer uses is the exported one (wiring for later tasks)', () => {
       expect(otp).toBeInstanceOf(OtpService);
+    });
+  });
+
+  describe('web CSRF on public unsafe routes', () => {
+    const WEBH = { 'x-sakko-client': 'web' };
+    it('login, otp/request and otp/verify need x-requested-with: sakko-web in web mode, and bearer clients are unaffected', async () => {
+      const u = await mkUser();
+      for (const [path, body] of [
+        ['/api/auth/login', { nationalId: u.nationalId, password: PASSWORD }],
+        ['/api/auth/otp/request', { mobile: u.mobile, purpose: 'login' }],
+        ['/api/auth/otp/verify', { mobile: u.mobile, purpose: 'login', code: '123456' }],
+      ] as const) {
+        const res = await request(server()).post(path).set('x-forwarded-for', nextIp()).set(WEBH).send(body).expect(403);
+        expect(res.body.code).toBe('CSRF_HEADER_REQUIRED');
+        expect(res.headers['set-cookie']).toBeUndefined();
+        const wrong = await request(server()).post(path).set('x-forwarded-for', nextIp()).set(WEBH).set('x-requested-with', 'XMLHttpRequest').send(body).expect(403);
+        expect(wrong.body.code).toBe('CSRF_HEADER_REQUIRED');
+      }
+      expect(await redis.exists(`rl:login:nid:${u.nationalId}`)).toBe(0); // refused before any limiter work
+      await request(server()).post('/api/auth/otp/request').set('x-forwarded-for', nextIp()).set(WEBH).set('x-requested-with', 'sakko-web').send({ mobile: u.mobile, purpose: 'login' }).expect(202);
+      await login(u.nationalId, PASSWORD).expect(200); // non-web client, no header needed
+    });
+  });
+
+  describe('OTP delivery failures and audit ip', () => {
+    afterEach(() => {
+      sendImpl = async (mobile, code, purpose) => void sent.push({ mobile, code, purpose });
+    });
+
+    it('a throwing sender for an eligible user gives the identical 202, keeps the cooldown and record, logs the class only', async () => {
+      const known = await mkUser('approved');
+      const unknown = '09129999040';
+      sendImpl = async () => {
+        throw Object.assign(new Error('provider secret-token-xyz'), { name: 'ProviderDown' });
+      };
+      const a = await otpRequest(known.mobile).expect(202);
+      const b = await otpRequest(unknown).expect(202);
+      expect(observable(a)).toEqual(observable(b));
+      expect(await redis.exists(`otp:rec:login:${known.mobile}`)).toBe(1);
+      expect(await redis.pttl(`otp:cd:login:${known.mobile}`)).toBeGreaterThan(0);
+      expect((await otpRequest(known.mobile).expect(429)).body.code).toBe('OTP_TOO_SOON'); // same as the unknown one
+      expect((await otpRequest(unknown).expect(429)).body.code).toBe('OTP_TOO_SOON');
+      expect(logged()).toContain('otp delivery failed: Error');
+      expect(logged()).not.toContain('secret-token-xyz');
+    });
+
+    it('a slow sender is awaited only for its own duration (Task 16 will queue the send)', async () => {
+      const u = await mkUser('approved');
+      sendImpl = async (mobile, code, purpose) => {
+        await new Promise((r) => setTimeout(r, 200));
+        sent.push({ mobile, code, purpose });
+      };
+      const t0 = Date.now();
+      await otpRequest(u.mobile).expect(202);
+      const took = Date.now() - t0;
+      expect(took).toBeGreaterThanOrEqual(190);
+      expect(took).toBeLessThan(2500);
+    });
+
+    it('audit rows store the bucketed ip, like sessions (v4-mapped collapsed, IPv6 to its /64)', async () => {
+      const a = await mkUser();
+      await login(a.nationalId, PASSWORD, '::ffff:203.0.113.7').expect(200);
+      expect((await auditRows({ action: 'auth.login', actorId: a.id }))[0].ip).toBe('203.0.113.7');
+      const b = await mkUser();
+      await login(b.nationalId, PASSWORD, '2001:db8:1:2:aaaa:bbbb:cccc:dddd').expect(200);
+      expect((await auditRows({ action: 'auth.login', actorId: b.id }))[0].ip).toBe('v6:2001:db8:1:2');
+      const c = await mkUser('suspended');
+      await login(c.nationalId, PASSWORD, '::ffff:203.0.113.8').expect(403);
+      expect((await auditRows({ action: 'auth.login_blocked_account', actorId: c.id }))[0].ip).toBe('203.0.113.8');
     });
   });
 

@@ -18,7 +18,9 @@ function fieldPaths(errors: ValidationError[], prefix = ''): string[] {
 /** Shared by main.ts, the contract generator and every e2e/integration test. */
 export function configureApp(app: INestApplication, env: Env): void {
   const http = app as NestExpressApplication;
-  http.set('trust proxy', 1);
+  // Exactly TRUST_PROXY_HOPS trusted hops (default 1). The API must never be directly exposed: with hops > 0 a client
+  // reaching it directly could forge X-Forwarded-For and dodge every per-IP limit. 0 = use the socket address.
+  http.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.setGlobalPrefix('api');
   app.use(cookieParser());
   app.useGlobalPipes(

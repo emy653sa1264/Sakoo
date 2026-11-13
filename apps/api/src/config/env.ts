@@ -19,6 +19,8 @@ const schema = z
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
+  // Number of reverse-proxy hops in front of the API whose X-Forwarded-For is trusted (0 = use the socket address).
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(3).default(1),
   SMS_PROVIDER: z.enum(['fake', 'kavenegar']).default('fake'),
   INITIAL_ADMIN_NATIONAL_ID: z.string().min(1).optional(),
   INITIAL_ADMIN_MOBILE: z.string().min(1).optional(),

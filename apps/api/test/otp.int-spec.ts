@@ -130,15 +130,15 @@ describe('OtpService (real Redis)', () => {
     await redis.del('rl:otp:ip:198.51.100.77');
   });
 
-  it('10 failed verifies in 24 h lock the mobile (OTP_LOCKED, TTL ~24 h); a success does not reset it', async () => {
+  it('10 failed verifies in 24 h lock that (ip, mobile) pair (OTP_LOCKED, TTL ~24 h); a success does not reset it', async () => {
     const svc = make();
     const m = mobile();
     for (let i = 0; i < 9; i++) expect(await svc.verify(m, 'login', '123456')).toBe(false);
     await svc.request(m, 'login', {});
     expect(await svc.verify(m, 'login', lastCode(m))).toBe(true); // success: not a failure, not a reset
-    expect(await redis.get(`otp:fail:${m}`)).toBe('9');
+    expect(await redis.get(`otp:fail:unknown:${m}`)).toBe('9');
     expect(await svc.verify(m, 'login', '123456')).toBe(false); // 10th
-    const ttl = await redis.ttl(`otp:fail:${m}`);
+    const ttl = await redis.ttl(`otp:fail:unknown:${m}`);
     expect(ttl).toBeGreaterThan(86_000);
     expect(ttl).toBeLessThanOrEqual(86_400);
     await expect(svc.verify(m, 'login', '123456')).rejects.toMatchObject({ code: 'OTP_LOCKED', status: 429 });
@@ -150,7 +150,7 @@ describe('OtpService (real Redis)', () => {
     const m = mobile();
     const results = await Promise.allSettled(Array.from({ length: 25 }, () => svc.verify(m, 'login', '123456')));
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(10);
-    expect(await redis.get(`otp:fail:${m}`)).toBe('10');
+    expect(await redis.get(`otp:fail:unknown:${m}`)).toBe('10');
   });
   it('verify per-IP limit: the 61st verify from one IP in an hour is OTP_IP_LIMIT, even for the right code', async () => {
     const svc = make();
@@ -165,18 +165,53 @@ describe('OtpService (real Redis)', () => {
     expect(await redis.ttl('rl:otp:vip:203.0.113.9')).toBeGreaterThan(3500);
   });
 
-  it('request() is NOT blocked by the cumulative failure budget; verify stays OTP_LOCKED until the 24 h window ends', async () => {
-    let t = 1_700_000_000_000;
-    const svc = make({ now: () => t });
+  it('an attacker IP that exhausts ITS budget is locked alone: a different IP still verifies the right code; request() is never blocked', async () => {
+    const svc = make();
     const m = mobile();
-    for (let i = 0; i < 10; i++) expect(await svc.verify(m, 'login', '123456', { ip: `198.51.100.${i}` })).toBe(false);
-    await expect(svc.verify(m, 'login', '123456', { ip: '198.51.100.99' })).rejects.toMatchObject({ code: 'OTP_LOCKED', status: 429 });
-    // the owner can still ask for a new code (no cooldown pending, budget locked)...
-    await expect(svc.request(m, 'login', { ip: '192.0.2.1' })).resolves.toEqual({ expiresInSeconds: 120, resendAfterSeconds: 60 });
-    // ...but the cooldown still applies to it, and the locked verify refuses even the correct fresh code
-    await expect(svc.request(m, 'login', { ip: '192.0.2.1' })).rejects.toMatchObject({ code: 'OTP_TOO_SOON' });
-    await expect(svc.verify(m, 'login', lastCode(m), { ip: '192.0.2.1' })).rejects.toMatchObject({ code: 'OTP_LOCKED' });
-    expect(t).toBeGreaterThan(0);
+    const attacker = { ip: '198.51.100.50' };
+    // the attacker guesses before the owner has asked for anything (no record: every guess is a counted failure)
+    for (let i = 0; i < 10; i++) expect(await svc.verify(m, 'login', '123456', attacker)).toBe(false);
+    await expect(svc.verify(m, 'login', '123456', attacker)).rejects.toMatchObject({ code: 'OTP_LOCKED', status: 429 });
+    expect(await redis.get(`otp:fail:198.51.100.50:${m}`)).toBe('10');
+    expect(await redis.exists(`otp:fail:unknown:${m}`)).toBe(0); // no global per-mobile counter exists
+    // request() is not blocked by any failure budget, and the attacker's lock does not touch the owner
+    await expect(svc.request(m, 'login', { ip: '192.0.2.1' })).resolves.toMatchObject({ expiresInSeconds: 120 });
+    const code = lastCode(m);
+    await expect(svc.verify(m, 'login', code, attacker)).rejects.toMatchObject({ code: 'OTP_LOCKED' }); // even the right code, from the locked address
+    expect(await svc.verify(m, 'login', code, { ip: '192.0.2.1' })).toBe(true);
+  });
+
+  it('global guess bound per mobile stays 25/day: 5 codes x 5 attempts, spread over many IPs', async () => {
+    const svc = make();
+    const m = mobile();
+    let wrongAttempts = 0;
+    for (let c = 0; c < 5; c++) {
+      await redis.del(`otp:cd:login:${m}`);
+      await svc.request(m, 'login', { ip: `192.0.2.${c + 10}` });
+      const wrong = lastCode(m) === '000000' ? '000001' : '000000';
+      for (let a = 0; a < 5; a++) {
+        expect(await svc.verify(m, 'login', wrong, { ip: `203.0.113.${c * 10 + a}` })).toBe(false);
+        wrongAttempts++;
+      }
+      await expect(svc.verify(m, 'login', wrong, { ip: `203.0.114.${c}` })).rejects.toMatchObject({ code: 'OTP_LOCKED' }); // code locked
+    }
+    expect(wrongAttempts).toBe(25);
+    await redis.del(`otp:cd:login:${m}`);
+    await expect(svc.request(m, 'login', { ip: '192.0.2.99' })).rejects.toMatchObject({ code: 'OTP_DAILY_LIMIT' });
+  });
+
+  it('verify mints no key from malformed mobiles; fail keys are bounded by valid mobile x ip bucket', async () => {
+    const svc = make();
+    const before = (await scanKeys(redis, 'otp:fail:*')).length;
+    for (const bad of ['x'.repeat(30), '0912', '09abc', '../etc', '09123456789012345']) {
+      expect(await svc.verify(bad, 'login', '123456', { ip: 'not an ip %$' })).toBe(false);
+    }
+    expect((await scanKeys(redis, 'otp:fail:*')).length).toBe(before);
+    const m = mobile();
+    await svc.verify(m, 'login', '123456', { ip: '2001:db8:1:2:3:4:5:6' });
+    await svc.verify(m, 'login', '123456', { ip: '2001:db8:1:2:ffff::1' }); // same /64: same key
+    await svc.verify(m, 'login', '123456', { ip: 'garbage' });
+    expect((await scanKeys(redis, `otp:fail:*:${m}`)).sort()).toEqual([`otp:fail:unknown:${m}`, `otp:fail:v6:2001:db8:1:2:${m}`].sort());
   });
 
   it('deliver:false stores a code nobody knows, sends nothing, and still applies the cooldown and daily limit', async () => {

@@ -139,7 +139,7 @@ export class OtpService {
   async request(
     mobileRaw: string,
     purpose: OtpPurpose,
-    ctx: { ip?: string; deliver?: boolean },
+    ctx: { ip?: string; deliver?: boolean; onSendError?: (err: unknown) => void },
   ): Promise<{ expiresInSeconds: number; resendAfterSeconds: number }> {
     this.assertPurpose(purpose);
     const mobile = this.normalizeMobile(mobileRaw);
@@ -190,6 +190,11 @@ export class OtpService {
     try {
       await this.sender.send(mobile, code, purpose);
     } catch (err) {
+      if (ctx?.onSendError) {
+        // Caller opted to hide delivery failures (public login route): state stays exactly as for an unknown mobile.
+        ctx.onSendError(err);
+        return { expiresInSeconds: this.ttlSeconds, resendAfterSeconds: this.cooldownSeconds };
+      }
       // Undelivered code must not occupy the cooldown or remain verifiable.
       try {
         await this.redis.del(recordKey, cooldownKey);
@@ -202,10 +207,11 @@ export class OtpService {
   }
 
   /**
-   * Cumulative lock (documented trade-off): once a mobile has spent its 10 failures / 24 h, verify answers OTP_LOCKED
-   * 429 even for the right code, until the window ends. request() is NOT blocked by that budget (it has its own
-   * cooldown, daily and IP limits), so the legitimate owner can still be sent a fresh code after the cooldown;
-   * the fresh code simply cannot be used until the failure window expires.
+   * Failure budget is per (ip bucket, mobile): 10 failed verifies / 24 h, then OTP_LOCKED for THAT address only.
+   * There is deliberately NO global per-mobile lock (it would let anyone lock a victim out). The global bound on
+   * guessing one mobile is the daily request limit (5 codes) x attempts per code (5) = 25 guesses/day.
+   * request() is never blocked by any failure budget. Keys are bounded: only valid mobiles reach the script and
+   * the ip is bucketed, with the per-IP verify limit (60/h) capping how many keys one address can mint.
    *
    * true only for a correct, unexpired, unlocked code (consumed atomically). Wrong, expired or
    * never-requested codes are indistinguishable (false). A locked code throws OTP_LOCKED.
@@ -226,7 +232,7 @@ export class OtpService {
         VERIFY_SCRIPT,
         2,
         this.recordKey(purpose, mobile),
-        `otp:fail:${mobile}`,
+        `otp:fail:${ipBucket(ctx?.ip)}:${mobile}`,
         String(this.now()),
         this.mac(purpose, mobile, code),
         String(MAX_ATTEMPTS),

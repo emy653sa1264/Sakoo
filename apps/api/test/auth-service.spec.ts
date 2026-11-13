@@ -6,7 +6,7 @@ import type { AccountStatus } from '../src/users/account-status';
 const NID = '0499370899'; // valid checksum
 const MOBILE = '09123456789';
 
-function setup(opts: { status?: AccountStatus | null; passwordOk?: boolean; blocked?: boolean; count?: { ip: number; nid: number } } = {}) {
+function setup(opts: { status?: AccountStatus | null; passwordOk?: boolean; blocked?: boolean; reached?: boolean[] } = {}) {
   const calls: string[] = [];
   const user =
     opts.status === null
@@ -25,14 +25,13 @@ function setup(opts: { status?: AccountStatus | null; passwordOk?: boolean; bloc
     hash: jest.fn(async () => 'NEW'),
   };
   const otp = { request: jest.fn(async () => ({ expiresInSeconds: 120, resendAfterSeconds: 60 })), verify: jest.fn(async () => true) };
-  const counts = opts.count ?? { ip: 1, nid: 1 };
   const limiter = {
-    peek: jest.fn(async () => (calls.push('peek'), { blocked: !!opts.blocked, retryAfterSeconds: opts.blocked ? 77 : 0 })),
-    hit: jest.fn(async (key: string, limit: number) => {
-      calls.push('hit');
-      const n = key.startsWith('login:nid:') ? counts.nid : counts.ip;
-      return { allowed: n <= limit, remaining: Math.max(0, limit - n), retryAfterSeconds: 5 };
-    }),
+    reserve: jest.fn(async (entries: { key: string }[]) => (calls.push('reserve'), {
+      blocked: !!opts.blocked,
+      retryAfterSeconds: opts.blocked ? 77 : 0,
+      reachedLimit: opts.reached ?? entries.map(() => false),
+    })),
+    refund: jest.fn(async (_keys: string[]) => void calls.push('refund')),
   };
   const transport = { issueSession: jest.fn(async (_r: unknown, _q: unknown, u: { id: string }) => ({ expiresIn: 900, user: u })) };
   const audit = { record: jest.fn(async (_e: Record<string, unknown>) => undefined) };
@@ -71,30 +70,56 @@ describe('AuthService.login', () => {
     }
   });
 
-  it('the lockout peek happens before ANY credential or database work, and a locked identity is refused with the retry time', async () => {
+  it('the atomic reservation happens before ANY credential or database work, and a locked identity is refused with the retry time', async () => {
     const t = setup({ status: 'approved', passwordOk: true, blocked: true });
     const e = await err(t.svc.login(req(), res, { nationalId: NID, password: 'right' }));
     expect(e).toMatchObject({ code: 'LOGIN_LOCKED', status: 429, details: { retryAfterSeconds: 77 } });
-    expect(t.calls).toEqual(['peek', 'peek']);
+    expect(t.calls).toEqual(['reserve']);
     expect(t.users.findAuthByNationalId).not.toHaveBeenCalled();
     expect(t.passwords.verify).not.toHaveBeenCalled();
-    expect(t.limiter.hit).not.toHaveBeenCalled();
+    expect(t.limiter.refund).not.toHaveBeenCalled(); // a refused attempt holds no reservation
   });
 
-  it('uses the failure keys login:{ip}:{nid} (10/15 min) and login:nid:{nid} (20/1 h) with a normalised ip', async () => {
+  it('reserves login:{ip}:{nid} (10/15 min) and login:nid:{nid} (20/1 h) with a normalised ip, in ONE call', async () => {
     const t = setup({ status: null });
     await err(t.svc.login(req('::ffff:198.51.100.9'), res, { nationalId: '۰۴۹۹۳۷۰۸۹۹', password: 'x' }));
-    expect(t.limiter.peek.mock.calls).toEqual([[`login:198.51.100.9:${NID}`, 10], [`login:nid:${NID}`, 20]]);
-    expect(t.limiter.hit.mock.calls).toEqual([
-      [`login:198.51.100.9:${NID}`, 10, 900],
-      [`login:nid:${NID}`, 20, 3600],
+    expect(t.limiter.reserve.mock.calls).toEqual([
+      [[{ key: `login:198.51.100.9:${NID}`, limit: 10, windowSeconds: 900 }, { key: `login:nid:${NID}`, limit: 20, windowSeconds: 3600 }]],
     ]);
   });
 
-  it('correct password does not touch the failure counters (success is never counted)', async () => {
+  it('a malformed national ID reserves the ip-only key', async () => {
+    const t = setup({ status: null });
+    await err(t.svc.login(req('203.0.113.5'), res, { nationalId: 'garbage', password: 'x' }));
+    expect(t.limiter.reserve.mock.calls[0][0]).toEqual([{ key: 'login:203.0.113.5:invalid', limit: 10, windowSeconds: 900 }]);
+  });
+
+  it('a failed credential keeps its reservation (no refund); a correct password refunds both keys', async () => {
+    const bad = setup({ status: 'approved', passwordOk: false });
+    await err(bad.svc.login(req(), res, { nationalId: NID, password: 'x' }));
+    expect(bad.limiter.refund).not.toHaveBeenCalled();
+    const good = setup({ status: 'approved', passwordOk: true });
+    await good.svc.login(req('203.0.113.5'), res, { nationalId: NID, password: 'right' });
+    expect(good.limiter.refund).toHaveBeenCalledWith([`login:203.0.113.5:${NID}`, `login:nid:${NID}`]);
+  });
+
+  it('correct password but suspended account still refunds (only wrong credentials count)', async () => {
+    const t = setup({ status: 'suspended', passwordOk: true });
+    await err(t.svc.login(req(), res, { nationalId: NID, password: 'right' }));
+    expect(t.limiter.refund).toHaveBeenCalledTimes(1);
+  });
+
+  it('an infrastructure failure after the reservation refunds it and rethrows', async () => {
+    const t = setup({ status: 'approved' });
+    t.users.findAuthByNationalId.mockRejectedValue(new AppError('SERVICE_UNAVAILABLE', 503));
+    expect(await err(t.svc.login(req(), res, { nationalId: NID, password: 'x' }))).toMatchObject({ status: 503 });
+    expect(t.limiter.refund).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failing refund never fails an otherwise good login', async () => {
     const t = setup({ status: 'approved', passwordOk: true });
-    await t.svc.login(req(), res, { nationalId: NID, password: 'right' });
-    expect(t.limiter.hit).not.toHaveBeenCalled();
+    t.limiter.refund.mockRejectedValue(new AppError('SERVICE_UNAVAILABLE', 503));
+    await expect(t.svc.login(req(), res, { nationalId: NID, password: 'right' })).resolves.toBeDefined();
   });
 
   it('status is only revealed after the password: suspended + wrong password is the generic 401 and writes no audit row', async () => {
@@ -113,19 +138,24 @@ describe('AuthService.login', () => {
     expect(await err(t.svc.login(req(), res, { nationalId: NID, password: 'right' }))).toMatchObject({ code, status: 403 });
     expect(t.transport.issueSession).not.toHaveBeenCalled();
     expect(t.users.touchLastLogin).not.toHaveBeenCalled();
+    expect(t.audit.record.mock.calls).toEqual([[expect.objectContaining({ action: 'auth.login_blocked_account', meta: { method: 'password', status }, ip: '203.0.113.5' })]]);
     expect(t.calls.indexOf('verify')).toBeGreaterThanOrEqual(0);
   });
 
-  it('audits the lock exactly when a counter reaches its limit, with meta {scope} and nothing else', async () => {
-    const t = setup({ status: null, count: { ip: 10, nid: 5 } });
-    await err(t.svc.login(req(), res, { nationalId: NID, password: 'x' }));
-    expect(t.audit.record.mock.calls).toEqual([[{ actorId: null, actorRole: null, action: 'auth.login_locked', targetType: 'auth', targetId: null, meta: { scope: 'ip_nid' } }]]);
-    const below = setup({ status: null, count: { ip: 9, nid: 19 } });
-    await err(below.svc.login(req(), res, { nationalId: NID, password: 'x' }));
-    expect(below.audit.record).not.toHaveBeenCalled();
-    const past = setup({ status: null, count: { ip: 11, nid: 21 } });
-    await err(past.svc.login(req(), res, { nationalId: NID, password: 'x' }));
-    expect(past.audit.record).not.toHaveBeenCalled(); // already locked earlier: not re-audited
+  it('audits the lock only for the failure whose reservation reached a limit, meta {scope} and nothing else', async () => {
+    const ipOnly = setup({ status: null, reached: [true, false] });
+    await err(ipOnly.svc.login(req(), res, { nationalId: NID, password: 'x' }));
+    expect(ipOnly.audit.record.mock.calls).toEqual([[{ actorId: null, actorRole: null, action: 'auth.login_locked', targetType: 'auth', targetId: null, meta: { scope: 'ip_nid' } }]]);
+    const nidOnly = setup({ status: null, reached: [false, true] });
+    await err(nidOnly.svc.login(req(), res, { nationalId: NID, password: 'x' }));
+    expect(nidOnly.audit.record.mock.calls[0][0]).toMatchObject({ meta: { scope: 'nid' } });
+    const none = setup({ status: null });
+    await err(none.svc.login(req(), res, { nationalId: NID, password: 'x' }));
+    expect(none.audit.record).not.toHaveBeenCalled();
+    // reaching the limit with a CORRECT password is not a failure: no lock audit (and the reservation is refunded)
+    const ok = setup({ status: 'approved', passwordOk: true, reached: [true, true] });
+    await ok.svc.login(req(), res, { nationalId: NID, password: 'right' });
+    expect(ok.audit.record.mock.calls.map((c) => c[0].action)).toEqual(['auth.login']);
   });
 
   it('success audits auth.login with meta {method:"password"} only', async () => {
@@ -155,13 +185,22 @@ describe('AuthService.otpRequest', () => {
     const t = setup({ status });
     const out = await t.svc.otpRequest(req('::ffff:198.51.100.9'), MOBILE);
     expect(out).toEqual({ expiresInSeconds: 120, resendAfterSeconds: 60 });
-    expect(t.otp.request).toHaveBeenCalledWith(MOBILE, 'login', { ip: '::ffff:198.51.100.9', deliver });
+    expect(t.otp.request).toHaveBeenCalledWith(MOBILE, 'login', { ip: '::ffff:198.51.100.9', deliver, onSendError: expect.any(Function) });
   });
 
   it('a malformed mobile is VALIDATION_FAILED before any lookup', async () => {
     const t = setup();
     expect(await err(t.svc.otpRequest(req(), '0912'))).toMatchObject({ code: 'VALIDATION_FAILED', status: 400 });
     expect(t.users.findByMobile).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService.otpRequest delivery failures', () => {
+  it('passes an onSendError hook so OtpService answers the same 202 and keeps the cooldown', async () => {
+    const t = setup({ status: 'approved' });
+    await t.svc.otpRequest(req(), MOBILE);
+    const ctx = (t.otp.request.mock.calls[0] as unknown as [string, string, { onSendError: (e: unknown) => void }])[2];
+    expect(typeof ctx.onSendError).toBe('function');
   });
 });
 
