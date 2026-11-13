@@ -5,6 +5,7 @@ const ID = '64b7f0f0f0f0f0f0f0f0f0f0';
 /** users.findById(id).select(..).lean() chain whose terminal promise is supplied by the test. */
 const model = (terminal: () => Promise<unknown>) => ({
   findById: () => ({ select: () => ({ lean: terminal }), lean: terminal }),
+  findOne: () => ({ select: () => ({ lean: terminal }), lean: terminal }),
 });
 const svc = (terminal: () => Promise<unknown>) => new UsersService(model(terminal) as never, {} as never, {} as never);
 const named = (name: string, message = 'x') => Object.assign(new Error(message), { name });
@@ -32,6 +33,25 @@ describe('UsersService database outage mapping', () => {
   it('findById maps outages the same way', async () => {
     const e = await code(svc(() => Promise.reject(named('MongoNetworkError'))).findById(ID));
     expect(e).toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503 });
+  });
+
+  const reads: Array<[string, (u: UsersService) => Promise<unknown>]> = [
+    ['isActive', (u) => u.isActive(ID)],
+    ['findByNationalId', (u) => u.findByNationalId('1234567890')],
+    ['findByMobile', (u) => u.findByMobile('09123456789')],
+    ['findAuthByNationalId', (u) => u.findAuthByNationalId('1234567890')],
+  ];
+
+  it.each(reads)('%s maps an outage to 503', async (_n, call) => {
+    const e = await code(call(svc(() => Promise.reject(named('MongoServerSelectionError')))));
+    expect(e).toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503 });
+  });
+
+  it.each(reads)('%s is cut off with 503 after ~2 s when the database hangs', async (_n, call) => {
+    jest.useFakeTimers();
+    const p = code(call(svc(() => new Promise(() => undefined))));
+    await jest.advanceTimersByTimeAsync(2001);
+    expect(await p).toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503 });
   });
 
   it('a read that hangs is cut off with 503 after ~2 s', async () => {

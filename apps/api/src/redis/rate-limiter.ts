@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { AppError } from '../common/errors';
+import { logRedisFailure } from './redis-errors';
 import { REDIS } from './redis.token';
 
 export interface RateLimitResult {
@@ -21,6 +22,12 @@ end
 return {c, ttl}
 `;
 
+// Read-only twin of HIT_SCRIPT: current count and remaining TTL, nothing is created or extended.
+export const PEEK_SCRIPT = `
+local c = tonumber(redis.call('GET', KEYS[1]) or '0')
+return {c, redis.call('TTL', KEYS[1])}
+`;
+
 export class RateLimiterUnavailableError extends AppError {
   constructor() {
     super('SERVICE_UNAVAILABLE', 503);
@@ -32,7 +39,7 @@ const logger = new Logger('RateLimiter');
 
 /** Logs only the error class name: messages can embed URLs or credentials. */
 function unavailable(err: unknown): RateLimiterUnavailableError {
-  logger.error(`redis unavailable: ${err instanceof Error ? err.name : typeof err}`);
+  logRedisFailure(logger, err);
   return new RateLimiterUnavailableError();
 }
 
@@ -58,6 +65,24 @@ export class RateLimiter {
       remaining: Math.max(0, limit - count),
       retryAfterSeconds: allowed ? 0 : Math.max(1, ttl),
     };
+  }
+
+  /**
+   * Read-only check: `blocked` once the counter has reached `limit` (so `limit` recorded hits lock the key).
+   * Lets a caller count only some outcomes (e.g. login failures) with `hit` while checking before every attempt.
+   * Same `rl:` namespace; fails closed.
+   */
+  async peek(key: string, limit: number): Promise<{ blocked: boolean; retryAfterSeconds: number }> {
+    if (!Number.isSafeInteger(limit) || limit <= 0) throw new Error('RateLimiter: invalid limit');
+    let count: number;
+    let ttl: number;
+    try {
+      [count, ttl] = (await this.redis.eval(PEEK_SCRIPT, 1, NS + key)) as [number, number];
+    } catch (err) {
+      throw unavailable(err);
+    }
+    const blocked = count >= limit;
+    return { blocked, retryAfterSeconds: blocked ? Math.max(1, ttl) : 0 };
   }
 
   /** Fails closed (RateLimiterUnavailableError); callers must not catch-and-allow. */

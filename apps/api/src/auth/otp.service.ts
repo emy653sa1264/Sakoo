@@ -7,6 +7,7 @@ import { isValidIranMobile, normalizeDigits } from '../common/input-rules';
 import { ENV } from '../config/config.module';
 import type { Env } from '../config/env';
 import { RateLimiter, RateLimiterUnavailableError } from '../redis/rate-limiter';
+import { logRedisFailure } from '../redis/redis-errors';
 import { REDIS } from '../redis/redis.token';
 
 export type OtpPurpose = 'registration' | 'login';
@@ -31,6 +32,7 @@ const MAX_ATTEMPTS = 5;
 const DAILY_LIMIT = 5;
 const DAY_SECONDS = 86_400;
 const IP_LIMIT = 20;
+const VERIFY_IP_LIMIT = 60; // verify attempts per IP bucket per hour, on top of the per-mobile budgets
 const HOUR_SECONDS = 3_600;
 const FAIL_LIMIT = 10;
 const FAIL_WINDOW_SECONDS = 86_400;
@@ -109,7 +111,7 @@ const logger = new Logger('OtpService');
 
 /** Redis failures fail closed. Logs only the error class name (messages can embed URLs/credentials). */
 function unavailable(err: unknown): RateLimiterUnavailableError {
-  logger.error(`redis unavailable: ${err instanceof Error ? err.name : typeof err}`);
+  logRedisFailure(logger, err);
   return new RateLimiterUnavailableError();
 }
 
@@ -137,7 +139,7 @@ export class OtpService {
   async request(
     mobileRaw: string,
     purpose: OtpPurpose,
-    ctx: { ip?: string },
+    ctx: { ip?: string; deliver?: boolean },
   ): Promise<{ expiresInSeconds: number; resendAfterSeconds: number }> {
     this.assertPurpose(purpose);
     const mobile = this.normalizeMobile(mobileRaw);
@@ -181,6 +183,10 @@ export class OtpService {
     }
     if (stored[0] !== 1) throw this.tooSoon(stored[1] * 1000);
 
+    // deliver:false (unknown or ineligible mobile): everything above ran identically, the code is stored but nobody
+    // can know it and no SMS leaves. Callers use it to keep the public response indistinguishable.
+    if (ctx?.deliver === false) return { expiresInSeconds: this.ttlSeconds, resendAfterSeconds: this.cooldownSeconds };
+
     try {
       await this.sender.send(mobile, code, purpose);
     } catch (err) {
@@ -196,11 +202,20 @@ export class OtpService {
   }
 
   /**
+   * Cumulative lock (documented trade-off): once a mobile has spent its 10 failures / 24 h, verify answers OTP_LOCKED
+   * 429 even for the right code, until the window ends. request() is NOT blocked by that budget (it has its own
+   * cooldown, daily and IP limits), so the legitimate owner can still be sent a fresh code after the cooldown;
+   * the fresh code simply cannot be used until the failure window expires.
+   *
    * true only for a correct, unexpired, unlocked code (consumed atomically). Wrong, expired or
    * never-requested codes are indistinguishable (false). A locked code throws OTP_LOCKED.
    */
-  async verify(mobileRaw: string, purpose: OtpPurpose, codeRaw: string): Promise<boolean> {
+  async verify(mobileRaw: string, purpose: OtpPurpose, codeRaw: string, ctx: { ip?: string } = {}): Promise<boolean> {
     this.assertPurpose(purpose);
+    // Per-IP budget first (every verify counts, valid mobile or not): one address cannot spray guesses over many
+    // mobiles. A missing/unparseable ip shares the 'unknown' bucket, so the limit is never skipped.
+    const ipHit = await this.limiter.hit(`otp:vip:${ipBucket(ctx?.ip)}`, VERIFY_IP_LIMIT, HOUR_SECONDS);
+    if (!ipHit.allowed) throw new AppError('OTP_IP_LIMIT', 429, { retryAfterSeconds: ipHit.retryAfterSeconds });
     const mobile = this.normalizeMobile(mobileRaw);
     if (!mobile) return false;
     // Malformed codes still go through the script (they can never match) so they spend the failure budget too.

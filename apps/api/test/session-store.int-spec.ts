@@ -3,7 +3,7 @@ import type Redis from 'ioredis';
 import { AppError } from '../src/common/errors';
 import { createRedis } from '../src/redis';
 import { SessionStore } from '../src/auth/session.store';
-import { TEST_DBS, cleanTestKeys, connectTestRedis, dropTestRedis } from './helpers/redis';
+import { TEST_DBS, cleanTestKeys, connectTestRedis, dropTestRedis, scanKeys } from './helpers/redis';
 import { loadTestEnv } from './helpers/env';
 
 loadTestEnv();
@@ -32,7 +32,7 @@ describe('SessionStore (real Redis)', () => {
     expect(jti).toMatch(/^[A-Za-z0-9_-]{24}$/);
     const h = await redis.hgetall(`sess:${sid}`);
     expect(h).toMatchObject({ userId: 'u1', jti, ua: 'jest-agent', ip: '203.0.113.5' });
-    expect(Number(h.createdAt)).toBeGreaterThan(Date.now() - 5000);
+    expect(Number(h.createdAt)).toBe(clock);
     expect(await redis.sismember('user_sessions:u1', sid)).toBe(1);
     for (const key of [`sess:${sid}`, 'user_sessions:u1']) {
       const ttl = await redis.ttl(key);
@@ -97,6 +97,113 @@ describe('SessionStore (real Redis)', () => {
     expect(await redis.sismember('user_sessions:u1', sid)).toBe(0);
     expect(await store.rotate(sid, newJti)).toBe('MISSING'); // the new token died with the family
     expect(await store.isActive(keep.sid)).toBe(true);
+  });
+
+  it('a NEGATIVE clock delta (clock stepped back) is not grace: REUSED', async () => {
+    const { sid, jti } = await store.create('u1');
+    await store.rotate(sid, jti);
+    clock -= 60_000; // skew / NTP step: now - rotatedAt = -60 s must NOT satisfy the grace check
+    expect(await store.rotate(sid, jti)).toBe('REUSED');
+    expect(await store.isActive(sid)).toBe(false);
+  });
+
+  it('a delta of exactly 0 and exactly graceMs is still grace (boundaries inclusive)', async () => {
+    const a = await store.create('u1');
+    const ra = (await store.rotate(a.sid, a.jti)) as { newJti: string };
+    expect(await store.rotate(a.sid, a.jti)).toEqual({ newJti: ra.newJti, grace: true });
+    clock += GRACE_MS;
+    expect(await store.rotate(a.sid, a.jti)).toEqual({ newJti: ra.newJti, grace: true });
+  });
+
+  describe('absolute lifetime (90 days from createdAt)', () => {
+    const ABS = 90 * DAY * 1000;
+    it('createdAt comes from the injected clock', async () => {
+      const { sid } = await store.create('u1');
+      expect(await redis.hget(`sess:${sid}`, 'createdAt')).toBe(String(clock));
+    });
+
+    it('rotation inside the lifetime works but never extends the TTL beyond the absolute end', async () => {
+      const { sid, jti } = await store.create('u1');
+      clock += ABS - 2 * DAY * 1000; // two days left
+      const r = await store.rotate(sid, jti);
+      expect(r).toEqual({ newJti: expect.any(String) });
+      const ttl = await redis.ttl(`sess:${sid}`);
+      expect(ttl).toBeGreaterThan(2 * DAY - 10);
+      expect(ttl).toBeLessThanOrEqual(2 * DAY);
+    });
+
+    it('rotation at or past 90 days is MISSING and the session is deleted (hash and set entry)', async () => {
+      const { sid, jti } = await store.create('u1');
+      clock += ABS;
+      expect(await store.rotate(sid, jti)).toBe('MISSING');
+      expect(await redis.exists(`sess:${sid}`)).toBe(0);
+      expect(await redis.sismember('user_sessions:u1', sid)).toBe(0);
+    });
+
+    it('a grace-window retry past the absolute end is also refused', async () => {
+      const { sid, jti } = await store.create('u1');
+      clock += ABS - 1000;
+      await store.rotate(sid, jti);
+      clock += 2000;
+      expect(await store.rotate(sid, jti)).toBe('MISSING');
+      expect(await store.isActive(sid)).toBe(false);
+    });
+  });
+
+  describe('per-user session cap (10)', () => {
+    it('the 11th and 12th login evict the OLDEST live sessions', async () => {
+      const made: string[] = [];
+      for (let i = 0; i < 12; i++) {
+        clock += 1000;
+        made.push((await store.create('u1')).sid);
+      }
+      expect(await redis.scard('user_sessions:u1')).toBe(10);
+      for (const sid of made.slice(0, 2)) {
+        expect(await store.isActive(sid)).toBe(false);
+        expect(await redis.sismember('user_sessions:u1', sid)).toBe(0);
+      }
+      for (const sid of made.slice(2)) expect(await store.isActive(sid)).toBe(true);
+    });
+
+    it('dead sids are pruned from the set first, so they do not cost a live session a slot', async () => {
+      const made: string[] = [];
+      for (let i = 0; i < 10; i++) {
+        clock += 1000;
+        made.push((await store.create('u1')).sid);
+      }
+      await redis.del(`sess:${made[5]}`, `sess:${made[6]}`); // expired / revoked elsewhere, still in the set
+      clock += 1000;
+      const fresh = await store.create('u1');
+      const members = await redis.smembers('user_sessions:u1');
+      expect(members).toHaveLength(9);
+      expect(members).not.toContain(made[5]);
+      expect(members).toContain(fresh.sid);
+      expect(await store.isActive(made[0])).toBe(true); // nothing live was evicted
+    });
+
+    it('other users are unaffected by the cap', async () => {
+      const other = await store.create('u2');
+      for (let i = 0; i < 12; i++) {
+        clock += 1000;
+        await store.create('u1');
+      }
+      expect(await store.isActive(other.sid)).toBe(true);
+    });
+
+    it('parallel logins never leave more than 10 live sessions', async () => {
+      await Promise.all(Array.from({ length: 25 }, () => store.create('u1')));
+      expect(await redis.scard('user_sessions:u1')).toBe(10);
+      const live = await scanKeys(redis, 'sess:*');
+      expect(live).toHaveLength(10);
+    });
+
+    it('sessions past their absolute lifetime in the set are pruned (not counted as live)', async () => {
+      const old = await store.create('u1');
+      clock += 91 * DAY * 1000;
+      await store.create('u1');
+      expect(await redis.sismember('user_sessions:u1', old.sid)).toBe(0);
+      expect(await redis.exists(`sess:${old.sid}`)).toBe(0);
+    });
   });
 
   it('a token two rotations old is REUSED even inside the window', async () => {

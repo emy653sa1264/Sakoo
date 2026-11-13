@@ -61,4 +61,28 @@ describe('RateLimiter (real Redis)', () => {
     await rl.reset(key);
     expect((await rl.hit(key, 1, 60)).allowed).toBe(true);
   });
+  it('peek is read-only: it never creates, counts or extends a key, and blocks exactly when the count reaches the limit', async () => {
+    const key = `${prefix}peek`;
+    expect(await rl.peek(key, 3)).toEqual({ blocked: false, retryAfterSeconds: 0 });
+    expect(await redis.exists(`rl:${key}`)).toBe(0); // peek created nothing
+    await rl.hit(key, 3, 60);
+    await rl.hit(key, 3, 60);
+    expect((await rl.peek(key, 3)).blocked).toBe(false);
+    await rl.hit(key, 3, 60);
+    const ttlBefore = await redis.ttl(`rl:${key}`);
+    const p = await rl.peek(key, 3);
+    expect(p.blocked).toBe(true);
+    expect(p.retryAfterSeconds).toBeGreaterThan(0);
+    expect(p.retryAfterSeconds).toBeLessThanOrEqual(60);
+    expect(await redis.get(`rl:${key}`)).toBe('3'); // peeking did not count
+    expect(await redis.ttl(`rl:${key}`)).toBeLessThanOrEqual(ttlBefore);
+  });
+
+  it('peek blocks again only while the window lasts', async () => {
+    const key = `${prefix}peek-expiry`;
+    await rl.hit(key, 1, 1);
+    expect((await rl.peek(key, 1)).blocked).toBe(true);
+    await new Promise((r) => setTimeout(r, 1200));
+    expect((await rl.peek(key, 1)).blocked).toBe(false);
+  });
 });

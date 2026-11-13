@@ -345,3 +345,37 @@ describe('OtpService (fakes)', () => {
     spies.forEach((s) => s.mockRestore());
   });
 });
+
+describe('OtpService deliver:false and verify IP budget (fakes)', () => {
+  it('deliver:false never calls the sender but stores a record and starts the cooldown, identical result shape', async () => {
+    const { svc, sent, redis } = setup();
+    const res = await svc.request(MOBILE, 'login', { ip: '203.0.113.5', deliver: false });
+    expect(res).toEqual({ expiresInSeconds: 120, resendAfterSeconds: 60 });
+    expect(sent).toHaveLength(0);
+    expect(redis.records.has(`otp:rec:login:${MOBILE}`)).toBe(true);
+    expect(redis.values.has(`otp:cd:login:${MOBILE}`)).toBe(true);
+    await expectAppError(svc.request(MOBILE, 'login', { ip: '203.0.113.5', deliver: false }), 'OTP_TOO_SOON', 429);
+  });
+
+  it('deliver:false charges the same IP and daily limiters as a real request', async () => {
+    const { svc, limiter } = setup();
+    await svc.request(MOBILE, 'login', { ip: '203.0.113.5', deliver: false });
+    expect(limiter.counts.get('otp:ip:203.0.113.5')).toBe(1);
+    expect(limiter.counts.get(`otp:day:${MOBILE}`)).toBe(1);
+  });
+
+  it('verify charges otp:vip:{ip bucket} (60/h) before touching the code, and refuses over the limit', async () => {
+    const { svc, limiter, redis } = setup();
+    for (let i = 0; i < 60; i++) await svc.verify(MOBILE, 'login', '123456', { ip: '::ffff:203.0.113.5' });
+    expect(limiter.counts.get('otp:vip:203.0.113.5')).toBe(60);
+    const seenBefore = redis.seen.length;
+    await expectAppError(svc.verify(MOBILE, 'login', '123456', { ip: '203.0.113.5' }), 'OTP_IP_LIMIT', 429);
+    expect(redis.seen.length).toBe(seenBefore); // the script never ran: no failure budget was spent
+  });
+
+  it('verify without an ip uses the shared unknown bucket (never unlimited)', async () => {
+    const { svc, limiter } = setup();
+    await svc.verify(MOBILE, 'login', '123456');
+    expect(limiter.counts.get('otp:vip:unknown')).toBe(1);
+  });
+});

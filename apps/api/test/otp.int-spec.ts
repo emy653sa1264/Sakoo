@@ -30,7 +30,7 @@ describe('OtpService (real Redis)', () => {
     limiter = new RateLimiter(redis);
   });
   // requests without an ip share the 20/hour 'unknown' bucket; every test starts with it empty
-  beforeEach(async () => void (await redis.del('rl:otp:ip:unknown')));
+  beforeEach(async () => void (await redis.del('rl:otp:ip:unknown', 'rl:otp:vip:unknown')));
   afterAll(async () => dropTestRedis(redis));
 
   it('request then verify succeeds once; record has a real TTL', async () => {
@@ -151,6 +151,45 @@ describe('OtpService (real Redis)', () => {
     const results = await Promise.allSettled(Array.from({ length: 25 }, () => svc.verify(m, 'login', '123456')));
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(10);
     expect(await redis.get(`otp:fail:${m}`)).toBe('10');
+  });
+  it('verify per-IP limit: the 61st verify from one IP in an hour is OTP_IP_LIMIT, even for the right code', async () => {
+    const svc = make();
+    const m = mobile();
+    await svc.request(m, 'login', { ip: '203.0.113.9' });
+    const code = lastCode(m);
+    for (let i = 0; i < 60; i++) {
+      await svc.verify(`0991${String(1000000 + i)}`, 'login', '123456', { ip: '203.0.113.9' }); // 60 different mobiles
+    }
+    await expect(svc.verify(m, 'login', code, { ip: '203.0.113.9' })).rejects.toMatchObject({ code: 'OTP_IP_LIMIT', status: 429, details: { retryAfterSeconds: expect.any(Number) } });
+    expect(await svc.verify(m, 'login', code, { ip: '203.0.113.10' })).toBe(true); // another IP is unaffected
+    expect(await redis.ttl('rl:otp:vip:203.0.113.9')).toBeGreaterThan(3500);
+  });
+
+  it('request() is NOT blocked by the cumulative failure budget; verify stays OTP_LOCKED until the 24 h window ends', async () => {
+    let t = 1_700_000_000_000;
+    const svc = make({ now: () => t });
+    const m = mobile();
+    for (let i = 0; i < 10; i++) expect(await svc.verify(m, 'login', '123456', { ip: `198.51.100.${i}` })).toBe(false);
+    await expect(svc.verify(m, 'login', '123456', { ip: '198.51.100.99' })).rejects.toMatchObject({ code: 'OTP_LOCKED', status: 429 });
+    // the owner can still ask for a new code (no cooldown pending, budget locked)...
+    await expect(svc.request(m, 'login', { ip: '192.0.2.1' })).resolves.toEqual({ expiresInSeconds: 120, resendAfterSeconds: 60 });
+    // ...but the cooldown still applies to it, and the locked verify refuses even the correct fresh code
+    await expect(svc.request(m, 'login', { ip: '192.0.2.1' })).rejects.toMatchObject({ code: 'OTP_TOO_SOON' });
+    await expect(svc.verify(m, 'login', lastCode(m), { ip: '192.0.2.1' })).rejects.toMatchObject({ code: 'OTP_LOCKED' });
+    expect(t).toBeGreaterThan(0);
+  });
+
+  it('deliver:false stores a code nobody knows, sends nothing, and still applies the cooldown and daily limit', async () => {
+    const svc = make();
+    const m = mobile();
+    const before = sent.length;
+    await expect(svc.request(m, 'login', { ip: '192.0.2.7', deliver: false })).resolves.toEqual({ expiresInSeconds: 120, resendAfterSeconds: 60 });
+    expect(sent.length).toBe(before);
+    expect(await redis.exists(`otp:rec:login:${m}`)).toBe(1);
+    expect(await redis.pttl(`otp:cd:login:${m}`)).toBeGreaterThan(0);
+    await expect(svc.request(m, 'login', { ip: '192.0.2.7', deliver: false })).rejects.toMatchObject({ code: 'OTP_TOO_SOON' });
+    await expect(svc.request(m, 'login', { ip: '192.0.2.7' })).rejects.toMatchObject({ code: 'OTP_TOO_SOON' }); // a real request is also blocked
+    expect(await svc.verify(m, 'login', '000000', { ip: '192.0.2.8' })).toBe(false);
   });
 });
 

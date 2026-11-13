@@ -40,15 +40,19 @@ const UNSAFE_REDIS: RegExp[] = [
   /\b\w*(redis|client|conn|admin)\w*\s*\.\s*keys\s*\(/i,
   /\.\s*(call|send_command|sendCommand)\s*\(\s*['"`]keys['"`]/i,
   /redis\.call\(\s*['"`]keys['"`]/i,
+  /\.\s*keys\s*\(\s*['"`]/, // any receiver: x.keys('*') (Object.keys(obj) / map.keys() take no string literal)
+  /\[\s*['"`]keys['"`]\s*\]/, // redis['keys']('*')
+  /Command\(\s*['"`]keys/i, // new Command('keys', ...)
+  /sendCommand[\s\S]{0,200}keys|keys[\s\S]{0,200}sendCommand/i, // sendCommand(['KEYS', '*']) and variants
 ];
 export const unsafeRedisHits = (text: string): string[] => UNSAFE_REDIS.filter((r) => r.test(text)).map(String);
 
 describe('unsafe redis access', () => {
   it('the detector flags the dangerous spellings and leaves benign ones alone', () => {
-    for (const bad of ['await redis.flushdb()', 'r.FLUSHALL()', 'await redis.keys("*")', 'adminRedis.keys(`x*`)', "client.call('KEYS', '*')", 'this.redis.flushDb()']) {
+    for (const bad of ['await redis.flushdb()', 'r.FLUSHALL()', 'await redis.keys("*")', 'adminRedis.keys(`x*`)', "client.call('KEYS', '*')", 'this.redis.flushDb()', "r.keys('*')", 'x.keys(`user:*`)', "redis['keys']('*')", "new Command('keys', ['*'])", "redis.sendCommand(new Command('KEYS', ['*']))", "r.sendCommand(['KEYS', '*'])", "const c = ['KEYS','*']; r.sendCommand(c)"]) {
       expect(unsafeRedisHits(bad)).not.toEqual([]);
     }
-    for (const ok of ['Object.keys(x)', 'map.keys()', 'limiter.counts.keys()', 'await redis.scan(cursor)', 'await redis.unlink(k)']) {
+    for (const ok of ['Object.keys(x)', 'map.keys()', 'limiter.counts.keys()', 'await redis.scan(cursor)', 'await redis.unlink(k)', 'Object.keys(headers).length', 'const ks = [...m.keys()]', "const cmd = new Command('scan', ['0'])", 'redis.sendCommand(new Command("scan"))']) {
       expect(unsafeRedisHits(ok)).toEqual([]);
     }
   });

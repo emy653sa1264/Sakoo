@@ -181,21 +181,23 @@ export class UsersService {
   }
 
   async findByNationalId(nationalId: string): Promise<UserView | null> {
-    const u = await this.users.findOne({ nationalId: normalizeDigits(nationalId) }).lean<Raw>();
+    const u = await guardedRead(this.users.findOne({ nationalId: normalizeDigits(nationalId) }).lean<Raw>());
     return u ? toView(u) : null;
   }
 
   async findByMobile(mobile: string): Promise<UserView | null> {
-    const u = await this.users.findOne({ mobile: normalizeDigits(mobile) }).lean<Raw>();
+    const u = await guardedRead(this.users.findOne({ mobile: normalizeDigits(mobile) }).lean<Raw>());
     return u ? toView(u) : null;
   }
 
   /** For the auth module only: the one read path that returns passwordHash. */
   async findAuthByNationalId(nationalId: string): Promise<UserAuthView | null> {
-    const u = await this.users
-      .findOne({ nationalId: normalizeDigits(nationalId) })
-      .select('+passwordHash')
-      .lean<Raw>();
+    const u = await guardedRead(
+      this.users
+        .findOne({ nationalId: normalizeDigits(nationalId) })
+        .select('+passwordHash')
+        .lean<Raw>(),
+    );
     return u ? { id: u._id.toString(), role: u.role!, status: u.status!, passwordHash: u.passwordHash! } : null;
   }
 
@@ -208,7 +210,7 @@ export class UsersService {
 
   async isActive(id: string): Promise<boolean> {
     if (!isValidObjectId(id)) return false;
-    const u = await this.users.findById(id).select('status').lean<Raw>();
+    const u = await guardedRead(this.users.findById(id).select('status').lean<Raw>());
     return !!u && u.status !== 'suspended' && u.status !== 'blocked';
   }
 
