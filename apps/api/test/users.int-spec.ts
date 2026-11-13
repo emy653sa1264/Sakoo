@@ -4,7 +4,8 @@ import { AppError } from '../src/common/errors';
 import { UsersService } from '../src/users/users.service';
 import { User, UserSchema } from '../src/users/user.schema';
 import { AccountStatusHistory, AccountStatusHistorySchema } from '../src/users/account-status-history.schema';
-import { connectTestMongo } from './helpers/mongo';
+import { StudentProfile, StudentProfileSchema } from '../src/users/profiles/student-profile.schema';
+import { connectTestMongo, dropTestDb } from './helpers/mongo';
 
 try {
   process.loadEnvFile(resolve(__dirname, '../../../.env'));
@@ -33,7 +34,7 @@ describe('UsersService (real Mongo replica set)', () => {
   const mob = () => `0912${String(1000000 + ++seq).padStart(7, '0')}`;
 
   beforeAll(async () => {
-    conn = await connectTestMongo(`itest_users_${process.pid}`);
+    conn = await connectTestMongo('users');
     users = conn.model(User.name, UserSchema) as never;
     history = conn.model(AccountStatusHistory.name, AccountStatusHistorySchema) as never;
     await users.init();
@@ -41,8 +42,7 @@ describe('UsersService (real Mongo replica set)', () => {
     svc = new UsersService(users, history, conn);
   });
   afterAll(async () => {
-    await conn.dropDatabase();
-    await conn.close();
+    await dropTestDb(conn);
   });
 
   it('create stores normalised digits, defaults, and exposes no passwordHash', async () => {
@@ -149,5 +149,70 @@ describe('UsersService (real Mongo replica set)', () => {
     spy.mockRestore();
     expect((await svc.findById(u.id))?.status).toBe('unverified');
     expect(await history.countDocuments({ userId: u.id })).toBe(0);
+  });
+
+  it('Persian-digit nationalId / mobile collide with the Latin form', async () => {
+    await svc.create(base('1234567890', '09351234567'));
+    const e1 = await svc.create(base('۱۲۳۴۵۶۷۸۹۰', mob())).catch((x) => x);
+    expect(e1).toMatchObject({ code: 'NATIONAL_ID_TAKEN', status: 409 });
+    const e2 = await svc.create(base(nid(), '۰۹۳۵۱۲۳۴۵۶۷')).catch((x) => x);
+    expect(e2).toMatchObject({ code: 'MOBILE_TAKEN', status: 409 });
+  });
+
+  it('both fields colliding at once -> NATIONAL_ID_TAKEN (fixed priority)', async () => {
+    const n = nid();
+    const m = mob();
+    await svc.create(base(n, m));
+    for (let i = 0; i < 3; i++) {
+      expect(await svc.create(base(n, m)).catch((x) => x)).toMatchObject({ code: 'NATIONAL_ID_TAKEN' });
+    }
+  });
+
+  it('create ignores runtime-extra fields like status', async () => {
+    const dto = { ...base(nid(), mob()), status: 'approved', lastLoginAt: new Date() };
+    const u = await svc.create(dto as never);
+    expect(u.status).toBe('unverified');
+    expect(u.lastLoginAt).toBeUndefined();
+  });
+
+  it('validation errors become value-free VALIDATION_FAILED', async () => {
+    const e = await svc.create({ ...base(nid(), mob()), role: 'SECRETROLEVALUE' as never }).catch((x) => x);
+    expect(e).toBeInstanceOf(AppError);
+    expect(e).toMatchObject({ code: 'VALIDATION_FAILED', status: 400, details: { fields: ['role'] } });
+    expect(JSON.stringify({ m: e.message, d: e.details })).not.toContain('SECRETROLEVALUE');
+  });
+
+  it('only users admins can unblock; every other role and null actor is FORBIDDEN', async () => {
+    const roles = ['support', 'shop_admin', 'finance_admin', 'clubs_admin', 'judging_admin', 'content_admin', 'student', 'trainer', 'club_manager', 'organization', 'referee'] as const;
+    const u = await svc.create(base(nid(), mob()));
+    await svc.setStatus(u.id, 'pending_review', admin);
+    await svc.setStatus(u.id, 'blocked', admin);
+    for (const role of roles) {
+      expect(await svc.setStatus(u.id, 'approved', { id: 'x', role }).catch((x) => x)).toMatchObject({ code: 'FORBIDDEN', status: 403 });
+    }
+    expect(await svc.setStatus(u.id, 'approved', { id: 'x', role: null }).catch((x) => x)).toMatchObject({ code: 'FORBIDDEN' });
+    expect(await svc.setStatus(u.id, 'approved', system).catch((x) => x)).toMatchObject({ code: 'FORBIDDEN' });
+    expect((await svc.findById(u.id))?.status).toBe('blocked');
+    await svc.setStatus(u.id, 'approved', { id: 's1', role: 'super_admin' });
+    await svc.setStatus(u.id, 'blocked', admin);
+    await svc.setStatus(u.id, 'approved', { id: 'u1', role: 'users_admin' });
+    expect((await svc.findById(u.id))?.status).toBe('approved');
+  });
+
+  it('profile userId is unique', async () => {
+    const prof = conn.model(StudentProfile.name, StudentProfileSchema);
+    await prof.init();
+    await prof.create({ userId: 'u-1' });
+    await expect(prof.create({ userId: 'u-1' })).rejects.toMatchObject({ code: 11000 });
+  });
+
+  it('history has {userId:1,createdAt:-1} index and reads newest first with _id tie-break', async () => {
+    const idx = await history.collection.indexes();
+    expect(idx.some((i) => JSON.stringify(i.key) === JSON.stringify({ userId: 1, createdAt: -1 }))).toBe(true);
+    const u = await svc.create(base(nid(), mob()));
+    await svc.setStatus(u.id, 'pending_review', admin);
+    await svc.setStatus(u.id, 'approved', admin);
+    const h = await svc.getHistory(u.id);
+    expect(h.map((r) => r.to)).toEqual(['approved', 'pending_review']);
   });
 });

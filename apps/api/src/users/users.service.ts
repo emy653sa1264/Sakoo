@@ -6,7 +6,7 @@ import { normalizeDigits } from '../common/input-rules';
 import {
   canTransition,
   isAdminOnlyTransition,
-  isAdminRole,
+  UNBLOCK_ROLES,
   type AccountStatus,
   type Actor,
   type Role,
@@ -80,18 +80,14 @@ function toView(u: Raw): UserView {
   };
 }
 
-/** Maps a Mongo duplicate-key error to an AppError. Never copies the duplicate value or Mongo's message. */
-function mapDuplicate(err: unknown): AppError | null {
-  const e = err as { code?: number; keyPattern?: Record<string, unknown>; message?: string };
-  if (e?.code !== 11000) return null;
-  const keys = Object.keys(e.keyPattern ?? {});
-  if (keys.includes('nationalId')) return new AppError('NATIONAL_ID_TAKEN', 409);
-  if (keys.includes('mobile')) return new AppError('MOBILE_TAKEN', 409);
-  // keyPattern missing: fall back to the index name in the message (value-free part only)
-  const idx = /index: (\w+?)_1\b/.exec(e.message ?? '')?.[1];
-  if (idx === 'nationalId') return new AppError('NATIONAL_ID_TAKEN', 409);
-  if (idx === 'mobile') return new AppError('MOBILE_TAKEN', 409);
-  return new AppError('CONFLICT', 409);
+function isDuplicate(err: unknown): boolean {
+  return (err as { code?: number })?.code === 11000;
+}
+
+/** Field names only; Mongoose validation messages can embed submitted values. */
+function validationFields(err: unknown): string[] | null {
+  const e = err as { name?: string; errors?: Record<string, unknown> };
+  return e?.name === 'ValidationError' ? Object.keys(e.errors ?? {}) : null;
 }
 
 @Injectable()
@@ -103,16 +99,48 @@ export class UsersService {
   ) {}
 
   async create(dto: CreateUserDto): Promise<UserView> {
+    // Explicit whitelist: runtime-extra fields (status, lastLoginAt, ...) can never reach the document.
+    const nationalId = normalizeDigits(dto.nationalId);
+    const mobile = normalizeDigits(dto.mobile);
     try {
       const doc = await this.users.create({
-        ...dto,
-        nationalId: normalizeDigits(dto.nationalId),
-        mobile: normalizeDigits(dto.mobile),
+        nationalId,
+        mobile,
+        passwordHash: dto.passwordHash,
+        role: dto.role,
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        birthDate: dto.birthDate,
+        gender: dto.gender,
+        provinceId: dto.provinceId,
+        cityId: dto.cityId,
+        sportId: dto.sportId,
+        smsInformational: dto.smsInformational,
+        termsAcceptedAt: dto.termsAcceptedAt,
       });
       return toView(doc.toObject() as Raw);
     } catch (err) {
-      throw mapDuplicate(err) ?? err;
+      if (isDuplicate(err)) throw await this.duplicateError(err, nationalId, mobile);
+      const fields = validationFields(err);
+      if (fields) throw new AppError('VALIDATION_FAILED', 400, { fields });
+      throw err;
     }
+  }
+
+  /** Deterministic priority: nationalId before mobile. Never copies the value or Mongo's message. */
+  private async duplicateError(err: unknown, nationalId: string, mobile: string): Promise<AppError> {
+    if (await this.users.exists({ nationalId })) return new AppError('NATIONAL_ID_TAKEN', 409);
+    if (await this.users.exists({ mobile })) return new AppError('MOBILE_TAKEN', 409);
+    const keys = Object.keys((err as { keyPattern?: Record<string, unknown> }).keyPattern ?? {});
+    if (keys.includes('nationalId')) return new AppError('NATIONAL_ID_TAKEN', 409);
+    if (keys.includes('mobile')) return new AppError('MOBILE_TAKEN', 409);
+    return new AppError('CONFLICT', 409);
+  }
+
+  /** Newest first; _id breaks createdAt ties. */
+  async getHistory(userId: string): Promise<{ from: AccountStatus; to: AccountStatus; actorId: string | null; reason?: string; createdAt: Date }[]> {
+    const rows = await this.history.find({ userId }).sort({ createdAt: -1, _id: -1 }).lean();
+    return rows.map((r) => ({ from: r.from, to: r.to, actorId: r.actorId, reason: r.reason, createdAt: r.createdAt }));
   }
 
   async findById(id: string): Promise<UserView | null> {
@@ -153,7 +181,7 @@ export class UsersService {
     if (!cur) throw new AppError('USER_NOT_FOUND', 404);
     const from = cur.status!;
     if (!canTransition(from, to)) throw new AppError('INVALID_STATUS_TRANSITION', 409);
-    if (isAdminOnlyTransition(from) && !(actor.id && isAdminRole(actor.role))) throw new AppError('FORBIDDEN', 403);
+    if (isAdminOnlyTransition(from) && !(actor.id && actor.role && UNBLOCK_ROLES.includes(actor.role))) throw new AppError('FORBIDDEN', 403);
 
     await this.conn.transaction(async (session) => {
       const r = await this.users.updateOne({ _id: id, status: from }, { $set: { status: to } }, { session });
