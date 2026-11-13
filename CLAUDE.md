@@ -1,0 +1,55 @@
+# SAKKO
+
+Persian, RTL, mobile-first sports platform for Iran (sakuu.ir). Currency: toman.
+Product docs in `docs/` are Persian and are the source of truth; `docs/CLAUDE.md` is the master instruction file. This file is the English operating summary.
+
+## Stack and folder map
+- `apps/api` NestJS 11 + TypeScript 5 + Mongoose; Redis; OpenAPI served by the API.
+- `apps/admin` React + Vite + Tailwind + shadcn + TypeScript 7 (admin panel, RTL, Vazirmatn).
+- `apps/mobile` Flutter app (RTL shell, Persian utils, version gate).
+- `packages/contract` generated typed client (`openapi-typescript` + `openapi-fetch`) from the API OpenAPI doc.
+- `docker-compose.yml` Mongo replica set, Redis, MinIO. `.env.example` lists all env vars.
+- `docs/` product spec (01..14); `docs/superpowers/specs|plans/` design and per-phase plans.
+- `.claude/agents`, `.claude/skills` project agents and skills; `scripts/` repo tooling.
+
+## Commands
+- Install: `pnpm install`
+- Infra (Docker Desktop must be running): `pnpm dev:infra`
+- All tests: `pnpm test`; lint: `pnpm lint`
+- API: `pnpm --filter api test`, `pnpm --filter api test:e2e`, `pnpm --filter api start:dev`, `pnpm --filter api build`
+- Admin: `pnpm --filter admin test`, `pnpm --filter admin dev`, `pnpm --filter admin build`
+- Contract: `pnpm contract:generate` (after any API DTO/route change), `pnpm --filter @sakko/contract test`
+- Workspace check: `pnpm check:claude`
+- Flutter is NOT on PATH: use `C:\flutter-sdk\bin\flutter` (run from `apps/mobile`: `pub get`, `analyze`, `test`).
+
+## Environment gotchas
+- Host ports 27017/6379 may be held by other local projects. SAKKO uses `MONGO_PORT=27117` and `REDIS_PORT=6479` in a git-ignored `.env`, with `MONGO_URI=mongodb://localhost:27117/sakko?replicaSet=rs0&directConnection=true` (keep `directConnection=true`) and `REDIS_URL=redis://localhost:6479`.
+- pub.dev is blocked from this network. Use Flutter's mirror ONLY as per-command env vars: `PUB_HOSTED_URL=https://pub.flutter-io.cn FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn`. Never persist them in config or CI. Keep `pubspec.lock` hosted urls at `https://pub.dev` (fix them after `pub get`).
+- `corepack enable` fails with EPERM: ignore it, pnpm is already installed.
+- No global git identity: commit with `git -c user.name=sakko-dev -c user.email=dev@sakuu.ir commit`.
+
+## Non-negotiables (docs/CLAUDE.md section 2)
+- Audit the existing project before changing code. Do not rewrite from scratch without a technical reason.
+- Do not delete working features or create duplicate components; check DB dependencies before schema changes.
+- Preserve real customer/user data. Never present fake data as real.
+- No secrets or sensitive data in any client (admin, mobile, contract).
+- No feature is "done" without tests.
+- Destructive changes need a backup and a rollback plan.
+- If the architecture conflicts with the spec, document the proposal and consequences first.
+
+## Priorities (in order)
+1 keep existing behaviour; 2 security and data correctness; 3 Persian RTL UX; 4 app-like mobile-first PWA UX; 5 correctness of finance and judging flows; 6 maintainability; 7 performance.
+
+## Conventions
+- RTL: logical Tailwind utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`); never `ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `text-right`.
+- Persian digits, Jalali dates and toman formatting live in `apps/admin/src/lib/persian.ts` and `apps/mobile/lib/core/{persian,jalali}.dart`. They must stay behaviourally identical; change both and their tests together.
+- Money is integer toman, fields named with the `_toman` suffix. Never floats.
+- The backend is the sole authority for permissions; clients only hide UI. Admin auth uses HttpOnly cookies (no tokens in JS-readable storage).
+- API pattern: one Nest module per domain, DTOs with `@nestjs/swagger` decorators and an explicit `operationId` (see `apps/api/src/health`). Unit specs and e2e specs in `apps/api/test`.
+
+## Workflow
+- Before touching a module, read the matching `docs/NN-*.md` (index table in `docs/CLAUDE.md`).
+- Phase order comes from `docs/13-development-phases.md`; each phase has a plan in `docs/superpowers/plans/`. Do not start risky next-phase work before the current phase is verified.
+- Tests first; show failing then passing output.
+- End of each phase report: completed features, changed files, DB changes, tests run, results, remaining problems, next-phase dependencies (use the `sakko-phase-report` skill).
+- Agents: `api-architect`, `flutter-dev`, `admin-ui-dev`, `security-reviewer` (read-only), `qa-tester`, `finance-auditor` (read-only). Skills: `sakko-module`, `sakko-rtl-ui`, `sakko-money`, `sakko-phase-report`.

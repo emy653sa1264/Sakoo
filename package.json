@@ -6,6 +6,7 @@
     "test": "pnpm -r --if-present test",
     "lint": "pnpm -r --if-present lint",
     "dev:infra": "docker compose up -d",
-    "contract:generate": "pnpm --filter @sakko/contract generate"
+    "contract:generate": "pnpm --filter @sakko/contract generate",
+    "check:claude": "node scripts/check-claude-workspace.mjs"
   }
 }
