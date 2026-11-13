@@ -31,7 +31,10 @@ class AuditTimeoutError extends Error {}
 
 function isSensitiveKey(k: string): boolean {
   const l = k.toLowerCase();
-  const segments = k.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/);
+  const segments = k
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([a-zA-Z])(\d)|(\d)([a-zA-Z])/g, (_m, a, b, c, d) => `${a ?? c} ${b ?? d}`).toLowerCase().split(/[^a-z0-9]+/);
   return segments.includes('pin') || SENSITIVE.some((s) => l.includes(s));
 }
 
