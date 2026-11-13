@@ -1,0 +1,22 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/vazirmatn';
+@import './styles/tokens.css';
+
+@theme inline {
+  --font-sans: 'Vazirmatn Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--color-background);
+  --color-foreground: var(--color-foreground);
+  --color-muted: var(--color-muted);
+  --color-muted-foreground: var(--color-muted-foreground);
+  --color-border: var(--color-border);
+  --color-primary: var(--color-primary);
+  --color-primary-foreground: var(--color-primary-foreground);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-danger: var(--color-danger);
+  --radius-lg: var(--radius);
+}
+
+body {
+  @apply bg-background text-foreground font-sans antialiased;
+}

@@ -1,0 +1,1 @@
+{"root":["./src/app.test.tsx","./src/app.tsx","./src/main.tsx","./src/test-setup.ts","./src/vite-env.d.ts","./src/components/ui/badge.tsx","./src/lib/persian.test.ts","./src/lib/persian.ts","./src/lib/utils.ts","./vite.config.ts"],"version":"5.9.3"}
