@@ -1100,6 +1100,261 @@
         ]
       }
     },
+    "/api/admin/documents": {
+      "get": {
+        "operationId": "listAdminDocuments",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "uploaded",
+              "type": "string",
+              "enum": [
+                "uploaded",
+                "approved",
+                "rejected"
+              ]
+            }
+          },
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "description": "Role of the document owner",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "student",
+                "trainer",
+                "club_manager",
+                "organization",
+                "referee"
+              ]
+            }
+          },
+          {
+            "name": "provinceId",
+            "required": false,
+            "in": "query",
+            "description": "OR within the list; 24-hex province ids of the owner",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "sportId",
+            "required": false,
+            "in": "query",
+            "description": "OR within the list; 24-hex sport ids of the owner",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentQueueResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED"
+          },
+          "401": {
+            "description": "UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED"
+          },
+          "403": {
+            "description": "FORBIDDEN_POLICY | ACCOUNT_NOT_APPROVED"
+          }
+        },
+        "summary": "Document review queue (default status=uploaded), oldest first",
+        "tags": [
+          "admin-documents"
+        ]
+      }
+    },
+    "/api/admin/documents/{id}/url": {
+      "get": {
+        "operationId": "getAdminDocumentUrl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Document id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentUrlDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED"
+          },
+          "403": {
+            "description": "FORBIDDEN_POLICY | ACCOUNT_NOT_APPROVED"
+          },
+          "404": {
+            "description": "DOCUMENT_NOT_FOUND"
+          },
+          "429": {
+            "description": "RATE_LIMITED: 60 per minute per admin"
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (storage unreachable)"
+          }
+        },
+        "summary": "Signed 5-minute download URL (audited as document.view)",
+        "tags": [
+          "admin-documents"
+        ]
+      }
+    },
+    "/api/admin/documents/{id}/approve": {
+      "post": {
+        "operationId": "approveAdminDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Document id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentReviewResultDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED"
+          },
+          "403": {
+            "description": "FORBIDDEN_POLICY | ACCOUNT_NOT_APPROVED"
+          },
+          "404": {
+            "description": "DOCUMENT_NOT_FOUND"
+          },
+          "409": {
+            "description": "DOCUMENT_NOT_REVIEWABLE (not in status uploaded)"
+          }
+        },
+        "summary": "Approve an uploaded document; approves the account when all required documents are approved",
+        "tags": [
+          "admin-documents"
+        ]
+      }
+    },
+    "/api/admin/documents/{id}/reject": {
+      "post": {
+        "operationId": "rejectAdminDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Document id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectDocumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentReviewResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (reason shorter than 5 characters or missing)"
+          },
+          "401": {
+            "description": "UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED"
+          },
+          "403": {
+            "description": "FORBIDDEN_POLICY | ACCOUNT_NOT_APPROVED"
+          },
+          "404": {
+            "description": "DOCUMENT_NOT_FOUND"
+          },
+          "409": {
+            "description": "DOCUMENT_NOT_REVIEWABLE (not in status uploaded)"
+          }
+        },
+        "summary": "Reject an uploaded document with a reason; rejecting a required document rejects the pending account",
+        "tags": [
+          "admin-documents"
+        ]
+      }
+    },
     "/api/documents/upload-url": {
       "post": {
         "operationId": "createDocumentUploadUrl",
@@ -1374,6 +1629,10 @@
               "suspended",
               "blocked"
             ]
+          },
+          "statusReason": {
+            "type": "string",
+            "description": "Why the account is rejected / suspended / blocked (staff-written); present only in those states."
           },
           "firstName": {
             "type": "string"
@@ -2250,6 +2509,186 @@
             "type": "string"
           }
         }
+      },
+      "DocumentQueueOwnerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "Owner account status"
+          },
+          "provinceId": {
+            "type": "string"
+          },
+          "sportId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "fullName",
+          "role",
+          "status"
+        ]
+      },
+      "DocumentQueueItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "profile_photo",
+              "national_card",
+              "coaching_certificate",
+              "education_certificate",
+              "club_license",
+              "club_stamp",
+              "establishment_notice",
+              "representative_letter",
+              "referee_certificate",
+              "other"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploaded",
+              "approved",
+              "rejected"
+            ]
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rejectReason": {
+            "type": "string",
+            "description": "Present for rejected documents"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/DocumentQueueOwnerDto"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status",
+          "owner"
+        ]
+      },
+      "DocumentQueueResultDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Oldest upload first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentQueueItemDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "DocumentUrlDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Short-lived signed download URL (attachment). Never store or log it."
+          },
+          "expiresInSeconds": {
+            "type": "number",
+            "example": 300
+          }
+        },
+        "required": [
+          "url",
+          "expiresInSeconds"
+        ]
+      },
+      "DocumentReviewResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "profile_photo",
+              "national_card",
+              "coaching_certificate",
+              "education_certificate",
+              "club_license",
+              "club_stamp",
+              "establishment_notice",
+              "representative_letter",
+              "referee_certificate",
+              "other"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          },
+          "accountStatus": {
+            "type": "string",
+            "description": "Owner account status after this review"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status",
+          "accountStatus"
+        ]
+      },
+      "RejectDocumentDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500,
+            "description": "Shown to the owner"
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "UploadUrlRequest": {
         "type": "object",

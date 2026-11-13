@@ -515,6 +515,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Document review queue (default status=uploaded), oldest first */
+        get: operations["listAdminDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/documents/{id}/url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed 5-minute download URL (audited as document.view) */
+        get: operations["getAdminDocumentUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/documents/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve an uploaded document; approves the account when all required documents are approved */
+        post: operations["approveAdminDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/documents/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject an uploaded document with a reason; rejecting a required document rejects the pending account */
+        post: operations["rejectAdminDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents/upload-url": {
         parameters: {
             query?: never;
@@ -605,6 +673,8 @@ export interface components {
             role: "student" | "trainer" | "club_manager" | "organization" | "referee" | "super_admin" | "users_admin" | "finance_admin" | "shop_admin" | "clubs_admin" | "judging_admin" | "content_admin" | "support";
             /** @enum {string} */
             status: "unverified" | "pending_review" | "approved" | "rejected" | "suspended" | "blocked";
+            /** @description Why the account is rejected / suspended / blocked (staff-written); present only in those states. */
+            statusReason?: string;
             firstName?: string;
             lastName?: string;
         };
@@ -871,6 +941,55 @@ export interface components {
             provinceId?: string;
             cityId?: string;
             sportId?: string;
+        };
+        DocumentQueueOwnerDto: {
+            id: string;
+            fullName: string;
+            role: string;
+            /** @description Owner account status */
+            status: string;
+            provinceId?: string;
+            sportId?: string;
+        };
+        DocumentQueueItemDto: {
+            id: string;
+            /** @enum {string} */
+            type: "profile_photo" | "national_card" | "coaching_certificate" | "education_certificate" | "club_license" | "club_stamp" | "establishment_notice" | "representative_letter" | "referee_certificate" | "other";
+            /** @enum {string} */
+            status: "uploaded" | "approved" | "rejected";
+            /** Format: date-time */
+            uploadedAt?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            /** @description Present for rejected documents */
+            rejectReason?: string;
+            owner: components["schemas"]["DocumentQueueOwnerDto"];
+        };
+        DocumentQueueResultDto: {
+            /** @description Oldest upload first */
+            items: components["schemas"]["DocumentQueueItemDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        DocumentUrlDto: {
+            /** @description Short-lived signed download URL (attachment). Never store or log it. */
+            url: string;
+            /** @example 300 */
+            expiresInSeconds: number;
+        };
+        DocumentReviewResultDto: {
+            id: string;
+            /** @enum {string} */
+            type: "profile_photo" | "national_card" | "coaching_certificate" | "education_certificate" | "club_license" | "club_stamp" | "establishment_notice" | "representative_letter" | "referee_certificate" | "other";
+            /** @enum {string} */
+            status: "approved" | "rejected";
+            /** @description Owner account status after this review */
+            accountStatus: string;
+        };
+        RejectDocumentDto: {
+            /** @description Shown to the owner */
+            reason: string;
         };
         UploadUrlRequest: {
             /** @enum {string} */
@@ -2036,6 +2155,224 @@ export interface operations {
             };
             /** @description RATE_LIMITED: 30 changes per minute per admin (Retry-After header) */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAdminDocuments: {
+        parameters: {
+            query?: {
+                status?: "uploaded" | "approved" | "rejected";
+                /** @description Role of the document owner */
+                role?: "student" | "trainer" | "club_manager" | "organization" | "referee";
+                /** @description OR within the list; 24-hex province ids of the owner */
+                provinceId?: string[];
+                /** @description OR within the list; 24-hex sport ids of the owner */
+                sportId?: string[];
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentQueueResultDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_POLICY | ACCOUNT_NOT_APPROVED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAdminDocumentUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentUrlDto"];
+                };
+            };
+            /** @description UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_POLICY | ACCOUNT_NOT_APPROVED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RATE_LIMITED: 60 per minute per admin */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SERVICE_UNAVAILABLE (storage unreachable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approveAdminDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentReviewResultDto"];
+                };
+            };
+            /** @description UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_POLICY | ACCOUNT_NOT_APPROVED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_NOT_REVIEWABLE (not in status uploaded) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rejectAdminDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectDocumentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentReviewResultDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (reason shorter than 5 characters or missing) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_POLICY | ACCOUNT_NOT_APPROVED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_NOT_REVIEWABLE (not in status uploaded) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

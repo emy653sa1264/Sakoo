@@ -46,6 +46,8 @@ function build(role: Role = 'student', limits = DEFAULT_DOCUMENT_LIMITS) {
     { getAuthState: async () => ({ role, status: 'unverified' }) } as never,
     { record: jest.fn() } as never,
     limiter as never,
+    {} as never,
+    { accountApproved: async () => undefined, accountRejected: async () => undefined } as never,
   );
   return { svc, storage, model, limiter, rows, calls };
 }

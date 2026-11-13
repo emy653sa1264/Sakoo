@@ -159,6 +159,10 @@ export class AuthController {
   async me(@CurrentUser() user: AuthUser): Promise<SessionUserDto> {
     const u = await this.users.findById(user.id);
     if (!u) throw new AppError('UNAUTHORIZED', 401);
-    return { id: u.id, role: u.role, status: u.status, firstName: u.firstName, lastName: u.lastName };
+    return {
+      id: u.id, role: u.role, status: u.status,
+      ...(u.statusReason && (u.status === 'rejected' || u.status === 'suspended' || u.status === 'blocked') ? { statusReason: u.statusReason } : {}),
+      firstName: u.firstName, lastName: u.lastName,
+    };
   }
 }

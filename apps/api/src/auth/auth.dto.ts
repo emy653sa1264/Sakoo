@@ -14,6 +14,7 @@ export class SessionUserDto {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: ROLES }) role!: string;
   @ApiProperty({ enum: ACCOUNT_STATUSES }) status!: string;
+  @ApiPropertyOptional({ description: 'Why the account is rejected / suspended / blocked (staff-written); present only in those states.' }) statusReason?: string;
   @ApiPropertyOptional() firstName?: string;
   @ApiPropertyOptional() lastName?: string;
 }

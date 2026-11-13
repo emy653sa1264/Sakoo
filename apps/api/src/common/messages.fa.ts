@@ -47,7 +47,8 @@ export type ErrorCode =
   | 'DOCUMENT_NOT_UPLOADED'
   | 'DOCUMENT_LOCKED'
   | 'DOCUMENT_UPLOAD_LIMIT'
-  | 'DOCUMENT_UPLOAD_EXPIRED';
+  | 'DOCUMENT_UPLOAD_EXPIRED'
+  | 'DOCUMENT_NOT_REVIEWABLE';
 
 export const messages: Record<ErrorCode, string> = {
   SERVICE_UNAVAILABLE: 'سرویس موقتاً در دسترس نیست؛ لطفاً دقایقی دیگر دوباره تلاش کنید.',
@@ -98,5 +99,6 @@ export const messages: Record<ErrorCode, string> = {
   DOCUMENT_NOT_UPLOADED: 'فایل هنوز بارگذاری نشده است؛ ابتدا فایل را بارگذاری کنید.',
   DOCUMENT_LOCKED: 'این مدرک در وضعیتی است که تغییر یا حذف آن ممکن نیست.',
   DOCUMENT_UPLOAD_EXPIRED: 'مهلت بارگذاری این مدرک تمام شده است؛ لطفاً دوباره درخواست بارگذاری بدهید.',
+  DOCUMENT_NOT_REVIEWABLE: 'این مدرک در وضعیتی نیست که بتوان آن را تأیید یا رد کرد.',
   DOCUMENT_UPLOAD_LIMIT: 'تعداد درخواست‌های بارگذاری مدرک بیش از حد مجاز است؛ لطفاً بعداً تلاش کنید.',
 };

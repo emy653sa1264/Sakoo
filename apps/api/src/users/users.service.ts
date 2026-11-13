@@ -46,6 +46,7 @@ export interface UserView {
   mobile: string;
   role: Role;
   status: AccountStatus;
+  statusReason?: string;
   firstName?: string;
   lastName?: string;
   birthDate?: Date;
@@ -77,6 +78,7 @@ function toView(u: Raw): UserView {
     mobile: u.mobile!,
     role: u.role!,
     status: u.status!,
+    statusReason: u.statusReason,
     firstName: u.firstName,
     lastName: u.lastName,
     birthDate: u.birthDate,

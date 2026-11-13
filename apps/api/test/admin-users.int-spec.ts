@@ -10,6 +10,7 @@ import { AdminUsersService } from '../src/admin/admin-users.service';
 import { AuditModule } from '../src/audit/audit.module';
 import { AuditService } from '../src/audit/audit.service';
 import { AuthModule } from '../src/auth/auth.module';
+import { StorageModule } from '../src/storage/storage.module';
 import { PasswordService } from '../src/auth/password.service';
 import { SessionStore } from '../src/auth/session.store';
 import { TokenService } from '../src/auth/token.service';
@@ -118,7 +119,7 @@ describe('Admin users API (real Mongo + Redis, full HTTP stack)', () => {
     @Global()
     @Module({ providers: [{ provide: getConnectionToken(), useValue: conn }], exports: [getConnectionToken()] })
     class TestMongoModule {}
-    const mod = await Test.createTestingModule({ imports: [ConfigModule, RedisModule, TestMongoModule, AuditModule, AuthModule, AdminModule] })
+    const mod = await Test.createTestingModule({ imports: [ConfigModule, RedisModule, TestMongoModule, AuditModule, StorageModule, AuthModule, AdminModule] })
       .overrideProvider(ENV)
       .useValue(env())
       .overrideProvider(USER_NOTIFIER)
