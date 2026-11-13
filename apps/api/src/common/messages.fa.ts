@@ -25,6 +25,7 @@ export type ErrorCode =
   | 'SESSION_REVOKED'
   | 'REFRESH_REUSED'
   | 'FORBIDDEN_ROLE'
+  | 'FORBIDDEN_POLICY'
   | 'ACCOUNT_NOT_APPROVED'
   | 'AUTH_INVALID_CREDENTIALS'
   | 'AUTH_INVALID_OTP'
@@ -59,6 +60,7 @@ export const messages: Record<ErrorCode, string> = {
   SESSION_REVOKED: 'نشست شما دیگر معتبر نیست؛ لطفاً دوباره وارد شوید.',
   REFRESH_REUSED: 'نشست شما به‌دلایل امنیتی بسته شد؛ لطفاً دوباره وارد شوید.',
   FORBIDDEN_ROLE: 'نقش شما اجازه دسترسی به این بخش را ندارد.',
+  FORBIDDEN_POLICY: 'نقش شما اجازهٔ انجام این اقدام را ندارد.',
   ACCOUNT_NOT_APPROVED: 'حساب کاربری شما هنوز تأیید نشده است.',
   // Login messages never say whether the account exists or which of the two inputs was wrong.
   AUTH_INVALID_CREDENTIALS: 'کد ملی یا گذرواژه نادرست است.',

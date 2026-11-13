@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import type { Scope } from '../rbac/permissions';
 import type { AccountStatus, Role } from '../users/account-status';
 
 /** Attached by JwtAuthGuard. role and status come from the database, never from the token. */
@@ -9,7 +10,7 @@ export interface AuthUser {
   status: AccountStatus;
 }
 
-export type AuthedRequest = Request & { user?: AuthUser };
+export type AuthedRequest = Request & { user?: AuthUser; policyScope?: Scope };
 
 export const ACCESS_COOKIE = 'sakko_at';
 export const REFRESH_COOKIE = 'sakko_rt';
