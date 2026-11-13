@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { vi } from 'vitest';
@@ -48,10 +49,10 @@ function Probe() {
   return <output data-testid="loc">{l.pathname + l.search}</output>;
 }
 
-export function renderApp(path: string) {
+export function renderApp(path: string, client?: QueryClient) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <AppProviders>
+      <AppProviders client={client}>
         <AppRoutes />
         <Probe />
       </AppProviders>

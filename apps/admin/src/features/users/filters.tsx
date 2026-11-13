@@ -7,7 +7,7 @@ import type { NamedRef } from '@/api/schemas';
 import { ACCOUNT_STATUSES, type AccountStatus } from '@/api/schemas';
 import { FILTER_ROLES, ROLE_LABELS, STATUS_LABELS, normalizeFa, type UserFilters } from './model';
 
-const CONTROL =
+export const CONTROL =
   'h-10 w-full rounded-md border border-input-border bg-surface px-3 text-sm text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50';
 
 /** Multi-select as an accessible checkbox group; `disabled` disables every box (fieldset semantics). */

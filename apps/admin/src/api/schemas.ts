@@ -77,3 +77,57 @@ export function parseOrThrow<T>(schema: z.ZodType<T>, data: unknown): T {
   if (!r.success) throw new Error('unexpected API response shape');
   return r.data;
 }
+
+// ---- documents ------------------------------------------------------------------------------
+
+export const DOC_STATUSES = ['pending_upload', 'uploaded', 'approved', 'rejected', 'rejected_content'] as const;
+export type DocStatus = (typeof DOC_STATUSES)[number];
+const DocStatusSchema = z.enum(DOC_STATUSES);
+
+/** Only the safe queue columns are parsed: anything else the server sends (filename, national ID, ...) is stripped. */
+export const DocQueueItemSchema = z.object({
+  id: Id,
+  type: z.string().min(1),
+  status: DocStatusSchema,
+  userId: Id,
+  userFullName: z.string(),
+  role: z.string().min(1),
+  province: z.string(),
+  sport: z.string(),
+  uploadedAt: IsoDate,
+});
+export type DocQueueItem = z.infer<typeof DocQueueItemSchema>;
+
+export const DocSearchResponseSchema = z.object({
+  items: z.array(DocQueueItemSchema),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+});
+
+export const DocByUserSchema = z.object({
+  required: z.array(z.string()),
+  optional: z.array(z.string()),
+  documents: z.array(
+    z.object({
+      id: Id,
+      type: z.string().min(1),
+      status: DocStatusSchema,
+      rejectReason: opt(z.string()),
+      uploadedAt: opt(IsoDate),
+      sizeBytes: opt(z.number().nonnegative()),
+      mime: opt(z.string()),
+    }),
+  ),
+});
+export type DocByUser = z.infer<typeof DocByUserSchema>;
+export type UserDocument = DocByUser['documents'][number];
+
+/** The signed URL is short-lived and secret: only http(s) is accepted (no javascript:/data:). */
+export const SignedUrlSchema = z.object({
+  url: z.string().regex(/^https?:\/\/\S+$/i),
+  expiresAt: IsoDate,
+});
+export type SignedUrl = z.infer<typeof SignedUrlSchema>;
+
+export const DocActionResultSchema = z.object({ id: Id, status: DocStatusSchema });

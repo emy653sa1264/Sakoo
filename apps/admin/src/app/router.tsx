@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import DocumentReviewPage from '@/features/documents/DocumentReviewPage';
+import DocumentsQueuePage from '@/features/documents/DocumentsQueuePage';
 import UserDetailPage from '@/features/users/UserDetailPage';
 import UsersPage from '@/features/users/UsersPage';
 import LoginPage from '@/features/auth/LoginPage';
@@ -80,7 +82,8 @@ export function AppRoutes() {
             <Route index element={<Dashboard />} />
             <Route path="users" element={<Guarded section="users"><UsersPage /></Guarded>} />
             <Route path="users/:id" element={<Guarded section="users"><UserDetailPage /></Guarded>} />
-            <Route path="documents" element={<Guarded section="documents"><ComingSoon title="مدارک" task="وظیفه ۲۰" /></Guarded>} />
+            <Route path="documents" element={<Guarded section="documents"><DocumentsQueuePage /></Guarded>} />
+            <Route path="documents/:userId/:docId" element={<Guarded section="documents"><DocumentReviewPage /></Guarded>} />
             <Route path="sports" element={<Guarded section="sports"><ComingSoon title="رشته‌های ورزشی" task="وظیفه ۲۱" /></Guarded>} />
             <Route path="settings" element={<Guarded section="settings"><ComingSoon title="تنظیمات" task="وظیفه ۲۱" /></Guarded>} />
             <Route path="*" element={<NotFound />} />
