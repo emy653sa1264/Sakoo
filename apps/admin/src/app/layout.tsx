@@ -58,7 +58,7 @@ export default function Layout() {
               to={to}
               end={to === '/'}
               className={({ isActive }) =>
-                `flex items-center gap-2 rounded-md px-3 py-2 text-sm ${
+                `flex items-center gap-2 rounded-md px-3 py-2 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                   isActive ? 'bg-primary-soft font-medium text-primary-soft-foreground' : 'text-foreground hover:bg-surface'
                 }`
               }

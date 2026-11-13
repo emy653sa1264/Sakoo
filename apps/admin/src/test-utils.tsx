@@ -60,5 +60,5 @@ export function renderApp(path: string) {
 }
 
 export const HEALTH = { 'GET /api/health': () => json(200, { status: 'ok', mongo: true, redis: true }) };
-export const meAs = (user: object) => ({ 'GET /api/auth/me': () => json(200, { user }) });
+export const meAs = (user: object) => ({ 'GET /api/auth/me': () => json(200, user) });
 export const loggedOut = { 'GET /api/auth/me': () => json(401, { code: 'UNAUTHENTICATED', message: 'وارد نشده‌اید' }) };

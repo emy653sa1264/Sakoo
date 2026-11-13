@@ -21,7 +21,7 @@ export type SectionKey = 'dashboard' | 'users' | 'documents' | 'sports' | 'setti
  */
 export const ROLE_SECTIONS: Record<AdminRole, readonly SectionKey[]> = {
   super_admin: ['dashboard', 'users', 'documents', 'sports', 'settings'],
-  users_admin: ['dashboard', 'users', 'documents'],
+  users_admin: ['dashboard', 'users', 'documents', 'settings'],
   finance_admin: ['dashboard'],
   shop_admin: ['dashboard'],
   clubs_admin: ['dashboard'],

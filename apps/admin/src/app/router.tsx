@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import LoginPage from '@/features/auth/LoginPage';
 import { RequireAuth, RequireRole, RequireStaff } from '@/features/auth/guards';
@@ -49,6 +49,21 @@ function ComingSoon({ title, task }: { title: string; task: string }) {
   );
 }
 
+function NotFound() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>صفحه‌ای که دنبالش هستید وجود ندارد</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Link to="/" className="text-sm font-medium text-primary underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          بازگشت به داشبورد
+        </Link>
+      </CardContent>
+    </Card>
+  );
+}
+
 function Guarded({ section, children }: { section: SectionKey; children: ReactNode }) {
   return <RequireRole section={section}>{children}</RequireRole>;
 }
@@ -65,7 +80,7 @@ export function AppRoutes() {
             <Route path="documents" element={<Guarded section="documents"><ComingSoon title="مدارک" task="وظیفه ۲۰" /></Guarded>} />
             <Route path="sports" element={<Guarded section="sports"><ComingSoon title="رشته‌های ورزشی" task="وظیفه ۲۱" /></Guarded>} />
             <Route path="settings" element={<Guarded section="settings"><ComingSoon title="تنظیمات" task="وظیفه ۲۱" /></Guarded>} />
-            <Route path="*" element={<ComingSoon title="صفحه پیدا نشد" task="۴۰۴" />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
         </Route>
       </Route>

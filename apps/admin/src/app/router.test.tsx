@@ -8,9 +8,9 @@ afterEach(() => vi.unstubAllGlobals());
 const labels = (role: string) => navFor(role).map((i) => i.label);
 
 describe('role-filtered navigation', () => {
-  it('super_admin sees everything; users_admin users+documents; others only dashboard', () => {
+  it('super_admin sees everything; users_admin users+documents+settings; others only dashboard', () => {
     expect(labels('super_admin')).toEqual(['داشبورد', 'کاربران', 'مدارک', 'رشته‌های ورزشی', 'تنظیمات']);
-    expect(labels('users_admin')).toEqual(['داشبورد', 'کاربران', 'مدارک']);
+    expect(labels('users_admin')).toEqual(['داشبورد', 'کاربران', 'مدارک', 'تنظیمات']);
     for (const r of ADMIN_ROLES.filter((r) => r !== 'super_admin' && r !== 'users_admin')) expect(labels(r)).toEqual(['داشبورد']);
     expect(labels('student')).toEqual([]);
   });

@@ -129,7 +129,7 @@ describe('session', () => {
 
   it('restore 5xx shows ErrorState with retry', async () => {
     let n = 0;
-    stubApi({ ...HEALTH, 'GET /api/auth/me': () => (++n === 1 ? json(500, { code: 'X', message: 'x' }) : json(200, { user: ADMIN })) });
+    stubApi({ ...HEALTH, 'GET /api/auth/me': () => (++n === 1 ? json(500, { code: 'X', message: 'x' }) : json(200, ADMIN)) });
     renderApp('/');
     const u = userEvent.setup();
     await u.click(await screen.findByRole('button', { name: 'تلاش دوباره' }));

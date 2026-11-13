@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { ErrorState, Forbidden } from '@sakko/web-common';
 import { Button } from '@/components/ui/button';
 import { canSee, isAdminRole, type SectionKey } from '@/app/nav';
+import { safeNext } from './safe-next';
 import { useAuth } from './useAuth';
 
 /** Unauthenticated -> /login?next=<current path>. Waits for session restore first. */
@@ -12,7 +13,7 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   if (status === 'loading') return <p role="status" className="p-6 text-sm text-foreground-secondary">در حال بارگذاری…</p>;
   if (status === 'error') return <ErrorState onRetry={retry} />;
   if (!user) {
-    const next = encodeURIComponent(loc.pathname + loc.search + loc.hash);
+    const next = encodeURIComponent(safeNext(loc.pathname + loc.search + loc.hash));
     return <Navigate to={`/login?next=${next}`} replace />;
   }
   return children ?? <Outlet />;

@@ -51,6 +51,7 @@ const requiredPairs: [string, string][] = [
   ['danger-foreground', 'danger'], ['danger', 'surface'], ['danger', 'background'],
   ['primary-soft-foreground', 'primary-soft'], ['success-soft-foreground', 'success-soft'],
   ['danger-soft-foreground', 'danger-soft'], ['warning-soft-foreground', 'warning-soft'],
+  ['input-border', 'surface'], ['input-border', 'background'],
 ];
 
 describe('design tokens', () => {
