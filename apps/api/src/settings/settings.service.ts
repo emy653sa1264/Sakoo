@@ -4,7 +4,7 @@ import type { Model } from 'mongoose';
 import type { ZodError } from 'zod';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors';
-import { guardedRead } from '../users/users.service';
+import { guardedRead } from '../common/db-guard';
 import { DEFAULTS } from './defaults';
 import { Setting } from './setting.schema';
 import {

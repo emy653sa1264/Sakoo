@@ -160,6 +160,11 @@ describe('sms.templates validation', () => {
     }
     await expect(run((t) => { t['SMS-03'] = 'متن با نیم‌فاصله و — و ۱۲۳ و abc'; })).resolves.toBeDefined();
   });
+  it('rejects emoji tag characters and skin-tone modifiers (escaped, not invisible literals)', async () => {
+    for (const e of ['\u{E0067}', '\u{E007F}', '\u{1F3FB}', '\u{1F3FF}', '\u{1F44D}\u{1F3FD}', '‍', '️', '⃣']) {
+      expect(await bad('SMS-03', `سلام ${e}`)).toEqual(['value.SMS-03']);
+    }
+  });
   it('rejects unknown params, wrong params for the code, malformed braces', async () => {
     for (const x of ['{foo}', '{id}', '{{code}}', '{ code }', '{}', '{code', 'code}', '{co{de}}', '{code}}']) {
       expect(await bad('SMS-12', `پیام ${x}`)).toEqual(['value.SMS-12']);
@@ -245,6 +250,31 @@ describe('SettingsService behaviour', () => {
     expect(audits).toHaveLength(1);
     expect(audits[0]).toMatchObject({ action: 'settings.update', targetType: 'setting', targetId: 'contact.info', actorId: 'admin1', meta: { key: 'contact.info' } });
     expect(Object.keys(audits[0].meta as object)).toEqual(['key']);
+  });
+  it('a duplicate-key (E11000) race on the first upsert is retried exactly once and then succeeds', async () => {
+    const { svc, audits } = fakes();
+    let calls = 0;
+    const model = {
+      updateOne: () => ({
+        exec: async () => {
+          calls += 1;
+          if (calls === 1) throw Object.assign(new Error('dup'), { code: 11000 });
+          return {};
+        },
+      }),
+    };
+    const s = new SettingsService(model as never, { record: async (e: Record<string, unknown>) => { audits.push(e); } } as never);
+    await expect(s.set('app.versionPolicy', { minSupportedBuild: 7 }, actor)).resolves.toEqual({ minSupportedBuild: 7 });
+    expect(calls).toBe(2);
+  });
+  it('a second E11000, or any other write error, is not retried again and is surfaced', async () => {
+    for (const code of [11000, 13]) {
+      let calls = 0;
+      const model = { updateOne: () => ({ exec: async () => { calls += 1; throw Object.assign(new Error('boom'), { code }); } }) };
+      const s = new SettingsService(model as never, { record: async () => undefined } as never);
+      await expect(s.set('app.versionPolicy', { minSupportedBuild: 7 }, actor)).rejects.toThrow('boom');
+      expect(calls).toBe(code === 11000 ? 2 : 1);
+    }
   });
   it('a failed validation writes and audits nothing', async () => {
     const { svc, writes, audits } = fakes();

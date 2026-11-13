@@ -52,8 +52,8 @@ export type SettingKey = (typeof SETTING_KEYS)[number];
 export const READ_ONLY_KEYS: readonly SettingKey[] = ['otp.limits'];
 export const PUBLIC_KEYS = ['documents.limits', 'contact.info', 'app.versionPolicy'] as const satisfies readonly SettingKey[];
 
-// Emoji incl. ZWJ sequences, flags (regional indicators), VS16 and keycaps.
-const EMOJI_RE = /[\p{Extended_Pictographic}\p{Regional_Indicator}‍️⃣]/u;
+// Emoji incl. ZWJ (200D) sequences, flags (regional indicators), VS16 (FE0F), keycap (20E3), tag characters (E0020-E007F) and skin-tone modifiers (1F3FB-1F3FF). All written as escapes: no invisible literals.
+const EMOJI_RE = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u200D\uFE0F\u20E3\u{E0020}-\u{E007F}\u{1F3FB}-\u{1F3FF}]/u;
 
 /** null = fine, otherwise a generic reason code (never the offending text). */
 export function templateProblem(code: SmsCode, text: string): string | null {

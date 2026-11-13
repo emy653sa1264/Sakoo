@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Types, type Model } from 'mongoose';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors';
-import { guardedRead } from '../users/users.service';
+import { guardedRead } from '../common/db-guard';
 import { City } from './city.schema';
 import { NAME_MAX, NAME_MIN, OBJECT_ID_RE, SLUG_RE, byPersianName, normalizeName, searchKey } from './geo-normalize';
 import { Province } from './province.schema';
