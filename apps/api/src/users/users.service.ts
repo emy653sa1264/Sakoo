@@ -108,7 +108,7 @@ function isOutage(err: unknown): boolean {
 }
 
 /** Time-boxed (~2 s) read that turns "database unreachable" into a fast 503 instead of a 10 s buffered hang / 500. */
-async function guardedRead<T>(read: PromiseLike<T>): Promise<T> {
+export async function guardedRead<T>(read: PromiseLike<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new AppError('SERVICE_UNAVAILABLE', 503)), READ_TIMEOUT_MS);

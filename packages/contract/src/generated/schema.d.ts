@@ -258,6 +258,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All settings (effective values: stored or default) */
+        get: operations["getAdminSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace one setting; responds with the stored, normalised value */
+        put: operations["updateAdminSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public subset: document limits, contact info, app version policy */
+        get: operations["getPublicSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/version-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Minimum supported app build (PWA update gate) */
+        get: operations["getAppVersionPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -339,6 +407,58 @@ export interface components {
             profileSummary: components["schemas"]["ProfileSummaryDto"];
             /** @description true while the account is not approved (pending_review or rejected): reduced view */
             limited: boolean;
+        };
+        AdminSettingsDto: {
+            /** @description DocumentType -> { maxBytes, mime[] } */
+            "documents.limits": {
+                [key: string]: unknown;
+            };
+            /** @description Read-only display of the OTP limits */
+            "otp.limits": {
+                [key: string]: unknown;
+            };
+            /** @description { quietHours: { start, end }, perTemplate: { SMS-01..SMS-15: { enabled, dailyCap } } } */
+            "sms.limits": {
+                [key: string]: unknown;
+            };
+            /** @description SMS-01..SMS-15 -> template text */
+            "sms.templates": {
+                [key: string]: unknown;
+            };
+            /** @description Public contact details (strings, may be empty) */
+            "contact.info": {
+                [key: string]: unknown;
+            };
+            /** @description { minSupportedBuild } */
+            "app.versionPolicy": {
+                [key: string]: unknown;
+            };
+        };
+        SetSettingDto: {
+            /** @description The new value; its shape depends on the key and is validated strictly */
+            value: {
+                [key: string]: unknown;
+            };
+        };
+        SetSettingResultDto: {
+            key: string;
+            value: {
+                [key: string]: unknown;
+            };
+        };
+        PublicSettingsDto: {
+            "documents.limits": {
+                [key: string]: unknown;
+            };
+            "contact.info": {
+                [key: string]: unknown;
+            };
+            "app.versionPolicy": {
+                [key: string]: unknown;
+            };
+        };
+        VersionPolicyDto: {
+            minSupportedBuild: number;
         };
     };
     responses: never;
@@ -844,6 +964,116 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getAdminSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSettingsDto"];
+                };
+            };
+            /** @description FORBIDDEN_POLICY (role without manage_settings) | ACCOUNT_NOT_APPROVED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateAdminSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSettingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetSettingResultDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED (details.fields lists the offending paths) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_POLICY | SETTING_READ_ONLY (otp.limits) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SETTING_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPublicSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSettingsDto"];
+                };
+            };
+        };
+    };
+    getAppVersionPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionPolicyDto"];
+                };
             };
         };
     };
