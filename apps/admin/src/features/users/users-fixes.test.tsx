@@ -67,7 +67,7 @@ describe('nullish optional fields', () => {
         statusReason: null,
         lastLoginAt: null,
         documents: [{ id: 'd2', type: 'national_card', status: 'rejected', rejectReason: null }],
-        statusHistory: [{ from: 'unverified', to: 'pending_review', actorName: null, reason: null, createdAt: '2026-03-22T12:00:00.000Z' }],
+        statusHistory: [{ from: 'pending_review', to: 'approved', actorName: null, reason: null, createdAt: '2026-03-22T12:00:00.000Z' }],
       }),
     );
     renderApp('/users/u1');
@@ -201,5 +201,98 @@ describe('list filters', () => {
     await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/users'));
     await new Promise((r) => setTimeout(r, 50));
     expect(bodies(calls).slice(1)).toEqual([{ q: 'سارا', page: 1, pageSize: 20 }]);
+  });
+});
+
+describe('Task 19 review carry-overs', () => {
+  it('actorLabel: «سامانه» unless a null actor is a user-initiated resubmission', async () => {
+    const { actorLabel } = await import('./model');
+    expect(actorLabel({ actorName: 'علی', from: 'pending_review', to: 'approved' })).toBe('علی');
+    expect(actorLabel({ actorName: null, from: 'pending_review', to: 'approved' })).toBe('سامانه');
+    expect(actorLabel({ actorName: undefined, from: 'approved', to: 'suspended' })).toBe('سامانه');
+    expect(actorLabel({ actorName: null, from: 'rejected', to: 'pending_review' })).toBe('کاربر');
+    expect(actorLabel({ actorName: undefined, from: 'unverified', to: 'pending_review' })).toBe('کاربر');
+  });
+
+  it('normalizeFa unifies Arabic letters and strips ZWNJ and diacritics', async () => {
+    const { normalizeFa } = await import('./model');
+    expect(normalizeFa('كرمان')).toBe(normalizeFa('کرمان'));
+    expect(normalizeFa('علي')).toBe('علی');
+    expect(normalizeFa('تهران\u200cشهر')).toBe('تهرانشهر');
+    expect(normalizeFa('شِیراز')).toBe('شیراز');
+  });
+
+  it('city text filter matches across ZWNJ', async () => {
+    const u = userEvent.setup();
+    stubApi(listRoutes());
+    renderApp('/users?province=p1');
+    const group = await screen.findByRole('group', { name: 'شهر' });
+    await within(group).findByLabelText('ری');
+    await u.type(within(group).getByLabelText('جست‌وجوی شهر'), 'تهرانشهر');
+    expect(within(group).getByLabelText('تهران\u200cشهر')).toBeInTheDocument();
+    expect(within(group).queryByLabelText('ری')).not.toBeInTheDocument();
+  });
+
+  it('removing a city chip moves focus to the city filter input', async () => {
+    const u = userEvent.setup();
+    stubApi(listRoutes());
+    renderApp('/users?province=p1&city=c2');
+    const group = await screen.findByRole('group', { name: 'شهر' });
+    await u.click(await within(group).findByRole('button', { name: 'حذف ری' }));
+    expect(within(group).getByLabelText('جست‌وجوی شهر')).toHaveFocus();
+  });
+
+  it('URL cityIds are pruned when the cities fetch failed, and a retry is offered', async () => {
+    const u = userEvent.setup();
+    let fail = true;
+    stubApi({
+      ...listRoutes(),
+      'GET /api/geo/provinces/p1/cities': () =>
+        fail ? json(500, { code: 'X', message: 'x' }) : json(200, [{ id: 'c2', name: 'ری' }]),
+    });
+    renderApp('/users?province=p1&city=c2');
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('/users?province=p1'));
+    fail = false;
+    await u.click(await screen.findByRole('button', { name: 'تلاش مجدد بارگذاری فهرست‌ها' }));
+    const group = await screen.findByRole('group', { name: 'شهر' });
+    expect(await within(group).findByLabelText('ری')).toBeInTheDocument();
+  });
+
+  describe('copy button', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'execCommand');
+    });
+    it('fallback textarea is off-screen and aria-hidden, and focus returns to the copy button', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+      let seen: { position: string; opacity: string; hidden: string | null } | null = null;
+      Object.defineProperty(document, 'execCommand', {
+        configurable: true,
+        value: () => {
+          const ta = document.querySelector('textarea');
+          seen = ta ? { position: ta.style.position, opacity: ta.style.opacity, hidden: ta.getAttribute('aria-hidden') } : null;
+          return true;
+        },
+      });
+      stubDetail();
+      renderApp('/users/u1');
+      const btn = await screen.findByRole('button', { name: 'کپی کد ملی' });
+      fireEvent.click(btn);
+      expect(await screen.findByText('کپی شد')).toBeInTheDocument();
+      expect(seen).toEqual({ position: 'fixed', opacity: '0', hidden: 'true' });
+      expect(btn).toHaveFocus();
+      expect(document.querySelector('textarea')).toBeNull();
+    });
+    it('a repeated successful copy re-announces (live-region text changes)', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
+      stubDetail();
+      renderApp('/users/u1');
+      const btn = await screen.findByRole('button', { name: 'کپی کد ملی' });
+      fireEvent.click(btn);
+      const status = (await screen.findByText('کپی شد')).closest('[role="status"]')!;
+      const first = status.textContent;
+      fireEvent.click(btn);
+      await waitFor(() => expect(status.textContent).not.toBe(first));
+      expect(status.textContent).toContain('کپی شد');
+    });
   });
 });

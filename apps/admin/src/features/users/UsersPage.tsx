@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { toJalali } from '@sakko/web-common';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Ltr } from '@/components/ltr';
 import { DataTable, type Column } from '@/components/data-table';
@@ -104,8 +105,10 @@ export default function UsersPage() {
     setFilters({ ...filters, provinceIds: ids, cityIds, page: 1 });
   };
 
-  // A city from the URL that belongs to none of the selected provinces is dropped once all their cities are loaded.
-  const allCitiesLoaded = filters.provinceIds.length > 0 && filters.provinceIds.every((p) => cities.byProvince.has(p));
+  // A city from the URL that belongs to none of the selected provinces is dropped once every province's cities
+  // are settled. Ids that cannot be validated because a province's fetch FAILED are dropped too (retry is offered).
+  const allCitiesLoaded =
+    filters.provinceIds.length > 0 && filters.provinceIds.every((p) => cities.byProvince.has(p) || cities.failedProvinces.has(p));
   useEffect(() => {
     if (!allCitiesLoaded) return;
     const valid = new Set(cityOptions.map((c) => c.id));
@@ -143,7 +146,20 @@ export default function UsersPage() {
             citiesLoading={cities.loading}
           />
           {provinces.isError || sports.isError || cities.failed ? (
-            <p className="mt-2 text-xs text-danger-soft-foreground">بارگذاری برخی فهرست‌های فیلتر ناموفق بود.</p>
+            <p className="mt-2 flex items-center gap-2 text-xs text-danger-soft-foreground">
+              بارگذاری برخی فهرست‌های فیلتر ناموفق بود.
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (provinces.isError) void provinces.refetch();
+                  if (sports.isError) void sports.refetch();
+                  cities.retry();
+                }}
+              >
+                تلاش مجدد بارگذاری فهرست‌ها
+              </Button>
+            </p>
           ) : null}
         </CardContent>
       </Card>

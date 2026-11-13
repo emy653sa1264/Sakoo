@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toPersianDigits } from '@sakko/web-common';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import type { NamedRef } from '@/api/schemas';
 import { ACCOUNT_STATUSES, type AccountStatus } from '@/api/schemas';
-import { FILTER_ROLES, ROLE_LABELS, STATUS_LABELS, type UserFilters } from './model';
+import { FILTER_ROLES, ROLE_LABELS, STATUS_LABELS, normalizeFa, type UserFilters } from './model';
 
 const CONTROL =
   'h-10 w-full rounded-md border border-input-border bg-surface px-3 text-sm text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50';
@@ -34,7 +34,9 @@ export function CheckboxGroup({
   noun?: string;
 }) {
   const [term, setTerm] = useState('');
-  const shown = searchLabel && term.trim() ? options.filter((o) => o.name.includes(term.trim())) : options;
+  const searchRef = useRef<HTMLInputElement>(null);
+  const needle = normalizeFa(term.trim());
+  const shown = searchLabel && needle ? options.filter((o) => normalizeFa(o.name).includes(needle)) : options;
   const chips = options.filter((o) => selected.includes(o.id));
   return (
     <fieldset disabled={disabled} className={cn('flex min-w-0 flex-col gap-1', disabled && 'opacity-60')}>
@@ -46,7 +48,7 @@ export function CheckboxGroup({
           <Label htmlFor={`${legend}-search`} className="text-xs">
             {searchLabel}
           </Label>
-          <Input id={`${legend}-search`} type="search" autoComplete="off" value={term} onChange={(e) => setTerm(e.target.value)} />
+          <Input ref={searchRef} id={`${legend}-search`} type="search" autoComplete="off" value={term} onChange={(e) => setTerm(e.target.value)} />
           <p aria-live="polite" className="text-xs text-foreground-secondary">
             {selected.length > 0 ? `${toPersianDigits(String(selected.length))} ${noun ?? ''} انتخاب شده` : ''}
           </p>
@@ -57,7 +59,10 @@ export function CheckboxGroup({
                   <button
                     type="button"
                     aria-label={`حذف ${o.name}`}
-                    onClick={() => onChange(selected.filter((x) => x !== o.id))}
+                    onClick={() => {
+                      onChange(selected.filter((x) => x !== o.id));
+                      searchRef.current?.focus();
+                    }}
                     className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs text-primary-soft-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     {o.name}

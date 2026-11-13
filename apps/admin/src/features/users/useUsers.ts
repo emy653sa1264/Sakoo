@@ -74,10 +74,18 @@ export function useCities(provinceIds: readonly string[]) {
     })),
     combine: (results) => {
       const byProvince = new Map<string, { id: string; name: string }[]>();
+      const failedProvinces = new Set<string>();
       results.forEach((r, i) => {
         if (r.data) byProvince.set(provinceIds[i], r.data);
+        else if (r.isError) failedProvinces.add(provinceIds[i]);
       });
-      return { byProvince, loading: results.some((r) => r.isPending), failed: results.some((r) => r.isError) };
+      return {
+        byProvince,
+        failedProvinces,
+        loading: results.some((r) => r.isPending),
+        failed: failedProvinces.size > 0,
+        retry: () => results.forEach((r) => r.isError && void r.refetch()),
+      };
     },
   });
 }

@@ -4,6 +4,7 @@ import { EmptyState, ErrorState, Forbidden, toJalali } from '@sakko/web-common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Ltr } from '@/components/ltr';
+import { CopyButton } from '@/components/copy-button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ApiError } from '@/api/errors';
 import type { UserDetail } from '@/api/schemas';
@@ -18,44 +19,13 @@ import {
   STATUS_LABELS,
   STATUS_VARIANT,
   actionsFor,
+  actorLabel,
   roleLabel,
   type StatusAction,
 } from './model';
 import { useUserDetail } from './useUsers';
 
 const date = (iso: string) => <bdi dir="ltr">{toJalali(new Date(iso))}</bdi>;
-
-/** Copies the exact (Latin) string; announces the result for screen readers. */
-function CopyButton({ label, value }: { label: string; value: string }) {
-  const [state, setState] = useState<'' | 'ok' | 'fail'>('');
-  const copy = async () => {
-    try {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value);
-      else {
-        const ta = document.createElement('textarea');
-        ta.value = value;
-        document.body.appendChild(ta);
-        ta.select();
-        const ok = document.execCommand?.('copy');
-        ta.remove();
-        if (!ok) throw new Error('copy failed');
-      }
-      setState('ok');
-    } catch {
-      setState('fail');
-    }
-  };
-  return (
-    <span className="inline-flex items-center gap-2">
-      <Button variant="ghost" size="sm" aria-label={`کپی ${label}`} onClick={() => void copy()}>
-        کپی
-      </Button>
-      <span role="status" className="text-xs text-foreground-secondary">
-        {state === 'ok' ? 'کپی شد' : state === 'fail' ? 'کپی نشد' : ''}
-      </span>
-    </span>
-  );
-}
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -165,7 +135,7 @@ function Detail({ u }: { u: UserDetail }) {
                   <Badge variant={STATUS_VARIANT[h.to]}>{STATUS_LABELS[h.to]}</Badge>
                   {date(h.createdAt)}
                 </div>
-                <span className="text-foreground-secondary">توسط: {h.actorName ?? 'سامانه'}</span>
+                <span className="text-foreground-secondary">توسط: {actorLabel(h)}</span>
                 {h.reason ? <span className="text-foreground-secondary">دلیل: {h.reason}</span> : null}
               </li>
             ))}

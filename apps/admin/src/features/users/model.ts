@@ -205,3 +205,23 @@ export function searchKey(body: SearchBody): readonly ['users', 'search', Omit<S
   const { q, ...rest } = body;
   return ['users', 'search', rest, q ? hash32(q) : ''];
 }
+
+// ---- text helpers ---------------------------------------------------------------------------
+
+/** Normalises Persian text for matching: Arabic ي/ك -> ی/ک, strips ZWNJ, tatweel and diacritics. */
+export function normalizeFa(s: string): string {
+  return s
+    .replace(/\u064A/g, '\u06CC')
+    .replace(/\u0643/g, '\u06A9')
+    .replace(/[\u200c\u0640\u064B-\u065F\u0670]/g, '');
+}
+
+/**
+ * Who performed a status change. A null actor means the system, EXCEPT the two user-initiated resubmissions
+ * (rejected|unverified -> pending_review), which the user did themselves.
+ */
+export function actorLabel(h: { actorName?: string | null; from: AccountStatus; to: AccountStatus }): string {
+  if (h.actorName) return h.actorName;
+  const resubmit = h.to === 'pending_review' && (h.from === 'rejected' || h.from === 'unverified');
+  return resubmit ? 'کاربر' : 'سامانه';
+}
