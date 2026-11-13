@@ -41,6 +41,15 @@ describe('role-filtered navigation', () => {
   });
 });
 
+describe('nameless staff', () => {
+  it('parses /me without names and the dashboard greets with the role label', async () => {
+    stubApi({ ...HEALTH, ...meAs({ id: 's1', role: 'support', status: 'approved' }) });
+    renderApp('/');
+    expect(await screen.findByText(/خوش آمدید، پشتیبانی/)).toBeInTheDocument();
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument();
+  });
+});
+
 describe('layout', () => {
   it('Jalali date is isolated in <bdi dir="ltr"> and the health badge reports status', async () => {
     stubApi({ ...HEALTH, ...meAs(userOf('super_admin')) });

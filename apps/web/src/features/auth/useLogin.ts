@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
-import { ApiError, safeNext, toPersianDigits } from '@sakko/web-common';
+import { ApiError, clampCountdownSeconds, safeNext, toPersianDigits } from '@sakko/web-common';
 import { messageOf } from '@/api/errors';
 import { isStaffRole } from '@/app/nav';
 import type { AuthUser } from './useAuth';
@@ -29,7 +29,7 @@ export function useCountdown(now: () => number = Date.now) {
     return () => clearInterval(id);
   }, [deadline, now]);
 
-  const start = useCallback((seconds: number) => setDeadline(seconds > 0 ? now() + seconds * 1000 : null), [now]);
+  const start = useCallback((seconds: number) => setDeadline(clampCountdownSeconds(seconds) > 0 ? now() + clampCountdownSeconds(seconds) * 1000 : null), [now]);
   const clear = useCallback(() => setDeadline(null), []);
   const remaining = deadline === null ? 0 : Math.max(0, Math.ceil((deadline - now()) / 1000));
   return { remaining, start, clear };
@@ -47,7 +47,7 @@ export function toShownError(e: unknown): ShownError {
 
 /** Seconds to wait when the server throttled us (429 + Retry-After), else 0. */
 export function throttleSeconds(e: unknown): number {
-  return e instanceof ApiError && e.status === 429 && e.retryAfterSeconds ? e.retryAfterSeconds : 0;
+  return e instanceof ApiError && e.status === 429 ? clampCountdownSeconds(e.retryAfterSeconds) : 0;
 }
 
 /**

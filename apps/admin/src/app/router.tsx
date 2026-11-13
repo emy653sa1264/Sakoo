@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router';
+import { userDisplayName } from '@sakko/web-common';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import CitiesPage from '@/features/catalog/CitiesPage';
 import SportsPage from '@/features/catalog/SportsPage';
@@ -32,7 +33,7 @@ function Dashboard() {
     <Card>
       <CardHeader>
         <CardTitle>
-          خوش آمدید، {user.firstName} {user.lastName}
+          خوش آمدید، {userDisplayName(user)}
         </CardTitle>
       </CardHeader>
       <CardContent>

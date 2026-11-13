@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { z } from 'zod';
-import { AUTH_PATHS, isValidIranMobile, normalizeDigits, toPersianDigits } from '@sakko/web-common';
+import { AUTH_PATHS, ApiError, isValidIranMobile, normalizeDigits, toPersianDigits } from '@sakko/web-common';
 import { apiClient } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,6 +29,7 @@ export function OtpForm() {
   const [serverError, setServerError] = useState<ShownError | null>(null);
   const [expiresIn, setExpiresIn] = useState(0);
   const [pending, setPending] = useState(false);
+  const [dailyLimit, setDailyLimit] = useState(false); // OTP_DAILY_LIMIT: no further code can be sent to this number today
   const busy = useRef(false);
   const resend = useCountdown(); // resend cooldown (resendAfterSeconds / OTP_TOO_SOON)
   const lock = useCountdown(); // throttle on the current action (request limits at step 1, OTP_LOCKED at step 2)
@@ -57,12 +58,14 @@ export function OtpForm() {
         if (!parsed.success) throw new Error('unexpected otp response');
         setExpiresIn(parsed.data.expiresInSeconds);
         resend.start(parsed.data.resendAfterSeconds);
-        lock.clear();
+        if (!fromResend) lock.clear(); // a successful resend must not erase an OTP_LOCKED countdown
+        setDailyLimit(false);
         setCode('');
         setStep('code');
       },
       (err) => {
         setServerError(toShownError(err));
+        if (err instanceof ApiError && err.code === 'OTP_DAILY_LIMIT') setDailyLimit(true);
         const wait = throttleSeconds(err);
         if (wait > 0) (fromResend ? resend : lock).start(wait);
       },
@@ -73,6 +76,7 @@ export function OtpForm() {
     if (busy.current || lock.remaining > 0) return;
     if (!isValidIranMobile(mobile)) {
       setFieldError(MSG_MOBILE_INVALID);
+      document.getElementById('otp-mobile')?.focus();
       return;
     }
     setFieldError(undefined);
@@ -84,6 +88,7 @@ export function OtpForm() {
     if (busy.current || lock.remaining > 0) return;
     if (code.length !== CODE_LENGTH) {
       setFieldError(MSG_CODE_INVALID);
+      document.getElementById('otp-code')?.focus();
       return;
     }
     setFieldError(undefined);
@@ -106,6 +111,8 @@ export function OtpForm() {
     setFieldError(undefined);
     setServerError(null);
     lock.clear();
+    resend.clear();
+    setDailyLimit(false);
   };
 
   if (step === 'mobile') {
@@ -166,7 +173,7 @@ export function OtpForm() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
-          disabled={pending || resendWait > 0}
+          disabled={pending || resendWait > 0 || lock.remaining > 0 || dailyLimit}
           onClick={() => void requestCode(true)}
           className={cn('min-h-11 rounded-md border border-input-border bg-surface px-3 text-sm text-foreground disabled:opacity-50', FOCUS_RING)}
         >

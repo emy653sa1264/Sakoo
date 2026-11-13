@@ -89,6 +89,12 @@ describe('Header', () => {
     expect(within(header).queryByRole('button', { name: /علی/ })).not.toBeInTheDocument();
   });
 
+  it('a staff user without names parses and the menu falls back to the role label', async () => {
+    stubApi({ 'GET /api/auth/me': () => json(200, { id: 's1', role: 'support', status: 'approved' }), ...settingsWith({}) });
+    renderApp('/');
+    expect(await screen.findByRole('button', { name: /پشتیبانی/ })).toBeInTheDocument();
+  });
+
   it('shows avatar + first name and a menu for a signed-in user', async () => {
     const api = stubApi({ ...meAs(userOf('student')), ...settingsWith({}), 'POST /api/auth/logout': () => new Response(null, { status: 204 }) });
     renderApp('/');

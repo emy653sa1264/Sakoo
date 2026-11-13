@@ -31,7 +31,10 @@ export function PasswordForm() {
       password: password.length > 0 ? undefined : MSG_PASSWORD_REQUIRED,
     };
     setErrors(next);
-    if (next.nationalId || next.password) return;
+    if (next.nationalId || next.password) {
+      document.getElementById(next.nationalId ? 'login-national-id' : 'login-password')?.focus(); // first invalid field
+      return;
+    }
 
     busy.current = true;
     setPending(true);

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
+import { userShortName } from '@sakko/web-common';
 import { useAuth } from '@/features/auth/useAuth';
 import { cn } from '@/lib/utils';
 import { FOCUS_RING } from '@/lib/ui';
@@ -110,9 +111,9 @@ export function UserMenu() {
         className={cn('flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium text-foreground', FOCUS_RING)}
       >
         <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-primary-soft font-bold text-primary-soft-foreground">
-          {user.firstName.slice(0, 1)}
+          {userShortName(user).slice(0, 1)}
         </span>
-        {user.firstName}
+        {userShortName(user)}
       </button>
       {open ? (
         <div role="menu" aria-label="منوی کاربر" onKeyDown={onMenuKeyDown} className="absolute end-0 top-full z-10 mt-1 w-48 rounded-md border border-border bg-surface p-1 shadow-md">
