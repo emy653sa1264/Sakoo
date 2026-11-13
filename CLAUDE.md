@@ -7,7 +7,7 @@ Spec v1.1 (`docs/v1.1/`, Persian) supplements `docs/01-14` and WINS on conflict;
 ## Stack and folder map
 - `apps/api` NestJS 11 + TypeScript 5 + Mongoose; Redis; OpenAPI served by the API.
 - `apps/admin` React + Vite + Tailwind + shadcn + TypeScript 7 (admin panel, RTL, Vazirmatn).
-- `apps/web` (planned, Task 22) installable React PWA for ALL end users; `packages/web-common` (planned, Task 17B) shared Persian helpers, API client wiring and PWA utilities. No native app: the product is two web apps, admin (staff) and web (end users).
+- `apps/web` (planned, Task 22) installable React PWA for ALL end users; `packages/web-common` (TS source package `@sakko/web-common`, exists) shared Persian helpers, input rules, API client (`createApiClient`, single-flight refresh) and EmptyState/ErrorState/Forbidden UI; apps using its UI must add `@source "../../../packages/web-common/src"` to their Tailwind CSS. No native app: the product is two web apps, admin (staff) and web (end users).
 - `packages/contract` generated typed client (`openapi-typescript` + `openapi-fetch`) from the API OpenAPI doc.
 - `docker-compose.yml` Mongo replica set, Redis, MinIO. `.env.example` lists all env vars.
 - `docs/` product spec (01..14); `docs/superpowers/specs|plans/` design and per-phase plans.
@@ -16,7 +16,7 @@ Spec v1.1 (`docs/v1.1/`, Persian) supplements `docs/01-14` and WINS on conflict;
 ## Commands
 - Install: `pnpm install`, then `cp .env.example .env` (git-ignored; adjust ports, see below)
 - Infra (Docker Desktop must be running): `pnpm dev:infra` (ports bind to 127.0.0.1 only)
-- Unit tests of api/contract/admin: `pnpm test`; plus API e2e: `pnpm test:all`; type checks: `pnpm typecheck`. No linter is configured yet.
+- Unit tests of api/contract/web-common/admin: `pnpm test`; plus API e2e: `pnpm test:all`; type checks: `pnpm typecheck`. No linter is configured yet.
 - API: `pnpm --filter api test`, `pnpm --filter api test:e2e`, `pnpm --filter api start:dev`, `pnpm --filter api build`
 - Admin: `pnpm --filter admin test`, `pnpm --filter admin dev`, `pnpm --filter admin build`
 - Contract: `pnpm contract:generate` (after any API DTO/route change), `pnpm --filter @sakko/contract test`
@@ -41,7 +41,7 @@ Spec v1.1 (`docs/v1.1/`, Persian) supplements `docs/01-14` and WINS on conflict;
 
 ## Conventions
 - RTL: logical Tailwind utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`); never `ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `text-right`.
-- Persian digits, Jalali dates and toman formatting live in `apps/admin/src/lib/persian.ts` (and `packages/web-common` once it exists). They must stay behaviourally identical (shared vectors in `packages/vectors`); Tehran time is a FIXED +03:30 offset (no tz database; Iran has no DST since 2022). Change all copies and their tests together.
+- Persian digits, Jalali dates and toman formatting live in `packages/web-common/src/persian.ts` (moved from admin). The input rules there are a TS copy of `apps/api/src/common/input-rules.ts`; both must stay behaviourally identical (shared vectors in `packages/vectors`); Tehran time is a FIXED +03:30 offset (no tz database; Iran has no DST since 2022). Change all copies and their tests together.
 - Money is integer toman, fields named with the `_toman` suffix. Never floats.
 - The backend is the sole authority for permissions; clients only hide UI. Admin auth uses HttpOnly cookies (no tokens in JS-readable storage).
 - API pattern: one Nest module per domain, DTOs with `@nestjs/swagger` decorators and an explicit `operationId` (see `apps/api/src/health`). Unit specs and e2e specs in `apps/api/test`.

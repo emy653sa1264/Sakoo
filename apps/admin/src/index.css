@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/vazirmatn';
 @import './styles/tokens.css';
+/* Tailwind must scan the shared package for its utility classes. */
+@source '../../../packages/web-common/src';
 
 @theme inline {
   --font-sans: 'Vazirmatn Variable', var(--font-family-sans), ui-sans-serif, system-ui, sans-serif;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatToman, normalizeDigits, toJalali, toPersianDigits } from './persian';
-import vectors from '../../../../packages/vectors/persian-input.json';
+import { formatToman, normalizeDigits, toJalali, toPersianDigits } from '../src/persian';
+import vectors from '../../vectors/persian-input.json';
 
 describe('toPersianDigits', () => {
   it('converts latin digits', () => expect(toPersianDigits('1234')).toBe('۱۲۳۴'));
