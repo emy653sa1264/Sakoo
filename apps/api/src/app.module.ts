@@ -6,12 +6,14 @@ import { ConfigModule, ENV } from './config/config.module';
 import type { Env } from './config/env';
 import { HealthController } from './health/health.controller';
 import { RedisModule } from './redis/redis.module';
+import { AuditModule } from './audit/audit.module';
 import { HealthService } from './health/health.service';
 
 @Module({
   imports: [
     ConfigModule,
     RedisModule,
+    AuditModule,
     MongooseModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({
