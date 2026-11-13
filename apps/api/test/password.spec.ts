@@ -1,4 +1,4 @@
-import { PasswordService } from '../src/auth/password.service';
+import { DUMMY_HASH, PasswordService } from '../src/auth/password.service';
 
 describe('PasswordService', () => {
   const svc = new PasswordService();
@@ -41,17 +41,17 @@ describe('PasswordService', () => {
     expect(svc.needsRehash('garbage')).toBe(true);
   });
 
-  it('verifyAgainstDummy always returns false and does comparable work', async () => {
+  it('the dummy hash uses the current parameters, so dummy verifies cost the same as real ones', () => {
+    expect(svc.needsRehash(DUMMY_HASH)).toBe(false);
+    expect(DUMMY_HASH.startsWith('$argon2id$v=19$m=19456,t=2,p=1$')).toBe(true);
+  });
+
+  it('verifyAgainstDummy always returns false and actually does hashing work (loose lower bound only)', async () => {
     expect(await svc.verifyAgainstDummy('Passw0rd-test')).toBe(false);
     expect(await svc.verifyAgainstDummy('')).toBe(false);
     const t0 = process.hrtime.bigint();
     await svc.verifyAgainstDummy('Passw0rd-test');
-    const dummyMs = Number(process.hrtime.bigint() - t0) / 1e6;
-    const h = await svc.hash('Passw0rd-test');
-    const t1 = process.hrtime.bigint();
-    await svc.verify(h, 'wrong-Passw0rd1');
-    const realMs = Number(process.hrtime.bigint() - t1) / 1e6;
-    expect(dummyMs).toBeGreaterThan(realMs * 0.3);
-    expect(dummyMs).toBeLessThan(realMs * 3 + 50);
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    expect(ms).toBeGreaterThan(0.5); // 19 MiB argon2id is never sub-millisecond; no upper bound, so no flakiness
   });
 });

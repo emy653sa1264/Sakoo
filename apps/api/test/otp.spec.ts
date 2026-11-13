@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { AppError } from '../src/common/errors';
@@ -8,8 +9,12 @@ import { OtpService, REQUEST_SCRIPT, VERIFY_SCRIPT, type OtpSender } from '../sr
 class FakeRedis {
   records = new Map<string, { h: string; a: number; exp: number }>();
   values = new Map<string, string>();
+  fails = new Map<string, { n: number; exp: number }>();
+  /** every argument ever passed to eval/get/del, for the no-plaintext-code assertion */
+  seen: string[] = [];
   fail = false;
   async eval(script: string, _n: number, ...args: string[]) {
+    this.seen.push(...args.map(String));
     if (this.fail) throw new Error('boom redis://secret@host');
     if (script === REQUEST_SCRIPT) {
       const [rec, cd, now, hash, ttl, cooldown] = [args[0], args[1], Number(args[2]), args[3], Number(args[4]), Number(args[5])];
@@ -20,12 +25,23 @@ class FakeRedis {
       return [1, 0];
     }
     if (script === VERIFY_SCRIPT) {
-      const [rec, now, hash, max] = [args[0], Number(args[1]), args[2], Number(args[3])];
+      const [rec, failKey, now, hash, max, failLimit, failWindow] = [
+        args[0], args[1], Number(args[2]), args[3], Number(args[4]), Number(args[5]), Number(args[6]),
+      ];
+      let f = this.fails.get(failKey);
+      if (f && now >= f.exp) f = undefined;
+      if (f && f.n >= failLimit) return [3, Math.ceil((f.exp - now) / 1000)];
+      const bad = (): [number, number] => {
+        const cur = f ?? { n: 0, exp: now + failWindow * 1000 };
+        cur.n += 1;
+        this.fails.set(failKey, cur);
+        return [0, 0];
+      };
       const r = this.records.get(rec);
-      if (!r) return [0, 0];
+      if (!r) return bad();
       if (now >= r.exp) {
         this.records.delete(rec);
-        return [0, 0];
+        return bad();
       }
       const left = Math.ceil((r.exp - now) / 1000);
       if (r.a >= max) return [2, left];
@@ -34,15 +50,17 @@ class FakeRedis {
         return [1, 0];
       }
       r.a += 1;
-      return [0, 0];
+      return bad();
     }
     throw new Error('unknown script');
   }
   async get(k: string) {
+    this.seen.push(k);
     if (this.fail) throw new Error('boom');
     return this.values.get(k) ?? null;
   }
   async del(...keys: string[]) {
+    this.seen.push(...keys);
     for (const k of keys) {
       this.records.delete(k);
       this.values.delete(k);
@@ -61,7 +79,8 @@ class FakeLimiter {
 }
 
 const MOBILE = '09121234567';
-const ENV = { JWT_ACCESS_SECRET: 'test-access-secret-not-real' } as never;
+const SECRET = 'test-access-secret-not-real';
+const ENV = { JWT_ACCESS_SECRET: SECRET } as never;
 
 function setup() {
   const redis = new FakeRedis();
@@ -95,6 +114,35 @@ describe('OtpService (fakes)', () => {
       expect(`${k}|${r.a}|${r.exp}`).not.toMatch(token);
     }
     for (const [k, v] of redis.values) expect(`${k}|${v}`).not.toMatch(token);
+  });
+
+  it('stores exactly HMAC(HMAC(JWT_ACCESS_SECRET,"sakko-otp-v1"), "purpose:mobile:code"); no redis argument carries the code', async () => {
+    const { svc, sent, redis } = setup();
+    await svc.request(MOBILE, 'login', {});
+    const code = sent[0].code;
+    const key = createHmac('sha256', SECRET).update('sakko-otp-v1').digest();
+    const expected = createHmac('sha256', key).update(`login:${MOBILE}:${code}`).digest('hex');
+    expect(redis.records.get(`otp:rec:login:${MOBILE}`)!.h).toBe(expected);
+    await svc.verify(MOBILE, 'login', '000000');
+    await svc.verify(MOBILE, 'login', code);
+    const token = new RegExp(`(^|[^0-9])${code}([^0-9]|$)`);
+    expect(redis.seen.length).toBeGreaterThan(5);
+    for (const a of redis.seen) {
+      if (/^[0-9a-f]{64}$/.test(a)) continue; // HMAC digests: digit runs inside hex are coincidence
+      expect(a).not.toBe(code);
+      expect(a).not.toMatch(token);
+    }
+    expect(redis.seen).toContain(expected);
+  });
+
+  it('rejects a purpose that is not exactly login|registration (request and verify)', async () => {
+    const { svc, sent, redis } = setup();
+    for (const bad of ['admin', 'LOGIN', 'login ', '', undefined, null, 5, '__proto__', {}]) {
+      await expectAppError(svc.request(MOBILE, bad as never, {}), 'VALIDATION_FAILED', 400);
+      await expectAppError(svc.verify(MOBILE, bad as never, '123456'), 'VALIDATION_FAILED', 400);
+    }
+    expect(sent).toHaveLength(0);
+    expect(redis.seen).toHaveLength(0);
   });
 
   it('verify succeeds once; replay is false', async () => {
@@ -170,13 +218,85 @@ describe('OtpService (fakes)', () => {
     expect(sent).toHaveLength(5);
   });
 
-  it('per-IP limit of 20/hour applies only when ip is given', async () => {
+  it('per-IP limit of 20/hour; distinct IPs are independent', async () => {
     const { svc, sent } = setup();
     for (let i = 0; i < 20; i++) await svc.request(`0912000${String(i).padStart(4, '0')}`, 'login', { ip: '203.0.113.9' });
     await expectAppError(svc.request('09129999999', 'login', { ip: '203.0.113.9' }), 'OTP_IP_LIMIT', 429);
     await svc.request('09129999999', 'login', { ip: '203.0.113.10' });
-    await svc.request('09129999998', 'login', {});
-    expect(sent).toHaveLength(22);
+    expect(sent).toHaveLength(21);
+  });
+
+  it('IPv4-mapped IPv6 shares the IPv4 bucket', async () => {
+    const { svc, limiter } = setup();
+    await svc.request('09121110001', 'login', { ip: '::ffff:203.0.113.9' });
+    await svc.request('09121110002', 'login', { ip: '203.0.113.9' });
+    await svc.request('09121110003', 'login', { ip: '::FFFF:cb00:7109' }); // hex form of 203.0.113.9
+    expect([...limiter.counts.keys()].filter((k) => k.startsWith('otp:ip:'))).toEqual(['otp:ip:203.0.113.9']);
+    expect(limiter.counts.get('otp:ip:203.0.113.9')).toBe(3);
+  });
+
+  it('IPv6 is bucketed by /64 (any spelling); different /64s are separate', async () => {
+    const { svc, limiter } = setup();
+    await svc.request('09121110001', 'login', { ip: '2001:db8:1:2:aaaa::1' });
+    await svc.request('09121110002', 'login', { ip: '2001:DB8:1:2:0:0:0:ffff' });
+    await svc.request('09121110003', 'login', { ip: '2001:db8:1:3::1' });
+    await svc.request('09121110004', 'login', { ip: 'fe80::1%eth0' });
+    const keys = [...limiter.counts.keys()].filter((k) => k.startsWith('otp:ip:')).sort();
+    expect(keys).toEqual(['otp:ip:v6:2001:db8:1:2', 'otp:ip:v6:2001:db8:1:3', 'otp:ip:v6:fe80:0:0:0']);
+    expect(limiter.counts.get('otp:ip:v6:2001:db8:1:2')).toBe(2);
+  });
+
+  it('a whole /64 shares one 20/hour quota', async () => {
+    const { svc } = setup();
+    for (let i = 0; i < 20; i++) await svc.request(`0912000${String(i).padStart(4, '0')}`, 'login', { ip: `2001:db8:5:5:${i}::1` });
+    await expectAppError(svc.request('09129999999', 'login', { ip: '2001:db8:5:5:ffff::1' }), 'OTP_IP_LIMIT', 429);
+  });
+
+  it('missing, empty or garbage ip falls into one shared "unknown" bucket with the same limit (never skipped)', async () => {
+    const { svc, limiter } = setup();
+    const ips: (string | undefined)[] = [undefined, '', '   ', 'not-an-ip'];
+    for (let i = 0; i < 20; i++) await svc.request(`0912000${String(i).padStart(4, '0')}`, 'login', i % 2 ? {} : { ip: ips[i % ips.length] });
+    expect(limiter.counts.get('otp:ip:unknown')).toBe(20);
+    await expectAppError(svc.request('09129999999', 'login', {}), 'OTP_IP_LIMIT', 429);
+    await expectAppError(svc.request('09129999998', 'login', { ip: '' }), 'OTP_IP_LIMIT', 429);
+  });
+
+  it('a too-soon retry does not burn per-IP quota (cooldown is peeked before the IP is charged)', async () => {
+    const { svc, limiter } = setup();
+    await svc.request(MOBILE, 'login', { ip: '203.0.113.9' });
+    for (let i = 0; i < 3; i++) await expectAppError(svc.request(MOBILE, 'login', { ip: '203.0.113.9' }), 'OTP_TOO_SOON', 429);
+    expect(limiter.counts.get('otp:ip:203.0.113.9')).toBe(1);
+  });
+
+  it('10 failed verifies per mobile per 24 h, then OTP_LOCKED even for the right code', async () => {
+    const { svc, sent, advance } = setup();
+    // 5 wrong against code #1, then a fresh code and 5 more, so the per-code lock never masks the cumulative counter
+    await svc.request(MOBILE, 'login', {});
+    const wrong1 = sent[0].code === '000000' ? '000001' : '000000';
+    for (let i = 0; i < 5; i++) expect(await svc.verify(MOBILE, 'login', wrong1)).toBe(false);
+    advance(61);
+    await svc.request(MOBILE, 'login', {});
+    const fresh = sent[1].code;
+    const wrong2 = fresh === '000000' ? '000001' : '000000';
+    for (let i = 0; i < 5; i++) expect(await svc.verify(MOBILE, 'login', wrong2)).toBe(false);
+    const err = await expectAppError(svc.verify(MOBILE, 'login', fresh), 'OTP_LOCKED', 429);
+    // the cumulative 24 h lock, not the 2-minute per-code lock
+    expect((err.details as { retryAfterSeconds: number }).retryAfterSeconds).toBeGreaterThan(80_000);
+    advance(24 * 3600 - 80);
+    await expectAppError(svc.verify(MOBILE, 'login', fresh), 'OTP_LOCKED', 429);
+    advance(30);
+    expect(await svc.verify(MOBILE, 'login', fresh)).toBe(false); // window over (the code itself expired long ago)
+  });
+
+  it('successful verifies do not reset the failure budget', async () => {
+    const { svc, sent, advance } = setup();
+    for (let i = 0; i < 9; i++) expect(await svc.verify(MOBILE, 'login', '123456')).toBe(false);
+    await svc.request(MOBILE, 'login', {});
+    expect(await svc.verify(MOBILE, 'login', sent[0].code)).toBe(true);
+    advance(61);
+    await svc.request(MOBILE, 'login', {});
+    expect(await svc.verify(MOBILE, 'login', sent[1].code === '000000' ? '000001' : '000000')).toBe(false); // 10th failure
+    await expectAppError(svc.verify(MOBILE, 'login', sent[1].code), 'OTP_LOCKED', 429);
   });
 
   it('invalid mobile is VALIDATION_FAILED and sends nothing', async () => {

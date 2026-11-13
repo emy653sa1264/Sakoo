@@ -9,7 +9,7 @@ const MAX_PASSWORD_LENGTH = 128; // DoS guard: bounds hashing input size
 const PHC = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$/;
 
 // Generated once at module init from a random throwaway password; nobody knows the preimage.
-const DUMMY_HASH = hashSync(randomBytes(24).toString('base64'), PARAMS);
+export const DUMMY_HASH = hashSync(randomBytes(24).toString('base64'), PARAMS);
 
 @Injectable()
 export class PasswordService {

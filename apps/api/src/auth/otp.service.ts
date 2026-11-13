@@ -2,6 +2,7 @@ import { createHmac, randomInt } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { AppError } from '../common/errors';
+import { ipBucket } from '../common/ip';
 import { isValidIranMobile, normalizeDigits } from '../common/input-rules';
 import { ENV } from '../config/config.module';
 import type { Env } from '../config/env';
@@ -31,7 +32,9 @@ const DAILY_LIMIT = 5;
 const DAY_SECONDS = 86_400;
 const IP_LIMIT = 20;
 const HOUR_SECONDS = 3_600;
-const CODE_RE = /^[0-9]{6}$/;
+const FAIL_LIMIT = 10;
+const FAIL_WINDOW_SECONDS = 86_400;
+const PURPOSES: readonly string[] = ['login', 'registration'];
 
 /**
  * KEYS: [record, cooldown]; ARGV: [nowMs, hmac, ttlMs, cooldownMs]. Returns {1,0} stored, or {0,retryAfterSeconds}.
@@ -53,20 +56,33 @@ return {1, 0}
 `;
 
 /**
- * KEYS: [record]; ARGV: [nowMs, submittedHmac, maxAttempts].
- * Returns {1,0} success (record deleted), {0,0} wrong/expired/absent, {2,secondsLeft} locked.
- * Check, attempt increment and delete happen in this single script, so concurrent correct
- * verifies yield exactly one success. The HMAC strings (fixed 64 hex chars) are compared with
- * an XOR-accumulate loop that never exits early (constant time for equal lengths).
+ * KEYS: [record, failCounter]; ARGV: [nowMs, submittedHmac, maxAttempts, failLimit, failWindowSeconds].
+ * Returns {1,0} success (record deleted), {0,0} wrong/expired/absent, {2,secondsLeft} code locked,
+ * {3,secondsLeft} the mobile's cumulative failure budget is spent (checked first, so even the right code is refused).
+ * Check, attempt increment, failure count and delete happen in this single script, so concurrent correct
+ * verifies yield exactly one success and concurrent wrong ones cannot overshoot the budgets. A success
+ * neither counts as a failure nor resets the counter. The HMAC strings (fixed 64 hex chars) are compared
+ * with an XOR-accumulate loop that never exits early (constant time for equal lengths).
  */
 export const VERIFY_SCRIPT = `
+local fails = tonumber(redis.call('GET', KEYS[2]) or '0')
+if fails >= tonumber(ARGV[4]) then
+  local ttl = redis.call('TTL', KEYS[2])
+  if ttl < 0 then ttl = tonumber(ARGV[5]) end
+  return {3, ttl}
+end
+local function bad()
+  local c = redis.call('INCR', KEYS[2])
+  if c == 1 or redis.call('TTL', KEYS[2]) < 0 then redis.call('EXPIRE', KEYS[2], ARGV[5]) end
+  return {0, 0}
+end
 local r = redis.call('HMGET', KEYS[1], 'h', 'a', 'exp')
-if not r[1] then return {0, 0} end
+if not r[1] then return bad() end
 local now = tonumber(ARGV[1])
 local exp = tonumber(r[3])
 if now >= exp then
   redis.call('DEL', KEYS[1])
-  return {0, 0}
+  return bad()
 end
 local attempts = tonumber(r[2])
 local maxAttempts = tonumber(ARGV[3])
@@ -86,7 +102,7 @@ if diff == 0 then
   return {1, 0}
 end
 redis.call('HINCRBY', KEYS[1], 'a', 1)
-return {0, 0}
+return bad()
 `;
 
 const logger = new Logger('OtpService');
@@ -123,15 +139,11 @@ export class OtpService {
     purpose: OtpPurpose,
     ctx: { ip?: string },
   ): Promise<{ expiresInSeconds: number; resendAfterSeconds: number }> {
+    this.assertPurpose(purpose);
     const mobile = this.normalizeMobile(mobileRaw);
     if (!mobile) throw new AppError('VALIDATION_FAILED', 400);
 
-    if (ctx.ip) {
-      const ipHit = await this.limiter.hit(`otp:ip:${ctx.ip}`, IP_LIMIT, HOUR_SECONDS);
-      if (!ipHit.allowed) throw new AppError('OTP_IP_LIMIT', 429, { retryAfterSeconds: ipHit.retryAfterSeconds });
-    }
-
-    // Cheap read-only cooldown check first so too-soon requests don't burn the daily quota.
+    // Cheap read-only cooldown check first so too-soon requests burn neither the IP nor the daily quota.
     const now = this.now();
     let untilRaw: string | null;
     try {
@@ -141,6 +153,10 @@ export class OtpService {
     }
     const until = untilRaw === null ? NaN : Number(untilRaw);
     if (until > now) throw this.tooSoon(until - now);
+
+    // A missing/unparseable ip shares one 'unknown' bucket: the limit is never skipped.
+    const ipHit = await this.limiter.hit(`otp:ip:${ipBucket(ctx?.ip)}`, IP_LIMIT, HOUR_SECONDS);
+    if (!ipHit.allowed) throw new AppError('OTP_IP_LIMIT', 429, { retryAfterSeconds: ipHit.retryAfterSeconds });
 
     const day = await this.limiter.hit(`otp:day:${mobile}`, DAILY_LIMIT, DAY_SECONDS);
     if (!day.allowed) throw new AppError('OTP_DAILY_LIMIT', 429, { retryAfterSeconds: day.retryAfterSeconds });
@@ -184,24 +200,34 @@ export class OtpService {
    * never-requested codes are indistinguishable (false). A locked code throws OTP_LOCKED.
    */
   async verify(mobileRaw: string, purpose: OtpPurpose, codeRaw: string): Promise<boolean> {
+    this.assertPurpose(purpose);
     const mobile = this.normalizeMobile(mobileRaw);
-    const code = typeof codeRaw === 'string' ? normalizeDigits(codeRaw) : '';
-    if (!mobile || !CODE_RE.test(code)) return false;
+    if (!mobile) return false;
+    // Malformed codes still go through the script (they can never match) so they spend the failure budget too.
+    const code = typeof codeRaw === 'string' ? normalizeDigits(codeRaw).slice(0, 32) : '';
     let res: [number, number];
     try {
       res = (await this.redis.eval(
         VERIFY_SCRIPT,
-        1,
+        2,
         this.recordKey(purpose, mobile),
+        `otp:fail:${mobile}`,
         String(this.now()),
         this.mac(purpose, mobile, code),
         String(MAX_ATTEMPTS),
+        String(FAIL_LIMIT),
+        String(FAIL_WINDOW_SECONDS),
       )) as [number, number];
     } catch (err) {
       throw unavailable(err);
     }
+    if (res[0] === 3) throw new AppError('OTP_LOCKED', 429, { retryAfterSeconds: Math.max(1, res[1]) });
     if (res[0] === 2) throw new AppError('OTP_LOCKED', 429, { retryAfterSeconds: Math.max(1, res[1]) });
     return res[0] === 1;
+  }
+
+  private assertPurpose(purpose: unknown): asserts purpose is OtpPurpose {
+    if (typeof purpose !== 'string' || !PURPOSES.includes(purpose)) throw new AppError('VALIDATION_FAILED', 400);
   }
 
   private normalizeMobile(raw: string): string | null {

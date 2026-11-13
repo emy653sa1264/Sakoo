@@ -141,4 +141,73 @@ describe('OtpService (real Redis)', () => {
     }
     await redis.del('rl:otp:ip:198.51.100.77');
   });
+
+  it('10 failed verifies in 24 h lock the mobile (OTP_LOCKED, TTL ~24 h); a success does not reset it', async () => {
+    const svc = make();
+    const m = mobile();
+    for (let i = 0; i < 9; i++) expect(await svc.verify(m, 'login', '123456')).toBe(false);
+    await svc.request(m, 'login', {});
+    expect(await svc.verify(m, 'login', lastCode(m))).toBe(true); // success: not a failure, not a reset
+    expect(await redis.get(`otp:fail:${m}`)).toBe('9');
+    expect(await svc.verify(m, 'login', '123456')).toBe(false); // 10th
+    const ttl = await redis.ttl(`otp:fail:${m}`);
+    expect(ttl).toBeGreaterThan(86_000);
+    expect(ttl).toBeLessThanOrEqual(86_400);
+    await expect(svc.verify(m, 'login', '123456')).rejects.toMatchObject({ code: 'OTP_LOCKED', status: 429 });
+    await expect(svc.verify(m, 'registration', '654321')).rejects.toMatchObject({ code: 'OTP_LOCKED', status: 429 });
+  });
+
+  it('parallel failed verifies cannot exceed the 10-failure budget', async () => {
+    const svc = make();
+    const m = mobile();
+    const results = await Promise.allSettled(Array.from({ length: 25 }, () => svc.verify(m, 'login', '123456')));
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(10);
+    expect(await redis.get(`otp:fail:${m}`)).toBe('10');
+  });
+});
+
+describe('OtpService plaintext scan on a throwaway Redis db', () => {
+  const TEST_DB = 14;
+  let redis: Redis;
+
+  beforeAll(async () => {
+    const u = new URL(process.env.REDIS_URL ?? 'redis://localhost:6379');
+    u.pathname = `/${TEST_DB}`;
+    redis = createRedis(u.toString());
+    if (redis.status !== 'ready') await new Promise<void>((r) => redis.once('ready', () => r()));
+    expect(redis.options.db).toBe(TEST_DB);
+    await redis.flushdb(); // dedicated throwaway Redis db, asserted above
+  });
+  afterAll(async () => {
+    try {
+      if (redis.options.db === TEST_DB) await redis.flushdb();
+    } finally {
+      redis.disconnect();
+    }
+  });
+
+  it('the code appears in no key NAME and no value (KEYS * across the whole db)', async () => {
+    const sent: string[] = [];
+    const svc = new OtpService(redis, new RateLimiter(redis), ENV, { send: async (_m, c) => void sent.push(c) });
+    const m = '09901234599';
+    await svc.request(m, 'login', { ip: '198.51.100.77' });
+    await svc.verify(m, 'login', '000000');
+    await svc.verify(m, 'login', sent[0]);
+    const code = sent[0];
+    const token = new RegExp(`(^|[^0-9])${code}([^0-9]|$)`);
+    const keys = await redis.keys('*');
+    expect(keys.length).toBeGreaterThanOrEqual(4);
+    for (const key of keys) {
+      expect(key).not.toMatch(token);
+      const type = await redis.type(key);
+      const fields = type === 'hash' ? await redis.hgetall(key) : { v: type === 'string' ? ((await redis.get(key)) ?? '') : '' };
+      for (const [f, v] of Object.entries(fields)) {
+        if (f === 'h') {
+          expect(v).toMatch(/^[0-9a-f]{64}$/);
+          continue;
+        }
+        expect(`${key}|${f}|${v}`).not.toMatch(token);
+      }
+    }
+  });
 });
