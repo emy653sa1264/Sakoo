@@ -5,6 +5,7 @@
   "scripts": {
     "test": "pnpm -r --if-present test",
     "lint": "pnpm -r --if-present lint",
-    "dev:infra": "docker compose up -d"
+    "dev:infra": "docker compose up -d",
+    "contract:generate": "pnpm --filter @sakko/contract generate"
   }
 }

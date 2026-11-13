@@ -1,5 +1,5 @@
 import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
-import { ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { HealthResponse } from './health.dto';
 import { HealthService } from './health.service';
@@ -10,6 +10,7 @@ export class HealthController {
   constructor(private readonly health: HealthService) {}
 
   @Get()
+  @ApiOperation({ operationId: 'getHealth' })
   @ApiResponse({ status: 200, description: 'All dependencies up', type: HealthResponse })
   @ApiResponse({ status: 503, description: 'A dependency is down', type: HealthResponse })
   async check(@Res({ passthrough: true }) res: Response): Promise<HealthResponse> {
