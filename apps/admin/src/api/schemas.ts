@@ -131,3 +131,60 @@ export const SignedUrlSchema = z.object({
 export type SignedUrl = z.infer<typeof SignedUrlSchema>;
 
 export const DocActionResultSchema = z.object({ id: Id, status: DocStatusSchema });
+
+// ---- catalog (sports / cities) ----------------------------------------------------------------
+
+export const SportSchema = z.object({
+  id: Id,
+  name: z.string(),
+  slug: z.string(),
+  active: z.boolean(),
+  order: z.number().int(),
+});
+export type Sport = z.infer<typeof SportSchema>;
+export const SportListSchema = z.array(SportSchema);
+
+export const CitySchema = z.object({ id: Id, name: z.string(), provinceId: opt(Id) });
+export type City = z.infer<typeof CitySchema>;
+
+// ---- settings ---------------------------------------------------------------------------------
+
+const DocLimitSchema = z.object({ maxBytes: z.number().nonnegative(), mime: z.array(z.string()) });
+const Hhmm = z.string();
+
+export const SETTING_SCHEMAS = {
+  'documents.limits': z.record(z.string(), DocLimitSchema),
+  'otp.limits': z.record(z.string(), z.unknown()),
+  'sms.limits': z.object({
+    quietHours: z.object({ start: Hhmm, end: Hhmm }),
+    perTemplate: z.record(z.string(), z.object({ enabled: z.boolean(), dailyCap: z.number() })),
+  }),
+  'sms.templates': z.record(z.string(), z.string()),
+  'contact.info': z.object({
+    address: opt(z.string()),
+    phone: opt(z.string()),
+    mobile: opt(z.string()),
+    email: opt(z.string()),
+    hours: opt(z.string()),
+    instagram: opt(z.string()),
+    telegram: opt(z.string()),
+    youtube: opt(z.string()),
+    aparat: opt(z.string()),
+    inamadUrl: opt(z.string()),
+    registrationNumber: opt(z.string()),
+    introText: opt(z.string()),
+  }),
+  'app.versionPolicy': z.object({ minSupportedBuild: z.number().int().nonnegative() }),
+} as const;
+export type SettingKey = keyof typeof SETTING_SCHEMAS;
+
+export const SettingsSchema = z.object({
+  'documents.limits': SETTING_SCHEMAS['documents.limits'],
+  'otp.limits': SETTING_SCHEMAS['otp.limits'],
+  'sms.limits': SETTING_SCHEMAS['sms.limits'],
+  'sms.templates': SETTING_SCHEMAS['sms.templates'],
+  'contact.info': SETTING_SCHEMAS['contact.info'],
+  'app.versionPolicy': SETTING_SCHEMAS['app.versionPolicy'],
+});
+export type Settings = z.infer<typeof SettingsSchema>;
+export const SettingResultSchema = z.object({ key: z.string(), value: z.unknown() });

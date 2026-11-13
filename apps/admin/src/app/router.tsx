@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import CitiesPage from '@/features/catalog/CitiesPage';
+import SportsPage from '@/features/catalog/SportsPage';
+import SettingsPage from '@/features/settings/SettingsPage';
 import DocumentReviewPage from '@/features/documents/DocumentReviewPage';
 import DocumentsQueuePage from '@/features/documents/DocumentsQueuePage';
 import UserDetailPage from '@/features/users/UserDetailPage';
@@ -39,20 +42,6 @@ function Dashboard() {
   );
 }
 
-/** Placeholder owned by a later task (19-21). */
-function ComingSoon({ title, task }: { title: string; task: string }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm text-foreground-secondary">به‌زودی ({task})</p>
-      </CardContent>
-    </Card>
-  );
-}
-
 function NotFound() {
   return (
     <Card>
@@ -84,8 +73,9 @@ export function AppRoutes() {
             <Route path="users/:id" element={<Guarded section="users"><UserDetailPage /></Guarded>} />
             <Route path="documents" element={<Guarded section="documents"><DocumentsQueuePage /></Guarded>} />
             <Route path="documents/:userId/:docId" element={<Guarded section="documents"><DocumentReviewPage /></Guarded>} />
-            <Route path="sports" element={<Guarded section="sports"><ComingSoon title="رشته‌های ورزشی" task="وظیفه ۲۱" /></Guarded>} />
-            <Route path="settings" element={<Guarded section="settings"><ComingSoon title="تنظیمات" task="وظیفه ۲۱" /></Guarded>} />
+            <Route path="sports" element={<Guarded section="sports"><SportsPage /></Guarded>} />
+            <Route path="cities" element={<Guarded section="sports"><CitiesPage /></Guarded>} />
+            <Route path="settings" element={<Guarded section="settings"><SettingsPage /></Guarded>} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Route>
