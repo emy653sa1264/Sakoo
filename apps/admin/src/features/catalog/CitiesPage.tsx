@@ -31,13 +31,13 @@ function CityForm({
   const [error, setError] = useState<unknown>(null);
   const busy = useRef(false);
   const n = normalizeName(name);
-  const dup = n !== '' && n !== city?.name && taken.includes(n);
+  const dup = n !== '' && n !== (city ? normalizeName(city.name) : '') && taken.includes(n);
   const err = name === '' && !city ? null : (nameError(name) ?? (dup ? DUP : null));
   const id = `city-${city?.id ?? 'new'}`;
 
   const submit = async () => {
     if (busy.current || nameError(name) || dup) return;
-    if (city && n === city.name) return onDone();
+    if (city && n === normalizeName(city.name)) return onDone();
     busy.current = true;
     setError(null);
     try {
@@ -92,7 +92,7 @@ export default function CitiesPage() {
   const [editing, setEditing] = useState<string | null>(null);
 
   if (provinces.error instanceof ApiError && provinces.error.status === 403) return <Forbidden />;
-  const taken = (cities.data ?? []).map((c) => c.name);
+  const taken = (cities.data ?? []).map((c) => normalizeName(c.name));
 
   return (
     <div className="flex flex-col gap-4">

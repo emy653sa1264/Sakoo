@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { messageOf } from '@/api/errors';
@@ -15,6 +15,7 @@ export function Section<K extends SettingKey>({
   dirty,
   valid,
   build,
+  sig,
   children,
 }: {
   settingKey: K;
@@ -22,10 +23,16 @@ export function Section<K extends SettingKey>({
   dirty: boolean;
   valid: boolean;
   build: () => Settings[K];
+  /** Serialised draft: when it changes, a previous save error is cleared. */
+  sig: string;
   children: ReactNode;
 }) {
   const save = useSaveSetting(settingKey);
   const busy = useRef(false);
+  const { reset, isError } = save;
+  useEffect(() => {
+    if (isError) reset();
+  }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps -- clear the error only when the user edits
 
   const submit = async () => {
     if (busy.current || !dirty || !valid) return;
@@ -81,7 +88,7 @@ export function Section<K extends SettingKey>({
 }
 
 export const FieldMsg = ({ id, text }: { id: string; text: string | null }) => (
-  <p id={id} role={text ? 'alert' : undefined} className="min-h-4 text-xs text-danger">
-    {text ?? ''}
+  <p id={id} aria-live="polite" className="min-h-4 text-xs text-danger">
+    {text ? <span role="alert">{text}</span> : null}
   </p>
 );

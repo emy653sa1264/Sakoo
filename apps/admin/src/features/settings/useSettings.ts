@@ -23,6 +23,8 @@ export function useSaveSetting<K extends SettingKey>(key: K) {
       );
       return parseOrThrow(SETTING_SCHEMAS[key] as never, res.value) as Settings[K];
     },
+    // The PUT may have been applied even when the echo is unusable: re-read the server truth.
+    onError: () => void qc.invalidateQueries({ queryKey: KEY }),
     onSuccess: (saved) => {
       qc.setQueryData<Settings>(KEY, (old) => (old ? { ...old, [key]: saved } : old));
     },

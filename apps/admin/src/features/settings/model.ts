@@ -12,6 +12,7 @@ export const MB = 1024 * 1024;
 export const MIN_MB = 0.1;
 export const MAX_MB = 50;
 
+export const MSG_STORED_SIZE = 'حجم ذخیره‌شده نامعتبر است؛ حجم جدیدی وارد کنید';
 export const MSG_SIZE = 'حجم باید عددی بین ۰٫۱ تا ۵۰ مگابایت باشد';
 export const MSG_FORMAT = 'دست‌کم یک قالب مجاز باید انتخاب شود';
 export const MSG_UNKNOWN_FORMAT = 'قالب نامعتبر است';
@@ -38,7 +39,7 @@ export function formatError(mime: readonly string[]): string | null {
 // ---- sms.limits -------------------------------------------------------------------------------
 
 export const MSG_TIME = 'ساعت را به‌صورت HH:MM (۲۴ ساعته) وارد کنید';
-export const MSG_QUIET_ORDER = 'ساعت شروع باید قبل از ساعت پایان باشد';
+export const MSG_QUIET_ORDER = 'ساعت شروع باید قبل از ساعت پایان باشد (بازهٔ عبوری از نیمه‌شب پذیرفته نمی‌شود)';
 export const MSG_CAP = 'سقف روزانه باید عدد صحیح بین ۱ تا ۵۰ باشد';
 
 export const parseTime = (raw: string): string | null => {
@@ -63,9 +64,9 @@ export function parseCap(raw: string): number | null {
 
 // ---- sms.templates ----------------------------------------------------------------------------
 
-/** The ONE place that says which {param}s each SMS template may (and must) contain. */
+/** The ONE place that says which {param}s each SMS template may contain (allowed, not required). */
 export const SMS_PARAMS: Record<string, readonly string[]> = {
-  'SMS-01': [],
+  'SMS-01': ['code'],
   'SMS-02': ['code'],
   'SMS-03': [],
   'SMS-04': ['reason'],
@@ -81,10 +82,12 @@ export const SMS_PARAMS: Record<string, readonly string[]> = {
   'SMS-14': [],
   'SMS-15': ['period', 'amount'],
 };
+/** Params a template MUST contain (everything else in SMS_PARAMS is only allowed). */
+export const SMS_REQUIRED: Record<string, readonly string[]> = { 'SMS-02': ['code'] };
 export const SMS_MAX_LENGTH = 300;
-const EMOJI = /[\p{Extended_Pictographic}\u{FE0F}\u{1F1E6}-\u{1F1FF}]/u;
+const EMOJI = /[\p{Extended_Pictographic}\u{FE0F}\u{20E3}\u{1F1E6}-\u{1F1FF}]/u;
 
-/** Persian error messages for a template body (empty array = valid). Every listed param is required. */
+/** Persian error messages for a template body (empty array = valid). Only SMS_REQUIRED params are mandatory. */
 export function templateErrors(code: string, text: string): string[] {
   const errors: string[] = [];
   if (text.trim() === '') return ['متن پیام نمی‌تواند خالی باشد'];
@@ -94,10 +97,11 @@ export function templateErrors(code: string, text: string): string[] {
   const used = new Set<string>();
   for (const m of text.matchAll(/\{([^{}]*)\}/g)) {
     used.add(m[1]);
-    if (!allowed.includes(m[1])) errors.push(`پارامتر «{${m[1]}}» برای این پیام مجاز نیست`);
+    const msg = `پارامتر «{${m[1]}}» برای این پیام مجاز نیست`;
+    if (!allowed.includes(m[1]) && !errors.includes(msg)) errors.push(msg);
   }
   if (/[{}]/.test(text.replace(/\{[^{}]*\}/g, ''))) errors.push('آکولاد باز یا بسته بدون جفت وجود دارد');
-  for (const p of allowed) if (!used.has(p)) errors.push(`پارامتر «{${p}}» باید در متن باشد`);
+  for (const p of SMS_REQUIRED[code] ?? []) if (!used.has(p)) errors.push(`پارامتر «{${p}}» باید در متن باشد`);
   return errors;
 }
 
@@ -119,6 +123,7 @@ export const CONTACT_FIELDS = [
 ] as const;
 export type ContactKey = (typeof CONTACT_FIELDS)[number]['key'];
 
+const URL_MSG = 'نشانی کامل با http یا https وارد کنید';
 export function contactError(kind: 'text' | 'phone' | 'email' | 'url', max: number, raw: string): string | null {
   const v = raw.trim();
   if (v === '') return null;
@@ -128,11 +133,11 @@ export function contactError(kind: 'text' | 'phone' | 'email' | 'url', max: numb
   if (kind === 'url') {
     try {
       const u = new URL(v);
-      return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname !== '' && !/\s/.test(v)
+      return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname !== '' && !u.username && !u.password && !/\s/.test(v)
         ? null
-        : 'فقط نشانی http یا https مجاز است';
+        : URL_MSG;
     } catch {
-      return 'فقط نشانی http یا https مجاز است';
+      return URL_MSG;
     }
   }
   return null;

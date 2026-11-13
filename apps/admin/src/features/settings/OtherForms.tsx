@@ -22,7 +22,7 @@ export function ContactForm({ value }: { value: Contact }) {
   const build = (): Contact => Object.fromEntries(CONTACT_FIELDS.map((f) => [f.key, draft[f.key].trim()])) as Contact;
 
   return (
-    <Section settingKey="contact.info" title="اطلاعات تماس" dirty={dirty} valid={valid} build={build}>
+    <Section settingKey="contact.info" title="اطلاعات تماس" dirty={dirty} valid={valid} build={build} sig={JSON.stringify(draft)}>
       <p className="text-sm text-foreground-secondary">همهٔ فیلدها اختیاری هستند.</p>
       <div className="grid gap-4 sm:grid-cols-2">
         {CONTACT_FIELDS.map((f) => {
@@ -61,6 +61,7 @@ export function VersionForm({ value }: { value: Settings['app.versionPolicy'] })
       dirty={n !== value.minSupportedBuild}
       valid={n !== null}
       build={() => ({ minSupportedBuild: n ?? 0 })}
+      sig={raw}
     >
       <div className="flex max-w-xs flex-col gap-1">
         <Label htmlFor="vp-build">حداقل شمارهٔ ساخت پشتیبانی‌شده</Label>

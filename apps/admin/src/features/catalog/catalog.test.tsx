@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HEALTH, json, meAs, renderApp, stubApi, userOf, type Call, type Handler } from '@/test-utils';
@@ -22,6 +22,16 @@ const writes = (calls: Call[], method?: string) => calls.filter((c) => c.method 
 const setVal = (el: HTMLElement, v: string) => fireEvent.change(el, { target: { value: v } });
 
 describe('sports page', () => {
+  it('users_admin can open /sports and /cities and sees the nav item', async () => {
+    stubApi(base({ ...PROV }, 'users_admin'));
+    renderApp('/sports');
+    expect(await screen.findByText('کاراته')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'رشته‌های ورزشی' })).toBeInTheDocument();
+    cleanup();
+    renderApp('/cities');
+    expect(await screen.findByLabelText('استان')).toBeInTheDocument();
+  });
+
   it('lists what the server returns (no hard-coded list) with name, slug, order and a labelled switch', async () => {
     stubApi(base());
     renderApp('/sports');
@@ -156,7 +166,7 @@ describe('sports page', () => {
     expect(screen.queryByText('کاراته')).not.toBeInTheDocument();
   });
 
-  it.each(['finance_admin', 'support', 'users_admin'])('%s sees Forbidden on /sports and /cities with zero catalog requests', async (role) => {
+  it.each(['finance_admin', 'support', 'content_admin', 'shop_admin'])('%s sees Forbidden on /sports and /cities with zero catalog requests', async (role) => {
     const { calls } = stubApi(base({}, role));
     renderApp('/sports');
     expect(await screen.findByRole('heading', { name: 'دسترسی ندارید' })).toBeInTheDocument();
@@ -174,6 +184,87 @@ async function pickProvince(u: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('option', { name: 'فارس' });
   await u.selectOptions(screen.getByLabelText('استان'), 'p1');
 }
+
+describe('catalog validation edges', () => {
+  const trySubmit = async (u: ReturnType<typeof userEvent.setup>, name: string, slug = '') => {
+    setVal(screen.getByLabelText('نام رشته'), name);
+    setVal(screen.getByLabelText('شناسه لاتین (اختیاری)'), slug);
+    await u.click(screen.getByRole('button', { name: 'ثبت رشته' }));
+  };
+
+  it.each(['Karate', 'a--b', 'abc-', '-abc', 'ab cd', 'کاراته'])('slug %s is rejected with zero POST', async (slug) => {
+    const u = userEvent.setup();
+    const { calls } = stubApi(base());
+    renderApp('/sports');
+    await screen.findByText('کاراته');
+    await trySubmit(u, 'شنا', slug);
+    expect(await screen.findByText('شناسه باید لاتین، با حروف کوچک و خط تیره باشد')).toBeInTheDocument();
+    expect(writes(calls)).toHaveLength(0);
+  });
+
+  it('name max 60: 60 accepted, 61 rejected', async () => {
+    const u = userEvent.setup();
+    const { calls } = stubApi(base({ 'POST /api/admin/sports': (c) => json(201, sport({ id: 's9', name: JSON.parse(c.body!).name })) }));
+    renderApp('/sports');
+    await screen.findByText('کاراته');
+    await trySubmit(u, 'ا'.repeat(61));
+    expect(await screen.findByText('نام نباید بیشتر از ۶۰ نویسه باشد')).toBeInTheDocument();
+    expect(writes(calls)).toHaveLength(0);
+    await trySubmit(u, 'ا'.repeat(60));
+    await waitFor(() => expect(writes(calls, 'POST')).toHaveLength(1));
+  });
+
+  it('order bounds: 0 and 9999 accepted, 10000 rejected', async () => {
+    const u = userEvent.setup();
+    const { calls } = stubApi(base({ 'PUT /api/admin/sports/s1': (c) => json(200, sport({ ...JSON.parse(c.body!) })) }));
+    renderApp('/sports');
+    await u.click(await screen.findByRole('button', { name: 'ویرایش کاراته' }));
+    const form = screen.getByRole('form', { name: 'ویرایش کاراته' });
+    setVal(within(form).getByLabelText('ترتیب'), '10000');
+    await u.click(within(form).getByRole('button', { name: 'ذخیره' }));
+    expect(await within(form).findByText(/ترتیب باید عدد صحیح/)).toBeInTheDocument();
+    expect(writes(calls)).toHaveLength(0);
+    setVal(within(form).getByLabelText('ترتیب'), '9999');
+    await u.click(within(form).getByRole('button', { name: 'ذخیره' }));
+    await waitFor(() => expect(writes(calls, 'PUT')).toHaveLength(1));
+    await u.click(screen.getByRole('button', { name: 'ویرایش کاراته' }));
+    const f2 = screen.getByRole('form', { name: 'ویرایش کاراته' });
+    setVal(within(f2).getByLabelText('ترتیب'), '0');
+    await u.click(within(f2).getByRole('button', { name: 'ذخیره' }));
+    await waitFor(() => expect(writes(calls, 'PUT').map(bodyOf)).toEqual([{ order: 9999 }, { order: 0 }]));
+  });
+
+  it('the toggle ref guard: two synchronous activations (not via the disabled button) send one PUT', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const { calls } = stubApi(
+      base({ 'PUT /api/admin/sports/s2/active': async () => { await gate; return json(200, sport({ id: 's2', name: 'جودو', order: 2 })); } }),
+    );
+    renderApp('/sports');
+    const sw = await screen.findByRole('switch', { name: 'فعال بودن جودو' });
+    act(() => {
+      sw.click();
+      sw.click();
+    });
+    release();
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'));
+    expect(writes(calls, 'PUT')).toHaveLength(1);
+  });
+
+  it('duplicate hint compares normalised names on both sides (legacy Arabic ي/ك from the server)', async () => {
+    const u = userEvent.setup();
+    const { calls } = stubApi(base({ ...PROV, 'GET /api/geo/provinces/p1/cities': () => json(200, [{ id: 'c2', name: 'يزد' }, { id: 'c3', name: 'كرج' }]) }));
+    renderApp('/cities');
+    await pickProvince(u);
+    await screen.findByText('يزد');
+    setVal(screen.getByLabelText('نام شهر جدید'), 'یزد');
+    expect(screen.getByText('این نام در همین استان قبلاً ثبت شده است')).toBeInTheDocument();
+    setVal(screen.getByLabelText('نام شهر جدید'), 'كرج');
+    expect(screen.getByText('این نام در همین استان قبلاً ثبت شده است')).toBeInTheDocument();
+    await u.click(screen.getByRole('button', { name: 'افزودن شهر' }));
+    expect(writes(calls)).toHaveLength(0);
+  });
+});
 
 describe('cities editor', () => {
   it('is reachable from the sports tabs and loads cities after choosing a province', async () => {

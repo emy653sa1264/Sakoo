@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HEALTH, json, meAs, renderApp, stubApi, userOf, type Call, type Handler } from '@/test-utils';
@@ -18,7 +18,7 @@ const settings = () => ({
   },
   'otp.limits': { ttlSeconds: 120, resend: { perHour: 5 } },
   'sms.limits': {
-    quietHours: { start: '22:00', end: '08:00' },
+    quietHours: { start: '08:00', end: '22:00' },
     perTemplate: { 'SMS-01': { enabled: true, dailyCap: 5 }, 'SMS-02': { enabled: false, dailyCap: 3 } },
   },
   'sms.templates': { 'SMS-01': 'خوش آمدید', 'SMS-02': 'کد شما {code} است' },
@@ -136,8 +136,10 @@ describe('documents.limits', () => {
     const { calls } = await open('مدارک', { [key('documents.limits')]: async (c) => { await gate; return echo(c, 1); } });
     const form = screen.getByRole('form', { name: 'محدودیت مدارک' });
     setVal(within(form).getByLabelText('حداکثر حجم کارت ملی (مگابایت)'), '3');
-    fireEvent.submit(form);
-    fireEvent.submit(form);
+    act(() => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
     expect(await within(form).findByText('در حال ذخیره…')).toBeInTheDocument();
     expect(saveBtn(form)).toBeDisabled();
     release();
@@ -147,16 +149,23 @@ describe('documents.limits', () => {
 });
 
 describe('sms.limits', () => {
-  it('requires start < end, HH:MM format and caps 1..50', async () => {
+  it('is the SEND WINDOW: start == end and start > end are rejected, with the explaining message', async () => {
     const { calls } = await open('پیامک');
     const form = screen.getByRole('form', { name: 'محدودیت پیامک' });
-    // seed 22:00 -> 08:00 is start > end: invalid until fixed
-    setVal(within(form).getByLabelText('شروع سکوت'), '09:00');
-    setVal(within(form).getByLabelText('پایان سکوت'), '08:00');
-    expect(within(form).getByText('ساعت شروع باید قبل از ساعت پایان باشد')).toBeInTheDocument();
-    setVal(within(form).getByLabelText('پایان سکوت'), '25:00');
+    expect(within(form).getByText('پیامک‌های غیر OTP فقط در این بازه ارسال می‌شوند.')).toBeInTheDocument();
+    expect(within(form).getByLabelText('شروع بازهٔ مجاز ارسال')).toHaveAttribute('placeholder', '08:00');
+    expect(within(form).getByLabelText('پایان بازهٔ مجاز ارسال')).toHaveAttribute('placeholder', '22:00');
+    const ORDER = /ساعت شروع باید قبل از ساعت پایان باشد \(بازهٔ عبوری از نیمه‌شب پذیرفته نمی‌شود\)/;
+    setVal(within(form).getByLabelText('شروع بازهٔ مجاز ارسال'), '22:00');
+    setVal(within(form).getByLabelText('پایان بازهٔ مجاز ارسال'), '22:00');
+    expect(within(form).getByText(ORDER)).toBeInTheDocument();
+    setVal(within(form).getByLabelText('شروع بازهٔ مجاز ارسال'), '23:00');
+    expect(within(form).getByText(ORDER)).toBeInTheDocument();
+    expect(within(form).getByLabelText('پایان بازهٔ مجاز ارسال')).toHaveAccessibleDescription(/نیمه‌شب/);
+    setVal(within(form).getByLabelText('شروع بازهٔ مجاز ارسال'), '09:00');
+    setVal(within(form).getByLabelText('پایان بازهٔ مجاز ارسال'), '25:00');
     expect(within(form).getByText('ساعت را به‌صورت HH:MM (۲۴ ساعته) وارد کنید')).toBeInTheDocument();
-    setVal(within(form).getByLabelText('پایان سکوت'), '10:00');
+    setVal(within(form).getByLabelText('پایان بازهٔ مجاز ارسال'), '10:00');
     expect(saveBtn(form)).toBeEnabled();
     for (const bad of ['0', '51', 'x']) {
       setVal(within(form).getByLabelText('سقف روزانه SMS-01'), bad);
@@ -170,7 +179,7 @@ describe('sms.limits', () => {
   it('saves {quietHours, perTemplate} for sms.limits only', async () => {
     const { u, calls } = await open('پیامک', { [key('sms.limits')]: echo });
     const form = screen.getByRole('form', { name: 'محدودیت پیامک' });
-    setVal(within(form).getByLabelText('شروع سکوت'), '۰۱:۰۰');
+    setVal(within(form).getByLabelText('شروع بازهٔ مجاز ارسال'), '۰۱:۰۰');
     await u.click(within(form).getByRole('checkbox', { name: 'فعال بودن SMS-02' }));
     setVal(within(form).getByLabelText('سقف روزانه SMS-02'), '۷');
     await u.click(saveBtn(form));
@@ -178,7 +187,7 @@ describe('sms.limits', () => {
     expect(puts(calls).map((c) => c.path)).toEqual(['/api/admin/settings/sms.limits']);
     expect(bodyOf(puts(calls)[0])).toEqual({
       value: {
-        quietHours: { start: '01:00', end: '08:00' },
+        quietHours: { start: '01:00', end: '22:00' },
         perTemplate: { 'SMS-01': { enabled: true, dailyCap: 5 }, 'SMS-02': { enabled: true, dailyCap: 7 } },
       },
     });
@@ -187,44 +196,81 @@ describe('sms.limits', () => {
 
 describe('sms.templates', () => {
   const tpl = (code: string) => screen.getByLabelText(`قالب ${code}`);
+  const msgIn = (form: HTMLElement, code: string) => form.querySelector(`#tpl-${code}-m`)!;
 
-  it('flags an unknown {foo}, a missing required {code}, emoji, empty and >300, with zero PUT', async () => {
+  it('names the offending template per message and blocks saving while any template is invalid', async () => {
     const { calls } = await open('پیامک');
     const form = screen.getByRole('form', { name: 'متن پیامک‌ها' });
     setVal(tpl('SMS-01'), 'سلام {foo}');
-    expect(within(form).getByText('پارامتر «{foo}» برای این پیام مجاز نیست')).toBeInTheDocument();
+    expect(msgIn(form, 'SMS-01')).toHaveTextContent('SMS-01: پارامتر «{foo}» برای این پیام مجاز نیست');
+    expect(msgIn(form, 'SMS-02')).toBeEmptyDOMElement();
     setVal(tpl('SMS-02'), 'کد شما ارسال شد');
-    expect(within(form).getByText('پارامتر «{code}» باید در متن باشد')).toBeInTheDocument();
+    expect(msgIn(form, 'SMS-02')).toHaveTextContent('SMS-02: پارامتر «{code}» باید در متن باشد');
     setVal(tpl('SMS-02'), 'کد {code} 😀');
-    expect(within(form).getByText(/شکلک/)).toBeInTheDocument();
+    expect(msgIn(form, 'SMS-02')).toHaveTextContent(/شکلک/);
     setVal(tpl('SMS-02'), '   ');
-    expect(within(form).getByText('متن پیام نمی‌تواند خالی باشد')).toBeInTheDocument();
+    expect(msgIn(form, 'SMS-02')).toHaveTextContent('متن پیام نمی‌تواند خالی باشد');
     setVal(tpl('SMS-02'), `{code}${'ا'.repeat(300)}`);
-    expect(within(form).getByText('متن پیام نباید بیشتر از ۳۰۰ نویسه باشد')).toBeInTheDocument();
-    expect(saveBtn(form)).toBeDisabled();
+    expect(msgIn(form, 'SMS-02')).toHaveTextContent('متن پیام نباید بیشتر از ۳۰۰ نویسه باشد');
+    setVal(tpl('SMS-02'), '{{code}}');
+    expect(msgIn(form, 'SMS-02')).toHaveTextContent(/آکولاد/);
+    setVal(tpl('SMS-02'), 'کد {code}');
+    expect(saveBtn(form)).toBeDisabled(); // SMS-01 is still invalid
     fireEvent.submit(form);
     expect(puts(calls)).toHaveLength(0);
   });
 
-  it('live validation clears when fixed and a valid edit sends the whole record for sms.templates only', async () => {
+  it('SMS-01 allows an optional {code}; only SMS-02 REQUIRES one; hint says «پارامترهای مجاز»', async () => {
+    await open('پیامک');
+    const form = screen.getByRole('form', { name: 'متن پیامک‌ها' });
+    expect(form.querySelector('#tpl-SMS-01-h')).toHaveTextContent('پارامترهای مجاز: {code}');
+    setVal(tpl('SMS-01'), 'ثبت‌نام شما در سکو انجام شد. کد ورود: {code}');
+    expect(msgIn(form, 'SMS-01')).toBeEmptyDOMElement();
+    setVal(tpl('SMS-01'), 'بدون پارامتر');
+    expect(msgIn(form, 'SMS-01')).toBeEmptyDOMElement();
+    expect(saveBtn(form)).toBeEnabled();
+  });
+
+  it('rejects ZWJ-family, flag and variation-selector emoji', async () => {
+    await open('پیامک');
+    const form = screen.getByRole('form', { name: 'متن پیامک‌ها' });
+    for (const e of ['👨‍👩‍👧', '🇮🇷', '❤️', '1️⃣']) {
+      setVal(tpl('SMS-01'), `سلام ${e}`);
+      expect(msgIn(form, 'SMS-01')).toHaveTextContent(/شکلک/);
+    }
+    setVal(tpl('SMS-01'), 'سلام ۱۲۳ « » ؟');
+    expect(msgIn(form, 'SMS-01')).toBeEmptyDOMElement();
+  });
+
+  it('repeated unknown params give one message', () => {
+    expect(templateErrors('SMS-03', '{foo} و {foo} و {bar}')).toEqual([
+      'پارامتر «{foo}» برای این پیام مجاز نیست',
+      'پارامتر «{bar}» برای این پیام مجاز نیست',
+    ]);
+  });
+
+  it('a valid edit sends the whole record for sms.templates only', async () => {
     const { u, calls } = await open('پیامک', { [key('sms.templates')]: echo });
     const form = screen.getByRole('form', { name: 'متن پیامک‌ها' });
     setVal(tpl('SMS-01'), 'سلام {foo}');
     setVal(tpl('SMS-01'), 'سلام دوباره');
-    expect(within(form).queryByText(/مجاز نیست/)).not.toBeInTheDocument();
+    expect(msgIn(form, 'SMS-01')).toBeEmptyDOMElement();
     await u.click(saveBtn(form));
     expect(await within(form).findByText('ذخیره شد')).toBeInTheDocument();
     expect(puts(calls).map((c) => c.path)).toEqual(['/api/admin/settings/sms.templates']);
     expect(bodyOf(puts(calls)[0])).toEqual({ value: { 'SMS-01': 'سلام دوباره', 'SMS-02': 'کد شما {code} است' } });
   });
 
-  it('the per-code allowed-params map covers SMS-01..15 exactly and drives the rules', () => {
+  it('the per-code map covers SMS-01..15 exactly; params are allowed, only SMS-02 requires {code}', () => {
     expect(Object.keys(SMS_PARAMS)).toEqual(Array.from({ length: 15 }, (_, i) => `SMS-${String(i + 1).padStart(2, '0')}`));
+    expect(SMS_PARAMS['SMS-01']).toEqual(['code']);
     expect(templateErrors('SMS-05', 'نوع {type} کد {code}')).toEqual([]);
-    expect(templateErrors('SMS-05', 'نوع {type}')).toEqual(['پارامتر «{code}» باید در متن باشد']);
+    expect(templateErrors('SMS-05', 'نوع {type}')).toEqual([]);
     expect(templateErrors('SMS-09', 'ماه {month} مبلغ {amount} {id}')).toEqual(['پارامتر «{id}» برای این پیام مجاز نیست']);
+    expect(templateErrors('SMS-02', 'سلام')).toEqual(['پارامتر «{code}» باید در متن باشد']);
     expect(templateErrors('SMS-13', 'سلام')).toEqual([]);
     expect(templateErrors('SMS-13', 'سلام {')[0]).toMatch(/آکولاد/);
+    expect(templateErrors('SMS-13', 'سلام }')[0]).toMatch(/آکولاد/);
   });
 });
 
@@ -233,9 +279,12 @@ describe('contact.info', () => {
     const { calls } = await open('تماس');
     const form = screen.getByRole('form', { name: 'اطلاعات تماس' });
     setVal(within(form).getByLabelText('اینستاگرام'), 'javascript:alert(1)');
-    expect(within(form).getAllByText('فقط نشانی http یا https مجاز است')).toHaveLength(1);
+    expect(form.querySelector('#ci-instagram-m')).toHaveTextContent('نشانی کامل با http یا https وارد کنید');
+    expect(form.querySelector('#ci-telegram-m')).toBeEmptyDOMElement();
     setVal(within(form).getByLabelText('اینستاگرام'), 'ftp://x.ir');
-    expect(within(form).getByText('فقط نشانی http یا https مجاز است')).toBeInTheDocument();
+    expect(form.querySelector('#ci-instagram-m')).toHaveTextContent('نشانی کامل با http یا https وارد کنید');
+    setVal(within(form).getByLabelText('اینستاگرام'), 'https://user:pass@x.ir/a');
+    expect(form.querySelector('#ci-instagram-m')).toHaveTextContent('نشانی کامل با http یا https وارد کنید');
     setVal(within(form).getByLabelText('ایمیل'), 'not-an-email');
     expect(within(form).getByText('ایمیل معتبر نیست')).toBeInTheDocument();
     setVal(within(form).getByLabelText('تلفن'), 'abc');
@@ -269,6 +318,105 @@ describe('contact.info', () => {
     await open('تماس', {}, data);
     expect(screen.getByLabelText('نشانی')).toHaveValue('<img src=x onerror=alert(1)>');
     expect(document.querySelector('img')).toBeNull();
+  });
+});
+
+describe('contact.info empties', () => {
+  it('saving after clearing the only value sends every key as an empty string', async () => {
+    const { u, calls } = await open('تماس', { [key('contact.info')]: echo });
+    const form = screen.getByRole('form', { name: 'اطلاعات تماس' });
+    setVal(within(form).getByLabelText('نشانی'), '');
+    await u.click(saveBtn(form));
+    expect(await within(form).findByText('ذخیره شد')).toBeInTheDocument();
+    const v = bodyOf(puts(calls)[0]).value;
+    expect(Object.keys(v)).toHaveLength(12);
+    expect(Object.values(v).every((x) => x === '')).toBe(true);
+  });
+});
+
+describe('panels and tabs', () => {
+  it('unsaved drafts survive switching tabs', async () => {
+    const { u } = await open('برنامه');
+    setVal(screen.getByLabelText('حداقل شمارهٔ ساخت پشتیبانی‌شده'), '77');
+    await u.click(screen.getByRole('tab', { name: 'مدارک' }));
+    await u.click(screen.getByRole('tab', { name: 'برنامه' }));
+    expect(screen.getByLabelText('حداقل شمارهٔ ساخت پشتیبانی‌شده')).toHaveValue('77');
+  });
+
+  it('roving tabindex and RTL-aware arrow keys, Home and End', async () => {
+    const { u } = await open('مدارک');
+    const tab = (n: string) => screen.getByRole('tab', { name: n });
+    expect(tab('مدارک')).toHaveAttribute('tabindex', '0');
+    expect(tab('پیامک')).toHaveAttribute('tabindex', '-1');
+    tab('مدارک').focus();
+    await u.keyboard('{ArrowLeft}'); // RTL: left = next
+    expect(tab('پیامک')).toHaveFocus();
+    expect(tab('پیامک')).toHaveAttribute('aria-selected', 'true');
+    await u.keyboard('{ArrowRight}');
+    expect(tab('مدارک')).toHaveFocus();
+    await u.keyboard('{End}');
+    expect(tab('OTP')).toHaveFocus();
+    await u.keyboard('{Home}');
+    expect(tab('مدارک')).toHaveFocus();
+    await u.keyboard('{ArrowRight}'); // wraps to the last
+    expect(tab('OTP')).toHaveFocus();
+  });
+
+  it('a save error clears when the user edits again', async () => {
+    const { u } = await open('برنامه', { [key('app.versionPolicy')]: () => json(422, { code: 'VALIDATION', message: 'نسخه نامعتبر است' }) });
+    const form = screen.getByRole('form', { name: 'حداقل نسخهٔ برنامه' });
+    setVal(within(form).getByLabelText('حداقل شمارهٔ ساخت پشتیبانی‌شده'), '11');
+    await u.click(saveBtn(form));
+    expect(await within(form).findByText('نسخه نامعتبر است')).toBeInTheDocument();
+    setVal(within(form).getByLabelText('حداقل شمارهٔ ساخت پشتیبانی‌شده'), '12');
+    await waitFor(() => expect(within(form).queryByText('نسخه نامعتبر است')).not.toBeInTheDocument());
+  });
+
+  it('a save whose echo fails the schema re-reads the settings', async () => {
+    const { u, count } = await open('برنامه', { [key('app.versionPolicy')]: () => json(200, { key: 'app.versionPolicy', value: { minSupportedBuild: 'x' } }) });
+    const form = screen.getByRole('form', { name: 'حداقل نسخهٔ برنامه' });
+    setVal(within(form).getByLabelText('حداقل شمارهٔ ساخت پشتیبانی‌شده'), '11');
+    await u.click(saveBtn(form));
+    await waitFor(() => expect(count(GET)).toBe(2));
+  });
+});
+
+describe('documents.limits edge cases', () => {
+  it('size boundaries: 0.1 and 50 accepted, 0 and 50.1 and 10000 rejected', async () => {
+    await open('مدارک');
+    const form = screen.getByRole('form', { name: 'محدودیت مدارک' });
+    const size = within(form).getByLabelText('حداکثر حجم کارت ملی (مگابایت)');
+    for (const ok of ['0.1', '50', '۰٫۱']) {
+      setVal(size, ok);
+      expect(form.querySelector('#dl-national_card-m')).toBeEmptyDOMElement();
+    }
+    for (const bad of ['0', '50.1', '10000']) {
+      setVal(size, bad);
+      expect(form.querySelector('#dl-national_card-m')).toHaveTextContent('حجم باید عددی بین ۰٫۱ تا ۵۰ مگابایت باشد');
+    }
+  });
+
+  it('a stored unknown mime can be removed; a stored maxBytes <= 0 gets a clear message', async () => {
+    const data = settings();
+    data['documents.limits'].national_card.mime = ['image/jpeg', 'image/gif'];
+    data['documents.limits'].coaching_certificate.maxBytes = 0;
+    const { u, calls } = await open('مدارک', { [key('documents.limits')]: echo }, data);
+    const form = screen.getByRole('form', { name: 'محدودیت مدارک' });
+    expect(form.querySelector('#dl-national_card-f')).toHaveTextContent('قالب نامعتبر است');
+    expect(form.querySelector('#dl-coaching_certificate-m')).toHaveTextContent('حجم ذخیره‌شده نامعتبر است');
+    expect(saveBtn(form)).toBeDisabled();
+    await u.click(within(form).getByRole('checkbox', { name: 'image/gif برای کارت ملی' }));
+    setVal(within(form).getByLabelText('حداکثر حجم گواهینامه مربیگری (مگابایت)'), '4');
+    await u.click(saveBtn(form));
+    await waitFor(() => expect(puts(calls)).toHaveLength(1));
+    expect(bodyOf(puts(calls)[0]).value.national_card.mime).toEqual(['image/jpeg']);
+  });
+
+  it('the format error is linked to the group via aria-describedby', async () => {
+    await open('مدارک');
+    const form = screen.getByRole('form', { name: 'محدودیت مدارک' });
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'PDF برای گواهینامه مربیگری' }));
+    expect(within(form).getByRole('group', { name: 'قالب‌های مجاز گواهینامه مربیگری' })).toHaveAccessibleDescription('دست‌کم یک قالب مجاز باید انتخاب شود');
   });
 });
 
