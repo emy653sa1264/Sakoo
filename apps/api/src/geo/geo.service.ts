@@ -67,6 +67,23 @@ export class GeoService {
     return rows.sort(byPersianName).map((s) => ({ id: String(s._id), name: s.name }));
   }
 
+  /**
+   * Registration check: names of the invalid fields (empty = ok). The province must exist, the city must belong to it
+   * (checked only when the province is valid) and the sport must exist and be active.
+   */
+  async invalidSelection(provinceId: string, cityId: string, sportId: string): Promise<string[]> {
+    const bad: string[] = [];
+    const pOk = OBJECT_ID_RE.test(provinceId) && !!(await guardedRead(this.provinces.exists({ _id: new Types.ObjectId(provinceId) }).exec()));
+    if (!pOk) bad.push('provinceId');
+    else if (!OBJECT_ID_RE.test(cityId) || !(await guardedRead(this.cities.exists({ _id: new Types.ObjectId(cityId), provinceId: new Types.ObjectId(provinceId) }).exec()))) {
+      bad.push('cityId');
+    }
+    if (!OBJECT_ID_RE.test(sportId) || !(await guardedRead(this.sports.exists({ _id: new Types.ObjectId(sportId), active: true }).exec()))) {
+      bad.push('sportId');
+    }
+    return bad;
+  }
+
   // ---- admin sports ----
   async listAllSports(): Promise<SportView[]> {
     const rows = await guardedRead(this.sports.find().lean<SportRaw[]>().exec());

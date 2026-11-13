@@ -67,8 +67,10 @@ const SELF_SERVICE_ALLOW_LIST = ['POST /auth/logout', 'POST /auth/logout-all', '
 
 /** The only routes that accept a registration-scope token (in addition to a normal access token): the user's own documents. */
 const REGISTRATION_ROUTES = ['DELETE /documents/:id', 'GET /documents', 'POST /documents/:id/complete', 'POST /documents/upload-url'];
+/** Routes reachable ONLY with a registration-scope token ('only' mode): the registration steps after `start`. */
+const REGISTRATION_ONLY_ROUTES = ['POST /registration/resend-otp', 'POST /registration/submit', 'POST /registration/verify-otp'];
 /** The only routes opted out of the approved-by-default StatusGuard with @AllowUnapproved. */
-const ALLOW_UNAPPROVED_ROUTES = ['GET /auth/me', 'GET /panel/dashboard', 'GET /profile', 'POST /auth/logout', 'POST /auth/logout-all'];
+const ALLOW_UNAPPROVED_ROUTES = ['GET /auth/me', 'GET /panel/dashboard', 'GET /profile', 'POST /auth/logout', 'POST /auth/logout-all', 'POST /registration/resubmit'];
 
 describe('route inventory', () => {
   const { routes, controllers, expectedControllers } = scan();
@@ -78,9 +80,9 @@ describe('route inventory', () => {
     expect(controllers).toBe(expectedControllers);
   });
 
-  it('only health, login, OTP request/verify, refresh, the public settings, the version policy and the geo/sports catalog reads bypass authentication; any new public route must be added here deliberately', () => {
+  it('only health, login, OTP request/verify, refresh, the public settings, the version policy and the geo/sports catalog reads and registration start bypass authentication; any new public route must be added here deliberately', () => {
     expect(routes.filter((r) => r.public).map((r) => r.id).sort()).toEqual(
-      ['GET /app/version-policy', 'GET /geo/provinces', 'GET /geo/provinces/:id/cities', 'GET /health', 'GET /settings/public', 'GET /sports', 'POST /auth/login', 'POST /auth/otp/request', 'POST /auth/otp/verify', 'POST /auth/refresh'].sort(),
+      ['GET /app/version-policy', 'GET /geo/provinces', 'GET /geo/provinces/:id/cities', 'GET /health', 'GET /settings/public', 'GET /sports', 'POST /auth/login', 'POST /auth/otp/request', 'POST /auth/otp/verify', 'POST /auth/refresh', 'POST /registration/start'].sort(),
     );
   });
 
@@ -89,14 +91,20 @@ describe('route inventory', () => {
     expect(unguarded).toEqual([...SELF_SERVICE_ALLOW_LIST].sort());
   });
 
-  it('@AllowUnapproved is used by exactly five routes and never on a class', () => {
+  it('@AllowUnapproved is used by exactly six routes and never on a class', () => {
     expect(routes.filter((r) => r.allowUnapproved).map((r) => r.id).sort()).toEqual(ALLOW_UNAPPROVED_ROUTES);
     expect(routes.filter((r) => r.classAllowUnapproved)).toEqual([]);
   });
 
   it('only the four own-document routes accept a registration token, in "either" mode, with no @Roles/@Can and never public', () => {
-    const reg = routes.filter((r) => r.registration !== undefined);
+    const reg = routes.filter((r) => r.registration === 'either');
     expect(reg.map((r) => r.id).sort()).toEqual(REGISTRATION_ROUTES);
     for (const r of reg) expect([r.id, r.registration, r.guarded, r.public]).toEqual([r.id, 'either', false, false]);
+  });
+
+  it('only the three registration steps are registration-token-only, with no @Roles/@Can and never public', () => {
+    const only = routes.filter((r) => r.registration === 'only');
+    expect(only.map((r) => r.id).sort()).toEqual(REGISTRATION_ONLY_ROUTES);
+    for (const r of only) expect([r.id, r.guarded, r.public]).toEqual([r.id, false, false]);
   });
 });

@@ -263,6 +263,32 @@ export class DocumentsService {
     );
   }
 
+  /** Admin user detail (implements UserDocumentsLister): visible documents only, never keys or URLs. */
+  async listForUser(userId: string): Promise<{ id: string; type: string; status: string; rejectReason?: string }[]> {
+    if (!isValidObjectId(userId)) return [];
+    const rows = await guardedRead(this.model.find({ userId: this.oid(userId), status: { $in: LISTED } }).sort({ _id: 1 }).lean());
+    return rows.map((r) => ({
+      id: String(r._id), type: r.type, status: r.status,
+      ...(r.status === 'rejected' && r.rejectReason ? { rejectReason: r.rejectReason } : {}),
+    }));
+  }
+
+  /** Required document types of `role` that have no content-validated (uploaded or approved) row yet. */
+  async missingRequired(userId: string, role: Role): Promise<DocumentType[]> {
+    const live = (await guardedRead(
+      this.model.find({ userId: this.oid(userId), status: { $in: ['uploaded', 'approved'] } }).select('type').lean(),
+    )) as { type: DocumentType }[];
+    return requiredDocuments(role).filter((t) => !live.some((d) => d.type === t));
+  }
+
+  /** Account purge: every row of the user becomes a `purging` tombstone and its objects are deleted by the sweeper. */
+  async purgeUserDocuments(userId: string): Promise<void> {
+    await this.model.collection.updateMany({ userId: this.oid(userId) }, [
+      { $set: { status: 'purging', cleanupKeys: { $setUnion: [{ $ifNull: ['$cleanupKeys', []] }, ['$key']] } } },
+    ]);
+    await this.sweepCleanup(userId);
+  }
+
   // ------------------------------------------------------------------ staff review (Task 14)
 
   /**

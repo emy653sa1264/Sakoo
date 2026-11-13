@@ -11,6 +11,7 @@ import { AuditModule } from './audit/audit.module';
 import { StorageModule } from './storage/storage.module';
 import { AuthModule } from './auth/auth.module';
 import { DocumentsModule } from './documents/documents.module';
+import { RegistrationModule } from './registration/registration.module';
 import { PanelModule } from './panel/panel.module';
 import { GeoModule } from './geo/geo.module';
 import { SettingsModule } from './settings/settings.module';
@@ -30,6 +31,7 @@ import { HealthService } from './health/health.service';
     GeoModule,
     AdminModule,
     DocumentsModule,
+    RegistrationModule,
     MongooseModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({

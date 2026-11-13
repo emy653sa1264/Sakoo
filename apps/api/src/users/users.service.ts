@@ -186,6 +186,47 @@ export class UsersService {
       : null;
   }
 
+  /** Registration steps only: role, status, mobile and whether the OTP was verified. */
+  async getRegistrationSubject(id: string): Promise<{ role: Role; status: AccountStatus; mobile: string; mobileVerified: boolean } | null> {
+    if (!isValidObjectId(id)) return null;
+    const u = await guardedRead(this.users.findById(id).select('role status mobile mobileVerifiedAt').lean<Raw>());
+    return u ? { role: u.role!, status: u.status!, mobile: u.mobile!, mobileVerified: !!u.mobileVerifiedAt } : null;
+  }
+
+  /** Conditional on the account still being unverified. Returns whether this call marked it. */
+  async markMobileVerified(id: string): Promise<boolean> {
+    if (!isValidObjectId(id)) return false;
+    const r = await guardedRead(
+      this.users.updateOne({ _id: id, status: 'unverified', mobileVerifiedAt: { $exists: false } }, { $set: { mobileVerifiedAt: new Date() } }).exec(),
+    );
+    return r.modifiedCount === 1;
+  }
+
+  /** Unverified accounts created before `cutoff` that hold this national ID or mobile (registration clash resolution). */
+  async findStaleUnverifiedByIdentity(nationalId: string, mobile: string, cutoff: Date): Promise<string[]> {
+    const rows = await guardedRead(
+      this.users
+        .find({ status: 'unverified', createdAt: { $lt: cutoff }, $or: [{ nationalId }, { mobile }] })
+        .select('_id')
+        .lean<Raw[]>(),
+    );
+    return rows.map((r) => r._id.toString());
+  }
+
+  async findStaleUnverifiedIds(cutoff: Date, limit: number): Promise<string[]> {
+    const rows = await guardedRead(
+      this.users.find({ status: 'unverified', createdAt: { $lt: cutoff } }).select('_id').limit(limit).lean<Raw[]>(),
+    );
+    return rows.map((r) => r._id.toString());
+  }
+
+  /** Deletes an account only while it is still unverified (and, when given, older than `cutoff`). */
+  async deleteUnverified(id: string, cutoff?: Date): Promise<boolean> {
+    if (!isValidObjectId(id)) return false;
+    const r = await this.users.deleteOne({ _id: id, status: 'unverified', ...(cutoff ? { createdAt: { $lt: cutoff } } : {}) });
+    return r.deletedCount === 1;
+  }
+
   /** Best effort: a failure here must never fail a login that already succeeded. Returns whether it was written. */
   async touchLastLogin(id: string): Promise<boolean> {
     if (!isValidObjectId(id)) return false;

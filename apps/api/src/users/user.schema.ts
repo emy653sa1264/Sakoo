@@ -20,6 +20,8 @@ export class User {
   @Prop({ type: Boolean, default: true }) smsInformational!: boolean;
   @Prop({ type: Date }) termsAcceptedAt?: Date;
   @Prop({ type: Date }) lastLoginAt?: Date;
+  /** Set when the registration OTP was verified (additive field; absent for older rows). */
+  @Prop({ type: Date }) mobileVerifiedAt?: Date;
   /** Why the account is currently rejected/suspended/blocked (cleared on approval). The full trail lives in account_status_history. */
   @Prop({ type: String }) statusReason?: string;
   /** searchKey(firstName + lastName) / searchKey(lastName + firstName): anchored-prefix admin name search (indexed). Maintained by UsersService/AdminUsersService. */

@@ -11,8 +11,9 @@ import { RefereeProfile, RefereeProfileSchema } from '../users/profiles/referee-
 import { StudentProfile, StudentProfileSchema } from '../users/profiles/student-profile.schema';
 import { TrainerProfile, TrainerProfileSchema } from '../users/profiles/trainer-profile.schema';
 import { User, UserSchema } from '../users/user.schema';
-import { EmptyUserDocumentsLister, NoopUserNotifier, USER_DOCUMENTS, USER_NOTIFIER } from './admin-ports';
+import { NoopUserNotifier, USER_DOCUMENTS, USER_NOTIFIER } from './admin-ports';
 import { DocumentsModule } from '../documents/documents.module';
+import { DocumentsService } from '../documents/documents.service';
 import { AdminDocumentsController } from './admin-documents.controller';
 import { AdminUsersController } from './admin-users.controller';
 import { AdminUsersService } from './admin-users.service';
@@ -37,9 +38,9 @@ import { AdminUsersService } from './admin-users.service';
   controllers: [AdminUsersController, AdminDocumentsController],
   providers: [
     AdminUsersService,
-    // Task 16 binds the SMS-backed notifier; the documents module (Task 12) binds the real lister.
+    // Task 16 binds the SMS-backed notifier; DocumentsService is the real lister (Task 15).
     { provide: USER_NOTIFIER, useClass: NoopUserNotifier },
-    { provide: USER_DOCUMENTS, useClass: EmptyUserDocumentsLister },
+    { provide: USER_DOCUMENTS, useExisting: DocumentsService },
   ],
 })
 export class AdminModule {}

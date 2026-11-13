@@ -48,7 +48,9 @@ export type ErrorCode =
   | 'DOCUMENT_LOCKED'
   | 'DOCUMENT_UPLOAD_LIMIT'
   | 'DOCUMENT_UPLOAD_EXPIRED'
-  | 'DOCUMENT_NOT_REVIEWABLE';
+  | 'DOCUMENT_NOT_REVIEWABLE'
+  | 'MOBILE_NOT_VERIFIED'
+  | 'DOCUMENTS_MISSING';
 
 export const messages: Record<ErrorCode, string> = {
   SERVICE_UNAVAILABLE: 'سرویس موقتاً در دسترس نیست؛ لطفاً دقایقی دیگر دوباره تلاش کنید.',
@@ -100,5 +102,7 @@ export const messages: Record<ErrorCode, string> = {
   DOCUMENT_LOCKED: 'این مدرک در وضعیتی است که تغییر یا حذف آن ممکن نیست.',
   DOCUMENT_UPLOAD_EXPIRED: 'مهلت بارگذاری این مدرک تمام شده است؛ لطفاً دوباره درخواست بارگذاری بدهید.',
   DOCUMENT_NOT_REVIEWABLE: 'این مدرک در وضعیتی نیست که بتوان آن را تأیید یا رد کرد.',
+  MOBILE_NOT_VERIFIED: 'شماره موبایل هنوز تأیید نشده است؛ ابتدا کد تأیید را وارد کنید.',
+  DOCUMENTS_MISSING: 'مدارک الزامی هنوز کامل بارگذاری نشده است.',
   DOCUMENT_UPLOAD_LIMIT: 'تعداد درخواست‌های بارگذاری مدرک بیش از حد مجاز است؛ لطفاً بعداً تلاش کنید.',
 };
