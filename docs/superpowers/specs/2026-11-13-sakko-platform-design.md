@@ -110,3 +110,11 @@ Environment: Flutter SDK at `C:\flutter-sdk` (not on PATH; use full path or add 
 ## 8. Verification
 
 Per phase: unit + e2e (API, with Mongo/Redis in Docker), component tests (admin), widget tests (Flutter), RTL screenshot checks, security checklist (`11`), and the Definition of Done (`14`). Nothing is reported complete without test output.
+
+## 9. Decisions after Phase 0 review
+
+- **Topology: same-origin.** Admin and API are served behind one reverse proxy; the API lives under `/api` (API `setGlobalPrefix('api')`, Vite dev proxy without rewrite, contract regenerated). No CORS; HttpOnly auth cookies are first-party. If a separate API domain is ever required: explicit-origin CORS with credentials plus a CSRF plan.
+- **Phase 1 task 0** (before any auth work): injectable ENV (an ENV token or ConfigModule built from `loadEnv`); a shared `configureApp(app)` used by `main.ts` and the e2e tests (ValidationPipe, cookie-parser, trust proxy for per-IP OTP limits); update the `sakko-module` skill accordingly.
+- **Persian twins** use a fixed +03:30 Tehran offset (no tz database), shared test vectors, and a common safe-integer limit for toman amounts.
+- **Deferred to Phase 1+:** JWT secret strength rules; helmet and gating `/openapi.json`; negative-sign RTL convention; Arabic-Indic to Latin input normalisation for OTP and national ID; `isSupported` tolerance for `+build` suffixes; separate Redis connection options for BullMQ; wire `VersionGate` inside `MaterialApp` so it has Directionality; pin the Flutter version and action SHAs after the first green CI run.
+
