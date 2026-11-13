@@ -5,6 +5,14 @@ export function toPersianDigits(input: string): string {
   return input.replace(/[0-9]/g, (d) => PERSIAN_DIGITS[Number(d)]);
 }
 
+/** Persian (۰-۹) and Arabic-Indic (٠-٩) digits -> Latin; everything else untouched. Twin of the API rule. */
+export function normalizeDigits(input: string): string {
+  return input.replace(/[۰-۹٠-٩]/g, (c) => {
+    const code = c.charCodeAt(0);
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+  });
+}
+
 /**
  * Integer toman amount -> "۱۰۰٬۰۰۰ تومان". -0 prints as zero.
  * Throws RangeError for non-integers, NaN, ±Infinity and |amount| > 2^53-1 (mirrors Dart).

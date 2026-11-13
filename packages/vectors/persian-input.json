@@ -1,0 +1,54 @@
+[
+  {
+    "input": "۰۹۱۲۳۴۵۶۷۸۹",
+    "expected": "09123456789"
+  },
+  {
+    "input": "٠٩",
+    "expected": "09"
+  },
+  {
+    "input": "order #۱۲ ab",
+    "expected": "order #12 ab"
+  },
+  {
+    "input": "",
+    "expected": ""
+  },
+  {
+    "input": "abc",
+    "expected": "abc"
+  },
+  {
+    "input": "0123456789",
+    "expected": "0123456789"
+  },
+  {
+    "input": "۰۱۲۳۴۵۶۷۸۹",
+    "expected": "0123456789"
+  },
+  {
+    "input": "٠١٢٣٤٥٦٧٨٩",
+    "expected": "0123456789"
+  },
+  {
+    "input": "۱٢3",
+    "expected": "123"
+  },
+  {
+    "input": "سلام ۵ دوست",
+    "expected": "سلام 5 دوست"
+  },
+  {
+    "input": "۱۲٬۳۴۵",
+    "expected": "12٬345"
+  },
+  {
+    "input": "۱۲.۵",
+    "expected": "12.5"
+  },
+  {
+    "input": "  ۷  ",
+    "expected": "  7  "
+  }
+]

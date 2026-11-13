@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatToman, toJalali, toPersianDigits } from './persian';
+import { formatToman, normalizeDigits, toJalali, toPersianDigits } from './persian';
+import vectors from '../../../../packages/vectors/persian-input.json';
 
 describe('toPersianDigits', () => {
   it('converts latin digits', () => expect(toPersianDigits('1234')).toBe('۱۲۳۴'));
@@ -32,4 +33,8 @@ describe('toJalali', () => {
     expect(toJalali(new Date('2025-03-20T12:00:00Z'))).toBe('۱۴۰۳/۱۲/۳۰'));
   it('fixed +03:30 offset, even for a pre-2022 summer instant (shared vector with Dart)', () =>
     expect(toJalali(new Date('2021-06-01T19:45:00Z'))).toBe('۱۴۰۰/۰۳/۱۱'));
+});
+
+describe('normalizeDigits', () => {
+  it.each(vectors)('shared vector %j', ({ input, expected }) => expect(normalizeDigits(input)).toBe(expected));
 });
