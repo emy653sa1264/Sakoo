@@ -10,7 +10,12 @@ export interface AuthUser {
   status: AccountStatus;
 }
 
-export type AuthedRequest = Request & { user?: AuthUser; policyScope?: Scope };
+/** Attached by RegistrationScopeGuard for a registration-scope token. It is NEVER combined with `user`. */
+export interface RegistrationPrincipal {
+  userId: string;
+}
+
+export type AuthedRequest = Request & { user?: AuthUser; registration?: RegistrationPrincipal; policyScope?: Scope };
 
 export const ACCESS_COOKIE = 'sakko_at';
 export const REFRESH_COOKIE = 'sakko_rt';
