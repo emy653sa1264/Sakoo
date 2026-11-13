@@ -59,5 +59,4 @@ describe('design tokens', () => {
       expect(ratio).toBeGreaterThanOrEqual(large ? 3 : 4.5);
     },
   );
-
 });

@@ -119,6 +119,5 @@ Per phase: unit + e2e (API, with Mongo/Redis in Docker), component tests (admin)
 - **Deferred to Phase 1+:** JWT secret strength rules; helmet and gating `/openapi.json`; negative-sign RTL convention; Arabic-Indic to Latin input normalisation for OTP and national ID; `isSupported` tolerance for `+build` suffixes; separate Redis connection options for BullMQ; wire `VersionGate` inside `MaterialApp` so it has Directionality; pin the Flutter version and action SHAs after the first green CI run.
 
 
-
 ## Decision change 2026-11-13: Flutter dropped, PWA for all end users
 The user decided "no Flutter app, I want to use PWA". The product is two web apps: `apps/admin` (staff) and `apps/web` (all end users, installable PWA). Decision A in the integration spec is superseded: the header/footer/contact/lookup pages are real web pages in `apps/web`; no separate public page is needed.

@@ -43,6 +43,27 @@ for (const a of agents) {
   }
 }
 
+// Returns job ids and job `name:` values from the top-level `jobs:` mapping of a workflow file.
+export function ciJobs(yaml) {
+  const out = [];
+  let inJobs = false;
+  for (const line of yaml.replace(/\r\n/g, '\n').split('\n')) {
+    if (/^\S/.test(line)) inJobs = /^jobs:\s*(#.*)?$/.test(line);
+    else if (inJobs) {
+      const id = line.match(/^ {2}([\w-]+|"[^"]+"|'[^']+'):\s*(#.*)?$/);
+      const nm = line.match(/^ {4}name:\s*["']?([^"'#]+?)["']?\s*(#.*)?$/);
+      if (id) out.push(id[1].replace(/["']/g, ''));
+      else if (nm) out.push(nm[1]);
+    }
+  }
+  return out;
+}
+{
+  const sample = 'name: x\njobs:\n  api:\n    name: API\n  "mobile":\n    runs-on: u\nenv:\n  mobile:\n';
+  const got = ciJobs(sample).join(',');
+  if (got !== 'api,API,mobile') fail(`ciJobs self-check failed: ${got}`);
+}
+
 // Native app retired (2026-11-13): only admin/api/web may exist under apps/, no stray agents, no CI job named mobile
 {
   const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n');
@@ -50,8 +71,17 @@ for (const a of agents) {
   if (badApp) fail(`unexpected app directory tracked: ${badApp}`);
   const extra = readdirSync(join(root, '.claude/agents')).filter((f) => !agents.includes(f.replace(/\.md$/, '')));
   if (extra.length) fail(`unexpected agents: ${extra.join(', ')}`);
-  if (existsSync(join(root, '.github/workflows/ci.yml')) && /^  mobile:/m.test(read('.github/workflows/ci.yml')))
+  if (existsSync(join(root, '.github/workflows/ci.yml')) && ciJobs(read('.github/workflows/ci.yml')).some((j) => /^mobile$/i.test(j)))
     fail('ci.yml still has a job named mobile');
+}
+
+// Stale references to the retired native client in the Claude workspace files.
+{
+  const files = ['CLAUDE.md'];
+  for (const d of ['.claude/agents', '.claude/skills'])
+    for (const f of readdirSync(join(root, d), { recursive: true })) if (String(f).endsWith('.md')) files.push(`${d}/${f}`);
+  for (const f of files)
+    if (/(admin|web), mobile|mobile (app|client)|\bflutter\b|\bdart\b/i.test(read(f))) fail(`${f}: stale reference to the retired native client`);
 }
 
 // skills
