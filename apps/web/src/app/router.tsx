@@ -2,6 +2,8 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { ErrorState, safeNext } from '@sakko/web-common';
 import LoginPage from '@/features/auth/LoginPage';
 import { useAuth } from '@/features/auth/useAuth';
+import RegistrationFlow from '@/features/registration/RegistrationFlow';
+import { TermsPage } from '@/features/registration/TermsStep';
 import Layout from './Layout';
 import { ComingSoon, Home, NotFound, StaffNotice } from './pages';
 import { isStaffRole } from './nav';
@@ -26,11 +28,9 @@ const SOON: { path: string; feature: string; phase: number }[] = [
   { path: 'shop', feature: 'فروشگاه', phase: 4 },
   { path: 'about', feature: 'دربارهٔ ما', phase: 1 },
   { path: 'contact', feature: 'ارتباط با ما', phase: 5 },
-  { path: 'register', feature: 'ثبت‌نام', phase: 1 },
   { path: 'status', feature: 'وضعیت حساب', phase: 1 },
   { path: 'rules', feature: 'قوانین و مقررات', phase: 1 },
   { path: 'privacy', feature: 'حریم خصوصی', phase: 1 },
-  { path: 'terms', feature: 'شرایط استفاده', phase: 1 },
   { path: 'refund', feature: 'سیاست بازگشت وجه', phase: 4 },
   { path: 'faq', feature: 'سؤالات متداول', phase: 5 },
 ];
@@ -44,6 +44,8 @@ export function AppRoutes() {
           <Route key={s.path} path={s.path} element={<ComingSoon feature={s.feature} phase={s.phase} />} />
         ))}
         <Route path="login" element={<LoginPage />} />
+        <Route path="register" element={<RegistrationFlow />} />
+        <Route path="terms" element={<TermsPage />} />
         <Route path="staff-notice" element={<StaffNotice />} />
         <Route element={<RequireEndUser />}>
           <Route path="panel" element={<ComingSoon feature="پنل من" phase={2} />} />

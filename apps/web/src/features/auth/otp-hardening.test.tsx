@@ -57,7 +57,7 @@ describe('otp resend hardening', () => {
     expect(api.count(OTP_REQ)).toBe(2);
   });
 
-  it.each([{ 'retry-after': '3600' }, {}])('OTP_DAILY_LIMIT at the resend step keeps resend disabled (%j)', async (headers) => {
+  it.each<Record<string, string>>([{ 'retry-after': '3600' }, {}])('OTP_DAILY_LIMIT at the resend step keeps resend disabled (%j)', async (headers) => {
     guest({ [OTP_REQ]: (_c, n) => (n === 1 ? otpOk() : err(429, 'OTP_DAILY_LIMIT', 'سقف روزانه', headers)) });
     await toCodeStep();
     await advance(30_000);
