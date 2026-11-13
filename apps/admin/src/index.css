@@ -13,6 +13,8 @@
   --color-primary-foreground: var(--color-primary-foreground);
   --color-success: var(--color-success);
   --color-warning: var(--color-warning);
+  --color-warning-foreground: var(--color-warning-foreground);
+  --color-warning-soft-foreground: var(--color-warning-soft-foreground);
   --color-danger: var(--color-danger);
   --radius-lg: var(--radius-lg);
   --radius-md: var(--radius-md);

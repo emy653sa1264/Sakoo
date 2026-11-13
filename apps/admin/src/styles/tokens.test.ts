@@ -48,7 +48,7 @@ describe('design tokens', () => {
   });
 
   it.each(all)('tokens.css declares $cssVar with the same value', ({ cssVar, value }) => {
-    const m = css.match(new RegExp(`${cssVar}:\s*([^;]+);`));
+    const m = css.match(new RegExp(String.raw`(?:^|\s)${cssVar}:\s*([^;]+);`));
     expect(m, `${cssVar} missing`).not.toBeNull();
     expect(m![1].trim()).toBe(value);
   });

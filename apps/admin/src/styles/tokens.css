@@ -18,8 +18,10 @@
   --color-success: #1F7A4D;
   --color-success-soft: #DDF1E6;
   --color-success-soft-foreground: #14573A;
-  --color-warning: #5A3F00;
+  --color-warning: #F2B134;
+  --color-warning-foreground: #17212B;
   --color-warning-soft: #FCEFD0;
+  --color-warning-soft-foreground: #5A3F00;
   --color-danger: #B4343A;
   --color-danger-soft: #F9E1E1;
   --color-danger-soft-foreground: #8A1F25;
