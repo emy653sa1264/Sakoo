@@ -22,9 +22,14 @@ export class ApiError extends Error {
 export function parseRetryAfter(value: string | null): number | undefined {
   if (!value) return undefined;
   const v = value.trim();
-  if (/^\d+$/.test(v)) return Number(v);
+  if (/^\d+$/.test(v)) {
+    const n = Number(v);
+    return Number.isSafeInteger(n) ? n : undefined;
+  }
   const t = Date.parse(v);
-  return Number.isNaN(t) ? undefined : Math.max(0, Math.ceil((t - Date.now()) / 1000));
+  if (Number.isNaN(t)) return undefined;
+  const secs = Math.max(0, Math.ceil((t - Date.now()) / 1000));
+  return Number.isSafeInteger(secs) ? secs : undefined;
 }
 
 /** Builds an ApiError from a failed response; never throws, never leaks the raw Response. */

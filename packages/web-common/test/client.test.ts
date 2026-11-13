@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AUTH_PATHS, ApiError, createApiClient } from '../src/api';
+import { createApiClientForTest } from '../src/api/client';
+import * as publicApi from '../src/api';
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -349,11 +351,30 @@ describe('refresh', () => {
   });
   it('a Request input (contract client path) keeps its body on retry', async () => {
     const s = stub(expireOnce(() => json(200, {})));
-    const res = await mk(s).unsafeFetch(
+    const res = await createApiClientForTest({ baseUrl: BASE, fetchImpl: s.fetchImpl }).execRequest(
       new Request(`${BASE}/api/thing`, { method: 'POST', body: '{"k":2}', headers: { 'content-type': 'application/json' } }),
     );
     expect(res.status).toBe(200);
     expect(s.calls.filter((c) => c.path === '/api/thing').map((c) => c.body)).toEqual(['{"k":2}', '{"k":2}']);
     expect(s.calls[0].headers.get('x-requested-with')).toBe('sakko-web');
+  });
+  it('unsafeFetch is not part of the public client or package API', () => {
+    const api = mk(stub(() => json(200, {})));
+    expect('unsafeFetch' in api).toBe(false);
+    expect('createApiClientForTest' in publicApi).toBe(false);
+  });
+  it('ReadableStream bodies are sent with duplex: half', async () => {
+    let init: (RequestInit & { duplex?: string }) | undefined;
+    const fetchImpl = (async (_i: RequestInfo | URL, i?: RequestInit) => {
+      init = i;
+      return json(200, {});
+    }) as typeof fetch;
+    await createApiClient({ baseUrl: BASE, fetchImpl }).request('POST', '/a', new ReadableStream());
+    expect(init?.duplex).toBe('half');
+  });
+  it('Retry-After that is not a safe integer is ignored', async () => {
+    const s = stub(() => json(503, { code: 'X', message: 'x' }, { 'retry-after': '99999999999999999999' }));
+    const err = (await mk(s).request('GET', '/a').catch((e) => e)) as ApiError;
+    expect(err.retryAfterSeconds).toBeUndefined();
   });
 });

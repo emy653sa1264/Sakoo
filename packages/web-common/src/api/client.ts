@@ -49,7 +49,7 @@ function isPassthroughBody(b: unknown): boolean {
  * surface the original error. Aborts are rethrown untouched (never mapped to OFFLINE).
  * Stream bodies cannot be replayed, so they are never retried (the original 401 ApiError surfaces).
  */
-export function createApiClient(opts: ApiClientOptions = {}) {
+function buildApiClient(opts: ApiClientOptions) {
   const baseUrl = opts.baseUrl ?? '';
   const doFetch: typeof fetch = opts.fetchImpl ?? ((...a) => globalThis.fetch(...a));
   let refreshing: Promise<boolean> | null = null;
@@ -130,7 +130,15 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     for (const [k, v] of Object.entries(o.query ?? {})) if (v !== undefined) qs.append(k, String(v));
     const url = `${baseUrl}${path}${qs.size ? `?${qs}` : ''}`;
     const attempt: Attempt = () =>
-      doFetch(url, { method: m, headers: secure(headers, m), body: payload, credentials: 'include', signal: o.signal });
+      doFetch(url, {
+        method: m,
+        headers: secure(headers, m),
+        body: payload,
+        credentials: 'include',
+        signal: o.signal,
+        // Node/undici (and Chromium) require duplex for streaming request bodies.
+        ...(payload instanceof ReadableStream ? { duplex: 'half' } : {}),
+      } as RequestInit);
     const res = await exec(attempt, payload instanceof ReadableStream ? null : attempt, path, o.signal);
     if (!res.ok) throw await errorFromResponse(res);
     if (res.status === 204) return undefined as T;
@@ -143,12 +151,15 @@ export function createApiClient(opts: ApiClientOptions = {}) {
 
   // The raw openapi-fetch client (returns {error} bodies instead of throwing) stays private.
   const { health } = createClient({ baseUrl, fetch: execRequest });
-  return {
-    request,
-    health,
-    /** Low-level escape hatch: the wrapped fetch (headers, refresh, retry) returning non-ok responses as-is. */
-    unsafeFetch: execRequest,
-  };
+  return { request, health, execRequest };
 }
+
+export function createApiClient(opts: ApiClientOptions = {}) {
+  const { request, health } = buildApiClient(opts);
+  return { request, health };
+}
+
+/** Test-only (not re-exported from the package index): also exposes the Request-level wrapper handed to the contract client. */
+export const createApiClientForTest = buildApiClient;
 
 export type ApiClient = ReturnType<typeof createApiClient>;
