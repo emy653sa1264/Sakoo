@@ -8,14 +8,16 @@
   "exports": {
     ".": "./src/index.ts",
     "./ui": "./src/ui/index.ts",
-    "./api": "./src/api/index.ts"
+    "./api": "./src/api/index.ts",
+    "./auth": "./src/auth.ts"
   },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@sakko/contract": "workspace:*"
+    "@sakko/contract": "workspace:*",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "react": "^19.0.0"

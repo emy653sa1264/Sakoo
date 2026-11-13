@@ -3,13 +3,12 @@ import { Navigate, useSearchParams } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { isValidIranianNationalId, normalizeDigits } from '@sakko/web-common';
+import { isValidIranianNationalId, normalizeDigits, safeNext } from '@sakko/web-common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { messageOf } from '@/api/errors';
-import { safeNext } from './safe-next';
 import { useAuth } from './useAuth';
 
 const schema = z.object({

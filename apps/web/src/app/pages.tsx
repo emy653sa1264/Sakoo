@@ -53,7 +53,7 @@ export function NotFound() {
 
 /** Admin staff use the separate admin panel. Deliberately contains no link or address to it. */
 export function StaffNotice() {
-  const { logout } = useAuth();
+  const { logout, logoutError } = useAuth();
   return (
     <section role="alert" className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-lg border border-border bg-surface p-8 text-center">
       <h1 className="text-xl font-bold">پنل مدیریت جداگانه است</h1>
@@ -61,6 +61,7 @@ export function StaffNotice() {
       <button type="button" onClick={() => void logout()} className={cn(buttonVariants({ variant: 'outline' }))}>
         خروج
       </button>
+      {logoutError ? <p className="text-sm text-danger">{logoutError}</p> : null}
     </section>
   );
 }

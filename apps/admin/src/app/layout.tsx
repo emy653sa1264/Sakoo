@@ -45,7 +45,7 @@ export function HealthBadge() {
 
 /** Protected shell: start-side sidebar (right in RTL) filtered by role. The server stays authoritative. */
 export default function Layout() {
-  const { user, logout } = useAuth();
+  const { user, logout, logoutError } = useAuth();
   const items = user ? navFor(user.role) : [];
   return (
     <div className="flex min-h-screen">
@@ -79,6 +79,11 @@ export default function Layout() {
             <Button variant="ghost" size="sm" onClick={() => void logout()}>
               خروج
             </Button>
+            {logoutError ? (
+              <span role="alert" className="text-danger">
+                {logoutError}
+              </span>
+            ) : null}
           </div>
         </header>
         <main className="min-w-0 p-6">

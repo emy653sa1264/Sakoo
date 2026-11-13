@@ -25,6 +25,42 @@ export function MobileDrawer({ open, onClose, returnFocusTo }: { open: boolean; 
     }
   }, [open, returnFocusTo]);
 
+  // Real modal: everything outside the panel is inert + hidden from AT, the page cannot scroll, and focus
+  // that lands outside (overlay press, programmatic focus) is pulled back in. All of it is undone on close/unmount.
+  useEffect(() => {
+    if (!open || !panel.current) return;
+    const panelEl = panel.current;
+
+    const touched: { el: Element; inert: string | null; ariaHidden: string | null }[] = [];
+    for (let node: Element | null = panelEl.parentElement?.parentElement ?? null, child: Element = panelEl.parentElement!; node && child !== document.body; child = node, node = node.parentElement) {
+      for (const sibling of Array.from(node.children)) {
+        if (sibling === child) continue;
+        touched.push({ el: sibling, inert: sibling.getAttribute('inert'), ariaHidden: sibling.getAttribute('aria-hidden') });
+        sibling.setAttribute('inert', '');
+        sibling.setAttribute('aria-hidden', 'true');
+      }
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onFocusIn = (e: FocusEvent) => {
+      if (e.target instanceof Node && !panelEl.contains(e.target)) panelEl.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    };
+    document.addEventListener('focusin', onFocusIn);
+
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.body.style.overflow = previousOverflow;
+      for (const { el, inert, ariaHidden } of touched) {
+        if (inert === null) el.removeAttribute('inert');
+        else el.setAttribute('inert', inert);
+        if (ariaHidden === null) el.removeAttribute('aria-hidden');
+        else el.setAttribute('aria-hidden', ariaHidden);
+      }
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const onKeyDown = (e: KeyboardEvent) => {

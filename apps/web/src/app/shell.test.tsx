@@ -125,7 +125,7 @@ describe('Mobile drawer', () => {
     expect(items.map((i) => i.textContent)).toEqual(NAV_ITEMS.map((i) => i.label));
     for (const i of items) expect(i).toHaveClass('min-h-11', 'text-base');
     expect(dialog.contains(document.activeElement)).toBe(true);
-    expect(screen.getByRole('button', { name: 'باز کردن منو' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'باز کردن منو', hidden: true })).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('traps focus on Tab and Shift+Tab', async () => {
@@ -197,7 +197,7 @@ describe('Footer', () => {
     renderApp('/');
     const footer = await screen.findByRole('contentinfo');
     await waitFor(() => expect(within(footer).getByText('شیراز، خیابان نمونه')).toBeInTheDocument());
-    expect(within(footer).getByRole('link', { name: '071-12345678' })).toHaveAttribute('href', 'tel:071-12345678');
+    expect(within(footer).getByRole('link', { name: '071-12345678' })).toHaveAttribute('href', 'tel:07112345678');
     expect(within(footer).getByRole('link', { name: 'info@example.test' })).toHaveAttribute('href', 'mailto:info@example.test');
     expect(within(footer).getByText(/ساعات پاسخ‌دهی/)).toHaveTextContent('شنبه تا چهارشنبه');
     expect(within(footer).getByRole('link', { name: 'اینستاگرام' })).toHaveAttribute('href', 'https://instagram.com/sakko-test');
@@ -259,5 +259,194 @@ describe('Slogan placement', () => {
     expect(slogans()).toBe(2);
     fireEvent.click(screen.getByRole('button', { name: 'باز کردن منو' }));
     expect(slogans()).toBe(2);
+  });
+});
+
+describe('Mobile drawer is a real modal', () => {
+  const regions = () => [screen.getByRole('banner'), screen.getByRole('main'), screen.getByRole('contentinfo')];
+
+  it('makes the rest of the page inert and hidden while open, and restores it on close', async () => {
+    const user = userEvent.setup();
+    await guestApp();
+    const rs = regions();
+    for (const r of rs) expect(r).not.toHaveAttribute('inert');
+    await user.click(screen.getByRole('button', { name: 'باز کردن منو' }));
+    for (const r of rs) {
+      expect(r).toHaveAttribute('inert');
+      expect(r).toHaveAttribute('aria-hidden', 'true');
+    }
+    expect(screen.getByTestId('drawer').closest('[inert]')).toBeNull();
+    await user.keyboard('{Escape}');
+    for (const r of rs) {
+      expect(r).not.toHaveAttribute('inert');
+      expect(r).not.toHaveAttribute('aria-hidden');
+    }
+  });
+
+  it('keeps attributes that were there before (does not strip a pre-existing aria-hidden)', async () => {
+    const user = userEvent.setup();
+    await guestApp();
+    const footer = screen.getByRole('contentinfo');
+    footer.setAttribute('aria-hidden', 'false');
+    await user.click(screen.getByRole('button', { name: 'باز کردن منو' }));
+    await user.keyboard('{Escape}');
+    expect(footer).toHaveAttribute('aria-hidden', 'false');
+    expect(footer).not.toHaveAttribute('inert');
+  });
+
+  it('locks body scroll and restores the previous value on close', async () => {
+    const user = userEvent.setup();
+    document.body.style.overflow = 'auto';
+    await guestApp();
+    await user.click(screen.getByRole('button', { name: 'باز کردن منو' }));
+    expect(document.body.style.overflow).toBe('hidden');
+    await user.click(screen.getByRole('button', { name: 'بستن منو' }));
+    expect(document.body.style.overflow).toBe('auto');
+    document.body.style.overflow = '';
+  });
+
+  it('restores scroll and inert even when unmounted while open', async () => {
+    const user = userEvent.setup();
+    document.body.style.overflow = 'scroll';
+    await guestApp();
+    const banner = screen.getByRole('banner');
+    await user.click(screen.getByRole('button', { name: 'باز کردن منو' }));
+    expect(document.body.style.overflow).toBe('hidden');
+    cleanup();
+    expect(document.body.style.overflow).toBe('scroll');
+    expect(banner).not.toHaveAttribute('inert');
+    document.body.style.overflow = '';
+  });
+
+  it('pulls focus back into the panel if it lands outside', async () => {
+    const user = userEvent.setup();
+    await guestApp();
+    const outside = within(screen.getByRole('contentinfo')).getAllByRole('link')[0];
+    await user.click(screen.getByRole('button', { name: 'باز کردن منو' }));
+    const dialog = screen.getByRole('dialog');
+    act(() => outside.focus());
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(dialog.querySelector('button, a[href]'));
+  });
+});
+
+describe('User menu keyboard behaviour', () => {
+  const openMenu = async () => {
+    stubApi({ ...meAs(userOf('student')), ...settingsWith({}), 'POST /api/auth/logout': () => new Response(null, { status: 204 }) });
+    renderApp('/');
+    const trigger = await screen.findByRole('button', { name: /علی/ });
+    const user = userEvent.setup();
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    return { user, trigger, items: screen.getAllByRole('menuitem') };
+  };
+
+  it('has menu semantics and focuses the first item on open', async () => {
+    const { trigger, items } = await openMenu();
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(items.map((i) => i.textContent)).toEqual(['پنل من', 'پروفایل', 'خروج']);
+    expect(items[0]).toHaveFocus();
+    expect(items.map((i) => i.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']); // roving tabindex
+  });
+
+  it('ArrowDown / ArrowUp move with wrapping, Home / End jump', async () => {
+    const { user, items } = await openMenu();
+    await user.keyboard('{ArrowDown}');
+    expect(items[1]).toHaveFocus();
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(items[0]).toHaveFocus(); // wrapped
+    await user.keyboard('{ArrowUp}');
+    expect(items[2]).toHaveFocus(); // wrapped backwards
+    await user.keyboard('{Home}');
+    expect(items[0]).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(items[2]).toHaveFocus();
+    expect(items.map((i) => i.getAttribute('tabindex'))).toEqual(['-1', '-1', '0']);
+  });
+
+  it('Escape closes and restores focus to the trigger', async () => {
+    const { user, trigger } = await openMenu();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('Tab closes the menu', async () => {
+    const { user } = await openMenu();
+    await user.keyboard('{Tab}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('a click outside closes it', async () => {
+    const { user } = await openMenu();
+    await user.click(screen.getByRole('main'));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('ArrowDown on the closed trigger opens it; ArrowUp opens on the last item', async () => {
+    stubApi({ ...meAs(userOf('student')), ...settingsWith({}) });
+    renderApp('/');
+    const trigger = await screen.findByRole('button', { name: /علی/ });
+    const user = userEvent.setup();
+    trigger.focus();
+    await user.keyboard('{ArrowUp}');
+    expect(screen.getAllByRole('menuitem')[2]).toHaveFocus();
+  });
+
+  it('shows the offline logout error and keeps the user signed in', async () => {
+    stubApi({ ...meAs(userOf('student')), ...settingsWith({}), 'POST /api/auth/logout': () => Promise.reject(new TypeError('offline')) });
+    renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /علی/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'خروج' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('اتصال اینترنت برقرار نیست');
+    expect(screen.getByRole('button', { name: /علی/ })).toBeInTheDocument();
+  });
+});
+
+describe('Footer contact data hardening', () => {
+  it('parses the full public-settings payload (three keys) and ignores the others', async () => {
+    stubApi({
+      ...loggedOut,
+      'GET /api/settings/public': () =>
+        json(200, {
+          'documents.limits': { national_id_card: { maxBytes: 5242880, mime: ['image/jpeg'] } },
+          'contact.info': { phone: '071-12345678', email: 'info@example.test' },
+          'app.versionPolicy': { minSupportedBuild: 0 },
+        }),
+    });
+    renderApp('/');
+    const footer = await screen.findByRole('contentinfo');
+    expect(await within(footer).findByRole('link', { name: '071-12345678' })).toHaveAttribute('href', 'tel:07112345678');
+    expect(within(footer).getByRole('link', { name: 'info@example.test' })).toHaveAttribute('href', 'mailto:info@example.test');
+  });
+
+  it('one malformed field does not discard the valid ones', async () => {
+    stubApi({
+      ...loggedOut,
+      ...settingsWith({ phone: 5 as unknown as string, address: 'شیراز', email: ['x'] as unknown as string, hours: 'همیشه' }),
+    });
+    renderApp('/');
+    const footer = await screen.findByRole('contentinfo');
+    expect(await within(footer).findByText('شیراز')).toBeInTheDocument();
+    expect(within(footer).getByText(/همیشه/)).toBeInTheDocument();
+    expect(footer.querySelector('a[href^="tel:"], a[href^="mailto:"]')).toBeNull();
+  });
+
+  it('sanitises tel: and mailto: hrefs and renders the text separately', async () => {
+    stubApi({
+      ...loggedOut,
+      ...settingsWith({ phone: '+98 (71) 1234-5678;ext=1"><x', mobile: '۰۹۱۲ ۳۴۵ ۶۷۸۹', email: 'a@b.test?cc=x@evil.test' }),
+    });
+    renderApp('/');
+    const footer = await screen.findByRole('contentinfo');
+    const phone = await within(footer).findByText(/\+98 \(71\)/);
+    expect(phone.closest('a')).toHaveAttribute('href', 'tel:+9871123456781');
+    expect(within(footer).getByText('۰۹۱۲ ۳۴۵ ۶۷۸۹').closest('a')).toHaveAttribute('href', 'tel:09123456789');
+    // not email-shaped (has "?"): text only, no link
+    expect(within(footer).getByText('a@b.test?cc=x@evil.test').closest('a')).toBeNull();
+    expect(footer.querySelector('a[href^="mailto:"]')).toBeNull();
   });
 });

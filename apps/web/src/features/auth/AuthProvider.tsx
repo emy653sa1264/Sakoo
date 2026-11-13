@@ -1,27 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { z } from 'zod';
-import { AUTH_PATHS, ApiError, normalizeDigits } from '@sakko/web-common';
+import { AUTH_PATHS, ApiError, LoginSchema, MSG_OFFLINE, MeSchema, normalizeDigits } from '@sakko/web-common';
 import { apiClient, setSessionExpiredHandler } from '@/api/client';
 import { AuthContext, type AuthContextValue, type AuthStatus, type AuthUser } from './useAuth';
-
-/** Cookie mode: tokens live in HttpOnly cookies only. All roles may use the PWA; unknown roles/statuses parse fine. */
-const AuthUserSchema = z.object({
-  id: z.string().min(1),
-  role: z.string().min(1),
-  status: z.string().min(1),
-  firstName: z.string(),
-  lastName: z.string(),
-});
-/** GET /api/auth/me answers a BARE user; POST /api/auth/login answers { user }. No cross-tolerance. */
-const MeSchema = AuthUserSchema;
-const LoginSchema = z.object({ user: AuthUserSchema });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [attempt, setAttempt] = useState(0);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const gen = useRef(0); // bumped by login/logout/expiry: a late /me answer must not overwrite newer state
@@ -78,10 +66,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    setLogoutError(null);
     try {
       await apiClient.request('POST', AUTH_PATHS.logout, {});
-    } catch {
-      // the local session is dropped regardless; the cookie expires server-side
+    } catch (e) {
+      // 401/403: the session is already gone server-side, drop it locally. Anything else (offline, 5xx): the
+      // cookie may still be valid, so keep the session and say so instead of pretending to log out.
+      if (!(e instanceof ApiError && (e.status === 401 || e.status === 403))) {
+        setLogoutError(e instanceof ApiError ? e.message : MSG_OFFLINE);
+        return;
+      }
     }
     gen.current++;
     setUser(null);
@@ -91,6 +85,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
 
-  const value = useMemo<AuthContextValue>(() => ({ user, status, login, logout, refresh }), [user, status, login, logout, refresh]);
+  const value = useMemo<AuthContextValue>(() => ({ user, status, login, logout, logoutError, refresh }), [user, status, login, logout, logoutError, refresh]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

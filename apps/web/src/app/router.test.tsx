@@ -1,6 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { json, loggedOut, meAs, renderApp, settingsWith, stubApi, userOf } from '@/test-utils';
+import { PUBLIC_SHELL_ROUTES } from '@/features/pwa/offline-routes';
 import { STAFF_ROLES } from './nav';
 
 afterEach(cleanup);
@@ -64,5 +65,15 @@ describe('guards', () => {
     stubApi({ 'GET /api/auth/me': () => json(500, { code: 'X', message: 'x' }), ...settingsWith({}) });
     renderApp('/panel');
     expect(await screen.findByRole('alert')).toHaveTextContent('خطایی رخ داد');
+  });
+});
+
+describe('public shell routes (offline fallback list)', () => {
+  it.each(PUBLIC_SHELL_ROUTES)('%s is a real public page for a guest (no redirect, not 404)', async (path) => {
+    stubApi({ ...loggedOut, ...settingsWith({}) });
+    renderApp(path);
+    const main = await screen.findByRole('main');
+    expect(screen.getByTestId('loc')).toHaveTextContent(new RegExp(`^${path}$`));
+    expect(main).not.toHaveTextContent('صفحه‌ای که دنبالش هستید وجود ندارد');
   });
 });

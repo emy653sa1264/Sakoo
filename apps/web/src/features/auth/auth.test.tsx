@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppProviders } from '@/app/providers';
@@ -54,5 +54,58 @@ describe('AuthProvider (cookie mode)', () => {
       await apiClient.request('GET', '/api/panel/x').catch(() => {});
     });
     await waitFor(() => expect(screen.getByTestId('s')).toHaveTextContent('ready:-'));
+  });
+});
+
+describe('logout', () => {
+  function LogoutProbe() {
+    const { user, status, logout, logoutError } = useAuth();
+    return (
+      <>
+        <p data-testid="s">{status}:{user ? user.firstName : '-'}</p>
+        <button onClick={() => void logout()}>out</button>
+        {logoutError ? <p role="alert">{logoutError}</p> : null}
+      </>
+    );
+  }
+  const mountProbe = () =>
+    render(
+      <MemoryRouter>
+        <AppProviders>
+          <LogoutProbe />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+  const signedIn = async () => {
+    await waitFor(() => expect(screen.getByTestId('s')).toHaveTextContent('ready:علی'));
+  };
+
+  it('success clears the session', async () => {
+    stubApi({ 'GET /api/auth/me': () => json(200, userOf('student')), 'POST /api/auth/logout': () => new Response(null, { status: 204 }) });
+    mountProbe();
+    await signedIn();
+    fireEvent.click(screen.getByText('out'));
+    await waitFor(() => expect(screen.getByTestId('s')).toHaveTextContent('ready:-'));
+  });
+
+  it('a network failure keeps the session and shows the offline error', async () => {
+    stubApi({ 'GET /api/auth/me': () => json(200, userOf('student')), 'POST /api/auth/logout': () => Promise.reject(new TypeError('offline')) });
+    mountProbe();
+    await signedIn();
+    fireEvent.click(screen.getByText('out'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('اتصال اینترنت برقرار نیست');
+    expect(screen.getByTestId('s')).toHaveTextContent('ready:علی');
+  });
+
+  it('a 401 means the session is already gone: clear local state', async () => {
+    stubApi({
+      'GET /api/auth/me': () => json(200, userOf('student')),
+      'POST /api/auth/logout': () => json(401, { code: 'UNAUTHENTICATED', message: 'x' }),
+    });
+    mountProbe();
+    await signedIn();
+    fireEvent.click(screen.getByText('out'));
+    await waitFor(() => expect(screen.getByTestId('s')).toHaveTextContent('ready:-'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

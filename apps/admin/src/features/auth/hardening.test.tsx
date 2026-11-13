@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiBase } from '@/api/client';
 import { ADMIN, HEALTH, json, loggedOut, meAs, renderApp, stubApi, userOf } from '@/test-utils';
-import { safeNext } from './safe-next';
 
 const VALID_ID = '0013542419';
 const PASSWORD = 'dummy-pass-123';
@@ -26,9 +25,6 @@ async function fillAndSubmit() {
 
 
 describe('next is sanitised when WRITTEN', () => {
-  it('safeNext rejects encoded slashes and backslashes', () => {
-    for (const bad of ['/%2f%2fx', '/%2F', '/%5cevil', '/a\\b']) expect(safeNext(bad)).toBe('/');
-  });
 
   it('written next for /%2f%2fx is /', async () => {
     stubApi({ ...HEALTH, ...loggedOut });

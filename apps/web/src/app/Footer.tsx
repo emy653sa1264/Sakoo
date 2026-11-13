@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { toJalali } from '@sakko/web-common';
 import { cn } from '@/lib/utils';
 import { FOCUS_RING } from '@/lib/ui';
-import { filled, safeUrl, usePublicContact } from '@/features/settings/usePublicSettings';
+import { filled, mailHref, safeUrl, telHref, usePublicContact } from '@/features/settings/usePublicSettings';
 import { LEGAL_LINKS, QUICK_LINKS } from './nav';
 
 const linkCls = cn('inline-flex min-h-11 items-center rounded-sm text-sm text-foreground-secondary hover:underline', FOCUS_RING);
@@ -90,27 +90,23 @@ export function Footer() {
           </h2>
           <ul className="space-y-1 text-sm text-foreground-secondary">
             {address ? <li>{address}</li> : null}
-            {phone ? (
-              <li>
-                <a href={`tel:${phone}`} className={linkCls}>
-                  <bdi dir="ltr">{phone}</bdi>
-                </a>
-              </li>
-            ) : null}
-            {mobile ? (
-              <li>
-                <a href={`tel:${mobile}`} className={linkCls}>
-                  <bdi dir="ltr">{mobile}</bdi>
-                </a>
-              </li>
-            ) : null}
-            {email ? (
-              <li>
-                <a href={`mailto:${email}`} className={linkCls}>
-                  <bdi dir="ltr">{email}</bdi>
-                </a>
-              </li>
-            ) : null}
+            {[
+              ['phone', phone, telHref(phone)],
+              ['mobile', mobile, telHref(mobile)],
+              ['email', email, mailHref(email)],
+            ].map(([key, text, href]) =>
+              text ? (
+                <li key={key}>
+                  {href ? (
+                    <a href={href} className={linkCls}>
+                      <bdi dir="ltr">{text}</bdi>
+                    </a>
+                  ) : (
+                    <bdi dir="ltr">{text}</bdi>
+                  )}
+                </li>
+              ) : null,
+            )}
             {hours ? <li>ساعات پاسخ‌دهی: {hours}</li> : null}
             <li>
               <Link to="/contact" className={linkCls}>

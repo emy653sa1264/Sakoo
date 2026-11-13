@@ -1,12 +1,7 @@
+import type { AuthUser } from '@sakko/web-common';
 import { createContext, useContext } from 'react';
 
-export interface AuthUser {
-  id: string;
-  role: string;
-  status: string;
-  firstName: string;
-  lastName: string;
-}
+export type { AuthUser };
 
 export type AuthStatus = 'loading' | 'ready' | 'error';
 
@@ -15,6 +10,8 @@ export interface AuthContextValue {
   status: AuthStatus;
   login(nationalId: string, password: string): Promise<AuthUser>;
   logout(): Promise<void>;
+  /** Set when logout could not reach the server (the session is then kept). */
+  logoutError: string | null;
   /** Re-runs session restore (GET /api/auth/me). */
   refresh(): void;
 }

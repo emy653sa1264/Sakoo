@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { cachePolicyFor } from './src/features/pwa/cache-rules.ts';
+import { swOfflineSource } from './src/features/pwa/sw-offline-source.ts';
 
 const WEEK_SECONDS = 7 * 24 * 60 * 60;
 
@@ -23,6 +24,14 @@ const isNetworkFirst = new Function(
 export default defineConfig({
   define: { __APP_BUILD__: JSON.stringify(appBuild) },
   plugins: [
+    {
+      // Writes sw-offline.js (imported by the service worker) from the shared route list.
+      name: 'sakko-sw-offline',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'sw-offline.js', source: swOfflineSource() });
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({
@@ -46,7 +55,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,woff2,webmanifest}'],
-        // Navigations are answered by public/sw-offline.js (network, else offline.html).
+        // Navigations are answered by the generated sw-offline.js (network; offline: shell for public routes, else offline.html).
         navigateFallback: null,
         importScripts: ['sw-offline.js'],
         cleanupOutdatedCaches: true,

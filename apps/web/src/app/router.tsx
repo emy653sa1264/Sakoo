@@ -1,6 +1,5 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
-import { ErrorState } from '@sakko/web-common';
-import { safeNext } from '@/features/auth/safe-next';
+import { ErrorState, safeNext } from '@sakko/web-common';
 import { useAuth } from '@/features/auth/useAuth';
 import Layout from './Layout';
 import { ComingSoon, Home, NotFound, StaffNotice } from './pages';
@@ -28,9 +27,9 @@ const SOON: { path: string; feature: string; phase: number }[] = [
   { path: 'contact', feature: 'ارتباط با ما', phase: 5 },
   { path: 'login', feature: 'ورود', phase: 1 },
   { path: 'register', feature: 'ثبت‌نام', phase: 1 },
-  { path: 'terms', feature: 'قوانین و مقررات', phase: 1 },
+  { path: 'rules', feature: 'قوانین و مقررات', phase: 1 },
   { path: 'privacy', feature: 'حریم خصوصی', phase: 1 },
-  { path: 'usage', feature: 'شرایط استفاده', phase: 1 },
+  { path: 'terms', feature: 'شرایط استفاده', phase: 1 },
   { path: 'refund', feature: 'سیاست بازگشت وجه', phase: 4 },
   { path: 'faq', feature: 'سؤالات متداول', phase: 5 },
 ];

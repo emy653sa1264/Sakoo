@@ -7,13 +7,18 @@ export type CachePolicy = 'never' | 'network-first' | 'precache';
  * embeds `cachePolicyFor.toString()` into the generated sw.js as the NetworkFirst route matcher, so
  * the unit-tested table here is the real runtime routing.
  *
- * - never: not handled by the service worker at all (network only, nothing stored): every non-GET,
+ * - never: not handled by the service worker at all (network only, nothing stored): every non-GET, every cross-origin URL,
  *   auth/registration/documents/panel/profile/admin, any /api path not allow-listed, signed storage URLs.
  * - network-first: ONLY the public GETs /api/settings/public, /api/geo/*, /api/sports (7 days, 50 entries).
  * - precache: the static app shell and assets.
  */
-export function cachePolicyFor(url: URL, method: string): CachePolicy {
+export function cachePolicyFor(url: URL, method: string, origin?: string): CachePolicy {
   if (method.toUpperCase() !== 'GET') return 'never';
+
+  // Only OUR origin is ever cached: a cross-origin copy of an allow-listed path must not be. In the worker
+  // `origin` defaults to the worker's own; outside a worker (unit tests) pass it explicitly.
+  const own = origin ?? (typeof self !== 'undefined' && self.location ? self.location.origin : url.origin);
+  if (url.origin !== own) return 'never';
 
   // Signed storage URLs (S3/MinIO presigned, GCS) carry the secret in the query: never store them.
   for (const key of url.searchParams.keys()) {

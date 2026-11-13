@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { cachePolicyFor } from './cache-rules';
 
-const u = (p: string) => new URL(p, 'https://sakuu.ir');
+const ORIGIN = 'https://sakuu.ir';
+const u = (p: string) => new URL(p, ORIGIN);
 
 describe('cachePolicyFor', () => {
   it.each([
@@ -40,6 +41,15 @@ describe('cachePolicyFor', () => {
     ['GET', '/', 'precache'],
     ['GET', '/coaches', 'precache'],
     ['POST', '/assets/index.js', 'never'],
+    // Cross-origin copies of every allowed path are never cached.
+    ['GET', 'https://evil.example/api/settings/public', 'never'],
+    ['GET', 'https://evil.example/api/geo/provinces', 'never'],
+    ['GET', 'https://evil.example/api/sports', 'never'],
+    ['GET', '//evil.com/api/geo/provinces', 'never'],
+    ['GET', 'http://other/api/sports', 'never'],
+    ['GET', 'http://sakuu.ir/api/sports', 'never'], // same host, other scheme = other origin
+    ['GET', 'https://sakuu.ir:8443/api/sports', 'never'],
+    ['GET', 'https://evil.example/assets/a.js', 'never'],
     // Signed storage URLs: never, whatever the host or path.
     ['GET', '/uploads/doc.jpg?X-Amz-Signature=abc&X-Amz-Credential=k', 'never'],
     ['GET', '/api/geo/provinces?X-Amz-Signature=abc', 'never'],
@@ -49,14 +59,21 @@ describe('cachePolicyFor', () => {
     ['GET', 'https://s3.example.com/bucket/key.jpg', 'never'],
     ['GET', 'https://storage.sakuu.ir/key.jpg', 'never'],
   ])('%s %s -> %s', (method, path, expected) => {
-    expect(cachePolicyFor(u(path), method)).toBe(expected);
+    expect(cachePolicyFor(u(path), method, ORIGIN)).toBe(expected);
+  });
+
+  it("defaults to the worker's own origin (self.location) when none is passed", () => {
+    vi.stubGlobal('self', { location: { origin: ORIGIN } });
+    expect(cachePolicyFor(u('/api/sports'), 'GET')).toBe('network-first');
+    expect(cachePolicyFor(new URL('https://evil.example/api/sports'), 'GET')).toBe('never');
+    vi.unstubAllGlobals();
   });
 
   it('is self-contained (no imports/closures): its own source evaluates and routes identically', () => {
     // vite.config.ts embeds cachePolicyFor.toString() in the service worker; this proves that is valid.
     const standalone = new Function(`return (${cachePolicyFor.toString()})`)() as typeof cachePolicyFor;
     for (const [m, p] of [['GET', '/api/sports'], ['POST', '/api/sports'], ['GET', '/api/auth/me'], ['GET', '/x.js']] as const) {
-      expect(standalone(u(p), m)).toBe(cachePolicyFor(u(p), m));
+      expect(standalone(u(p), m, ORIGIN)).toBe(cachePolicyFor(u(p), m, ORIGIN));
     }
   });
 });

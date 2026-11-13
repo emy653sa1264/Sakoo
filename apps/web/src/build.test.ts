@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cachePolicyFor } from '@/features/pwa/cache-rules';
+import { swOfflineSource } from '@/features/pwa/sw-offline-source';
 
 const webRoot = path.resolve(import.meta.dirname, '..');
 const outDir = mkdtempSync(path.join(tmpdir(), 'sakko-web-build-'));
@@ -57,7 +58,9 @@ describe('built sw.js', () => {
     expect(sw).toContain('precacheAndRoute');
     expect(sw).toContain('offline.html');
     expect(sw).toContain('index.html');
+    expect(read('sw-offline.js')).toBe(swOfflineSource());
     expect(read('sw-offline.js')).toContain('/offline.html');
+    expect(read('sw-offline.js')).toContain('/index.html');
   });
 
   it('has exactly one runtime route, NetworkFirst, 7 days / 50 entries, and mentions no sensitive API prefix', () => {
@@ -79,17 +82,17 @@ describe('built sw.js', () => {
     const sw = read('sw.js');
     const m = sw.match(/registerRoute\((\(\{url:\w+,request:\w+\}\)=>.+?),new \w+\.NetworkFirst/s);
     expect(m, 'matcher not found in sw.js').not.toBeNull();
-    const matcher = new Function(`return ${m![1]}`)() as (c: { url: URL; request: { method: string } }) => boolean;
+    const matcher = new Function('self', `return ${m![1]}`)({ location: { origin: 'https://sakuu.ir' } }) as (c: { url: URL; request: { method: string } }) => boolean;
     const base = 'https://sakuu.ir';
     const cases: [string, string][] = [
       ['GET', '/api/settings/public'], ['GET', '/api/geo/provinces'], ['GET', '/api/sports'], ['POST', '/api/sports'],
       ['GET', '/api/auth/me'], ['POST', '/api/auth/login'], ['GET', '/api/panel/student/home'], ['GET', '/api/documents'],
       ['GET', '/api/registration/x'], ['GET', '/api/admin/users'], ['GET', '/api/profile'], ['GET', '/api/foo'],
-      ['GET', '/api/geo/provinces?X-Amz-Signature=a'], ['GET', 'https://s3.example.com/k.jpg'], ['GET', '/assets/a.js'], ['GET', '/'],
+      ['GET', '/api/geo/provinces?X-Amz-Signature=a'], ['GET', 'https://evil.example/api/sports'], ['GET', '//evil.com/api/geo/provinces'], ['GET', 'https://s3.example.com/k.jpg'], ['GET', '/assets/a.js'], ['GET', '/'],
     ];
     for (const [method, p] of cases) {
       const url = new URL(p, base);
-      expect(matcher({ url, request: { method } }), `${method} ${p}`).toBe(cachePolicyFor(url, method) === 'network-first');
+      expect(matcher({ url, request: { method } }), `${method} ${p}`).toBe(cachePolicyFor(url, method, base) === 'network-first');
     }
   });
 });

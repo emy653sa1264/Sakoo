@@ -23,9 +23,9 @@ const byTo = (to: string) => NAV_ITEMS.find((i) => i.to === to)!;
 export const QUICK_LINKS: NavItem[] = ['/', '/coaches', '/clubs', '/certificates', '/shop', '/club180'].map(byTo);
 
 export const LEGAL_LINKS: NavItem[] = [
-  { to: '/terms', label: 'قوانین و مقررات' },
+  { to: '/rules', label: 'قوانین و مقررات' },
   { to: '/privacy', label: 'حریم خصوصی' },
-  { to: '/usage', label: 'شرایط استفاده' },
+  { to: '/terms', label: 'شرایط استفاده' },
   { to: '/refund', label: 'سیاست بازگشت وجه' },
   { to: '/faq', label: 'سؤالات متداول' },
 ];

@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
+import { normalizeDigits } from '@sakko/web-common';
 import { apiClient } from '@/api/client';
 
-const opt = z.string().nullish();
+/** Each field is parsed on its own: one malformed value must not discard the others. */
+const opt = z.string().nullish().catch(undefined);
 export const ContactInfoSchema = z.object({
   address: opt,
   phone: opt,
@@ -20,7 +22,7 @@ export const ContactInfoSchema = z.object({
 export type ContactInfo = z.infer<typeof ContactInfoSchema>;
 
 /** GET /api/settings/public answers the public subset keyed by setting key. */
-const PublicSettingsSchema = z.object({ 'contact.info': ContactInfoSchema.optional() });
+const PublicSettingsSchema = z.object({ 'contact.info': ContactInfoSchema.optional().catch(undefined) });
 
 /** Footer data. Any failure yields "nothing configured": the footer then renders no contact values (never fake ones). */
 export function usePublicContact(): ContactInfo {
@@ -48,4 +50,19 @@ export function safeUrl(v: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/** tel: href with only digits and a leading plus; null when nothing dialable remains (then render text only). */
+export function telHref(v: string | null | undefined): string | null {
+  const t = filled(v);
+  if (!t) return null;
+  const digits = normalizeDigits(t).replace(/[^+\d]/g, '');
+  const cleaned = digits.replace(/(?!^)\+/g, '');
+  return /\d/.test(cleaned) ? `tel:${cleaned}` : null;
+}
+
+/** mailto: href only for a plain address (no spaces, no ?/&/# header injection); null otherwise. */
+export function mailHref(v: string | null | undefined): string | null {
+  const t = filled(v);
+  return t && /^[^\s@?&#,;<>]+@[^\s@?&#,;<>]+\.[^\s@?&#,;<>]+$/.test(t) ? `mailto:${t}` : null;
 }

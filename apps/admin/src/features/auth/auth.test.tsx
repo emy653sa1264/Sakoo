@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/api/client';
 import { ADMIN, HEALTH, json, loggedOut, meAs, renderApp, stubApi, userOf } from '@/test-utils';
-import { safeNext } from './safe-next';
 
 const VALID_ID = '0013542419';
 const PASSWORD = 'dummy-pass-123';
@@ -112,11 +111,6 @@ describe('redirects', () => {
     },
   );
 
-  it('safeNext unit cases', () => {
-    expect(safeNext('/users?page=2')).toBe('/users?page=2');
-    for (const bad of ['//evil.com', 'https://evil.com', '/\\evil', 'javascript:x', '', null, undefined, '/\n//evil', 'users'])
-      expect(safeNext(bad)).toBe('/');
-  });
 });
 
 describe('session', () => {
@@ -144,6 +138,25 @@ describe('session', () => {
     expect(await screen.findByLabelText('کد ملی')).toBeInTheDocument();
     expect(api.count('POST /api/auth/logout')).toBe(1);
     expect(screen.getByTestId('loc')).toHaveTextContent('/login');
+  });
+
+  it('logout keeps the session and shows the offline error on a network failure', async () => {
+    stubApi({ ...HEALTH, ...meAs(ADMIN), 'POST /api/auth/logout': () => Promise.reject(new TypeError('offline')) });
+    renderApp('/');
+    const u = userEvent.setup();
+    await u.click(await screen.findByRole('button', { name: 'خروج' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('اتصال اینترنت برقرار نیست');
+    expect(screen.getByRole('button', { name: 'خروج' })).toBeInTheDocument();
+    expect(screen.getByTestId('loc')).toHaveTextContent('/');
+    expect(screen.queryByLabelText('کد ملی')).not.toBeInTheDocument();
+  });
+
+  it('logout answered 401 clears the local session', async () => {
+    stubApi({ ...HEALTH, ...meAs(ADMIN), 'POST /api/auth/logout': () => json(401, { code: 'UNAUTHENTICATED', message: 'x' }) });
+    renderApp('/');
+    const u = userEvent.setup();
+    await u.click(await screen.findByRole('button', { name: 'خروج' }));
+    expect(await screen.findByLabelText('کد ملی')).toBeInTheDocument();
   });
 
   it('a 401 on a data call triggers exactly one refresh and then succeeds', async () => {

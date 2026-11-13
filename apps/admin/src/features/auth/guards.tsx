@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
-import { ErrorState, Forbidden } from '@sakko/web-common';
+import { ErrorState, Forbidden, safeNext } from '@sakko/web-common';
 import { Button } from '@/components/ui/button';
 import { canSee, isAdminRole, type SectionKey } from '@/app/nav';
-import { safeNext } from './safe-next';
 import { useAuth } from './useAuth';
 
 /** Unauthenticated -> /login?next=<current path>. Waits for session restore first. */
