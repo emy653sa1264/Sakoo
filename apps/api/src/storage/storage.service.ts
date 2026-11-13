@@ -21,6 +21,7 @@ const MAX_EXPIRY = 300;
 const OP_TIMEOUT_MS = 2000;
 const SNIFF_BYTES = 4096;
 const USER_ID = /^[a-f0-9]{24}$/;
+const KEY_SHAPE = /^docs\/([a-f0-9]{24})\/[0-9a-f-]{36}\.(jpg|png|pdf)$/;
 const EXT_MIME: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf' };
 
 export function createS3Client(env: Pick<Env, 'S3_ENDPOINT' | 'S3_ACCESS_KEY' | 'S3_SECRET_KEY' | 'S3_REGION' | 'S3_FORCE_PATH_STYLE'>): S3Client {
@@ -29,7 +30,7 @@ export function createS3Client(env: Pick<Env, 'S3_ENDPOINT' | 'S3_ACCESS_KEY' | 
     region: env.S3_REGION,
     forcePathStyle: env.S3_FORCE_PATH_STYLE,
     credentials: { accessKeyId: env.S3_ACCESS_KEY, secretAccessKey: env.S3_SECRET_KEY },
-    maxAttempts: 2,
+    maxAttempts: 2, // 1 try + 1 retry; pinned by a unit test (the 2 s per-call abort still bounds latency)
     requestHandler: { connectionTimeout: 3000, requestTimeout: 3000 },
   });
 }
@@ -42,15 +43,23 @@ export class StorageUnavailableError extends AppError {
 
 /** Builds the `Content-Disposition` value: always `attachment`, name sanitised, non-ASCII percent-encoded. */
 export function contentDisposition(filename?: string): string {
-  let name = (filename ?? '')
-    .replace(/[\p{Cc}\p{Zl}\p{Zp}]|(?![‌‍])\p{Cf}/gu, '')
+  // toWellFormed() replaces lone surrogates with U+FFFD, so encodeURIComponent below cannot throw URIError.
+  let name = ((filename ?? '') as string & { toWellFormed(): string })
+    .toWellFormed()
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]|(?![\u200c\u200d])\p{Cf}/gu, '')
     .replace(/[\\/"';:<>|?*%]/g, '_')
     .replace(/\.{2,}/g, '.')
     .trim()
-    .replace(/^\.+/, '')
-    .slice(0, 100);
+    .replace(/^\.+/, '');
+  name = [...name].slice(0, 100).join(''); // by code point: never cuts a surrogate pair
+  name = name.replace(/\uFFFD/g, ''); // lone surrogates replaced by toWellFormed()
   if (!name) name = 'download';
-  const enc = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  let enc: string;
+  try {
+    enc = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  } catch {
+    enc = 'download';
+  }
   return `attachment; filename*=UTF-8''${enc}`;
 }
 
@@ -84,8 +93,14 @@ export class StorageService {
     return `docs/${userId}/${randomUUID()}.${ext}`;
   }
 
-  /** Throws FORBIDDEN unless the key lies under the user's own prefix. */
+  /** Throws FORBIDDEN unless the key has exactly the server-generated shape AND belongs to this user. */
   static assertOwnKey(key: string, userId: string): void {
+    const m = KEY_SHAPE.exec(key);
+    if (!USER_ID.test(userId) || !m || m[1] !== userId) throw new AppError('FORBIDDEN', 403);
+  }
+
+  /** Prefix-only variant (e.g. listing/cleanup helpers). */
+  static assertOwnPrefix(key: string, userId: string): void {
     if (!USER_ID.test(userId) || !key.startsWith(`docs/${userId}/`) || key.includes('..')) {
       throw new AppError('FORBIDDEN', 403);
     }
@@ -120,6 +135,9 @@ export class StorageService {
     opts: { maxBytes: number; contentType: string; expiresSeconds?: number },
   ): Promise<{ url: string; fields: Record<string, string> }> {
     if (!Number.isInteger(opts.maxBytes) || opts.maxBytes < 1) throw new Error('maxBytes must be a positive integer');
+    const ext = KEY_SHAPE.exec(key)?.[2];
+    if (!ext) throw new Error('invalid object key shape');
+    if (EXT_MIME[ext] !== opts.contentType) throw new Error('content type not allowed for this key');
     const expires = Math.min(Math.max(Math.floor(opts.expiresSeconds ?? MAX_EXPIRY), 1), MAX_EXPIRY);
     await this.ensureBucket();
     try {
@@ -219,7 +237,12 @@ export class StorageService {
     } catch (err) {
       const status = httpStatus(err);
       const name = errName(err);
-      if (status === 404 || name === 'NotFound' || name === 'NoSuchKey' || name === 'NoSuchBucket') {
+      if (name === 'NoSuchBucket') {
+        // Bucket vanished after a cached ensure: forget the cache so the next call re-creates it; this call fails closed.
+        this.bucketReady = undefined;
+        throw this.unavailable(err);
+      }
+      if (status === 404 || name === 'NotFound' || name === 'NoSuchKey') {
         throw new AppError('NOT_FOUND', 404, { notFound: true });
       }
       if (name === 'BucketAlreadyOwnedByYou' || name === 'BucketAlreadyExists') {

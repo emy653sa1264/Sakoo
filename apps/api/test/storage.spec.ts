@@ -6,6 +6,8 @@ import { contentDisposition, createS3Client, StorageService } from '../src/stora
 import type { Env } from '../src/config/env';
 
 const UID = 'a1b2c3d4e5f6a1b2c3d4e5f6';
+const U1 = '0b9a3c1e-5d2f-4a77-9c10-3e8f6a2b7d41';
+const KEY = `docs/${UID}/${U1}.jpg`;
 const env = {
   S3_ENDPOINT: 'http://s3.invalid:9',
   S3_ACCESS_KEY: 'dummy-access',
@@ -42,18 +44,26 @@ describe('StorageService.newObjectKey / assertOwnKey', () => {
     expect(() => StorageService.newObjectKey(UID, ext)).toThrow();
   });
   it('assertOwnKey accepts own prefix only', () => {
-    expect(() => StorageService.assertOwnKey(`docs/${UID}/a.jpg`, UID)).not.toThrow();
-    expect(() => StorageService.assertOwnKey(`docs/${'b'.repeat(24)}/a.jpg`, UID)).toThrow();
-    expect(() => StorageService.assertOwnKey(`docs/${UID}/../${'b'.repeat(24)}/a.jpg`, UID)).toThrow();
-    expect(() => StorageService.assertOwnKey(`docs/${UID}x/a.jpg`, UID)).toThrow();
-    expect(() => StorageService.assertOwnKey(`itest/docs/${UID}/a.jpg`, UID)).toThrow();
+    expect(() => StorageService.assertOwnKey(KEY, UID)).not.toThrow();
+    expect(() => StorageService.assertOwnKey(`docs/${'b'.repeat(24)}/${U1}.jpg`, UID)).toThrow();
+    expect(() => StorageService.assertOwnKey(`docs/${UID}/../${'b'.repeat(24)}/${U1}.jpg`, UID)).toThrow();
+    expect(() => StorageService.assertOwnKey(`docs/${UID}x/${U1}.jpg`, UID)).toThrow();
+    expect(() => StorageService.assertOwnKey(`itest/docs/${UID}/${U1}.jpg`, UID)).toThrow();
+    // full shape: arbitrary names / extensions under the own prefix are rejected
+    expect(() => StorageService.assertOwnKey(`docs/${UID}/a.jpg`, UID)).toThrow();
+    expect(() => StorageService.assertOwnKey(`docs/${UID}/${U1}.html`, UID)).toThrow();
+    expect(() => StorageService.assertOwnKey(`docs/${UID}/${U1}.jpg/x`, UID)).toThrow();
+  });
+  it('assertOwnPrefix checks the prefix only', () => {
+    expect(() => StorageService.assertOwnPrefix(`docs/${UID}/anything`, UID)).not.toThrow();
+    expect(() => StorageService.assertOwnPrefix(`docs/${'b'.repeat(24)}/x`, UID)).toThrow();
   });
 });
 
 describe('createUploadTarget', () => {
   it('signs exact content-type, size range >= 1, exact key and bucket, expiry <= 300', async () => {
     const { svc } = make();
-    const key = `docs/${UID}/x.jpg`;
+    const key = KEY;
     const t = await svc.createUploadTarget(key, { maxBytes: 1000, contentType: 'image/jpeg', expiresSeconds: 9999 });
     expect(t.url).toContain('test-bucket');
     const p = policyOf(t.fields);
@@ -67,7 +77,18 @@ describe('createUploadTarget', () => {
   });
   it('rejects non-positive maxBytes', async () => {
     const { svc } = make();
-    await expect(svc.createUploadTarget('k', { maxBytes: 0, contentType: 'image/png' })).rejects.toThrow();
+    await expect(svc.createUploadTarget(KEY, { maxBytes: 0, contentType: 'image/jpeg' })).rejects.toThrow();
+  });
+  it('rejects a non-allow-listed content type, a mismatching one, and a key of the wrong shape', async () => {
+    const { svc } = make();
+    await expect(svc.createUploadTarget(KEY, { maxBytes: 10, contentType: 'text/html' })).rejects.toThrow();
+    await expect(svc.createUploadTarget(KEY, { maxBytes: 10, contentType: 'image/png' })).rejects.toThrow();
+    for (const k of ['k', `docs/${UID}/a.jpg`, `itest/${U1}.jpg`, `docs/${UID}/${U1}.svg`, `../docs/${UID}/${U1}.jpg`]) {
+      await expect(svc.createUploadTarget(k, { maxBytes: 10, contentType: 'image/jpeg' })).rejects.toThrow();
+    }
+  });
+  it('pins the SDK retry budget (one retry)', async () => {
+    expect(await createS3Client(env).config.maxAttempts()).toBe(2);
   });
 });
 
@@ -104,6 +125,20 @@ describe('contentDisposition sanitisation', () => {
     expect(contentDisposition('کارت ملی.jpg')).toBe(
       `attachment; filename*=UTF-8''${encodeURIComponent('کارت ملی.jpg')}`,
     );
+  });
+  it('never throws on lone surrogates, cut emoji or astral-only names', () => {
+    const lone = String.fromCharCode(0xd800);
+    expect(() => contentDisposition(`a${lone}b`)).not.toThrow();
+    expect(contentDisposition(`a${lone}b`)).toMatch(/^attachment; filename\*=UTF-8''[A-Za-z0-9%._-]+$/);
+    const cut = 'x'.repeat(99) + '\u{1F600}\u{1F600}';
+    expect(decodeURIComponent(contentDisposition(cut).split("''")[1])).toBe('x'.repeat(99) + '\u{1F600}');
+    const astral = '\u{1F600}'.repeat(300);
+    expect(decodeURIComponent(contentDisposition(astral).split("''")[1])).toBe('\u{1F600}'.repeat(100));
+    expect(contentDisposition(lone)).toBe("attachment; filename*=UTF-8''download");
+  });
+  it('keeps ZWNJ (Persian) but strips bidi overrides', () => {
+    expect(decodeURIComponent(contentDisposition('\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645.pdf').split("''")[1])).toBe('\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645.pdf');
+    expect(decodeURIComponent(contentDisposition('a\u202eb.pdf').split("''")[1])).toBe('ab.pdf');
   });
   it('falls back to a default for empty or dots-only names and caps length', () => {
     expect(contentDisposition()).toBe("attachment; filename*=UTF-8''download");
@@ -250,6 +285,22 @@ describe('StorageService I/O (mocked client)', () => {
       expect(JSON.stringify(err) + (err as Error).message).not.toMatch(/s3\.invalid|dummy-/);
     },
   );
+
+  it('NoSuchBucket after a cached ensure clears the cache, answers 503, and the next call re-ensures', async () => {
+    let missing = true;
+    const calls: string[] = [];
+    const { svc } = make(async (cmd) => {
+      calls.push(cmd.constructor.name);
+      if (cmd.constructor.name === 'HeadObjectCommand' && missing) {
+        missing = false;
+        throw named('NoSuchBucket', 404);
+      }
+      return { ContentLength: 3 };
+    });
+    await expect(svc.head('k')).rejects.toMatchObject({ status: 503 });
+    expect(await svc.head('k')).toEqual({ size: 3, contentType: undefined });
+    expect(calls.filter((c) => c === 'HeadBucketCommand')).toHaveLength(2);
+  });
 
   it('uses a HeadObjectCommand for head (not GET)', async () => {
     const { svc, send } = make(async () => ({ ContentLength: 1 }));

@@ -1,61 +1,64 @@
-import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { createS3Client, StorageService } from '../src/storage/storage.service';
 import type { Env } from '../src/config/env';
 import { loadEnv } from '../src/config/env';
 import { loadTestEnv } from './helpers/env';
 
-// Real MinIO (override port from the git-ignored .env). Every object lives under a unique itest/{uuid}/ prefix
-// and only objects this run created are deleted; the bucket itself is never emptied or removed.
+// Real MinIO (override port from the git-ignored .env). Every object lives under a unique docs/{random-uid}/ prefix
+// (a throwaway 24-hex user id) and only objects this run created are deleted; the bucket is never emptied or removed.
+// If MinIO is unreachable: with REQUIRE_MINIO=1 or CI set the suite FAILS; otherwise it is a visible jest skip.
 loadTestEnv();
 
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), Buffer.from('JFIF\0'), Buffer.alloc(40, 1)]);
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 2)]);
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
 
-async function reachable(endpoint: string): Promise<boolean> {
+function reachable(endpoint: string): boolean {
   try {
-    const r = await fetch(`${endpoint}/minio/health/live`, { signal: AbortSignal.timeout(8000) });
-    return r.status < 500;
+    const probe = `fetch(process.argv[1] + '/minio/health/live', { signal: AbortSignal.timeout(8000) }).then((r) => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))`;
+    execFileSync(process.execPath, ['-e', probe, endpoint], { timeout: 12000, stdio: 'ignore' });
+    return true;
   } catch {
     return false;
   }
 }
 
-describe('StorageService against real MinIO', () => {
-  const prefix = `itest/${randomUUID()}/`;
+const endpoint = process.env.S3_ENDPOINT ?? '';
+const minioUp = endpoint !== '' && reachable(endpoint);
+const mustRun = process.env.REQUIRE_MINIO === '1' || !!process.env.CI;
+if (!minioUp && !mustRun) {
+  // eslint-disable-next-line no-console
+  console.error('!!! storage.int-spec SKIPPED: S3 endpoint is unreachable (set REQUIRE_MINIO=1 to make this a failure) !!!');
+}
+const suite = minioUp || mustRun ? describe : describe.skip;
+
+suite('StorageService against real MinIO', () => {
+  const uid = randomBytes(12).toString('hex');
+  const prefix = `docs/${uid}/`;
   const created: string[] = [];
   let env: Env;
   let svc: StorageService;
-  let up = false;
 
   beforeAll(async () => {
     env = loadEnv(process.env);
-    up = await reachable(env.S3_ENDPOINT);
-    if (!up) {
-      // eslint-disable-next-line no-console
-      console.error('!!! storage.int-spec SKIPPED: S3 endpoint is unreachable !!!');
-      return;
-    }
+    if (!minioUp) throw new Error('MinIO is required (REQUIRE_MINIO=1 or CI) but the S3 endpoint is unreachable');
     svc = new StorageService(env, createS3Client(env));
     await svc.ensureBucket();
   });
 
   afterAll(async () => {
-    if (!up) return;
+    if (!minioUp) return;
     for (const key of created) {
       if (key.startsWith(prefix)) await svc.delete(key);
     }
   });
 
-  const run = (name: string, fn: () => Promise<void>) =>
-    it(name, async () => {
-      if (!up) return;
-      await fn();
-    });
+  const run = it;
 
   const newKey = (ext: string) => {
-    const k = `${prefix}${randomUUID()}.${ext}`;
+    const k = StorageService.newObjectKey(uid, ext);
     created.push(k);
     return k;
   };
@@ -76,7 +79,6 @@ describe('StorageService against real MinIO', () => {
     ['png', 'image/png', PNG],
     ['pdf', 'application/pdf', PDF],
   ] as const)('uploads %s via presigned POST; head size and sniff match', async (ext, mime, body) => {
-    if (!up) return;
     const key = newKey(ext);
     const t = await svc.createUploadTarget(key, { maxBytes: 1024, contentType: mime });
     const res = await post(t, body);
@@ -125,6 +127,28 @@ describe('StorageService against real MinIO', () => {
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.status).toBeLessThan(500);
     expect(await svc.head(key)).toBeNull();
+  });
+
+  run('unsigned extra form fields (acl, x-amz-meta-*, success_action_redirect) are rejected or ignored', async () => {
+    for (const extra of <Record<string, string>[]>[
+      { acl: 'public-read' },
+      { 'x-amz-meta-evil': '1' },
+      { success_action_redirect: 'http://evil.example/' },
+    ]) {
+      const key = newKey('jpg');
+      const t = await svc.createUploadTarget(key, { maxBytes: 1024, contentType: 'image/jpeg' });
+      const res = await post(t, JPEG, extra);
+      // Record what MinIO does: either 4xx (policy lacks the condition) or 2xx with the field ignored.
+      // eslint-disable-next-line no-console
+      console.info(`extra field ${Object.keys(extra)[0]} -> HTTP ${res.status}`);
+      expect(res.status).not.toBe(301);
+      expect(res.status).not.toBe(302);
+      expect(res.status).not.toBe(303);
+      if (res.status < 300) {
+        // accepted-and-ignored: the object must stay private (acl ignored)
+        expect((await fetch(`${env.S3_ENDPOINT}/${env.S3_BUCKET}/${key}`)).status).toBe(403);
+      }
+    }
   });
 
   run('an expired target is rejected', async () => {
