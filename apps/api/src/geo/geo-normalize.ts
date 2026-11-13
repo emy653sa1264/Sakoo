@@ -3,7 +3,7 @@ export function normalizeName(s: string): string {
   return s.normalize('NFC').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\s+/g, ' ').trim();
 }
 
-/** Search/uniqueness key: also drops ZWNJ/ZWJ/tatweel/diacritics, folds digits to Latin and case. Mirrors apps/web registration/useGeo.ts normalizeSearch. */
+/** Search/uniqueness key: also drops ALL spaces and ZWNJ/ZWJ/tatweel/diacritics (so «نسیم‌شهر» and «نسیم شهر» collide), folds digits to Latin and case. Mirrors apps/web registration/useGeo.ts normalizeSearch. */
 export function searchKey(s: string): string {
   return normalizeName(s)
     .replace(/ى/g, 'ی')
@@ -11,8 +11,7 @@ export function searchKey(s: string): string {
     .replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
     .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660))
     .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/\s+/g, '');
 }
 
 const collator = new Intl.Collator('fa');

@@ -10,6 +10,7 @@ describe('AppExceptionFilter with OTP 429 codes', () => {
     let body: unknown;
     const res = {
       setHeader: (k: string, v: string) => void (headers[k] = v),
+      removeHeader: () => undefined,
       status: (s: number) => ((status = s), { json: (b: unknown) => void (body = b) }),
     };
     const host = { switchToHttp: () => ({ getResponse: () => res, getRequest: () => ({}) }) } as unknown as ArgumentsHost;

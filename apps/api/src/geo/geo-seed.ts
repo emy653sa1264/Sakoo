@@ -40,25 +40,40 @@ export interface SeedReport {
   provinces: { inserted: number; existing: number };
   cities: { inserted: number; existing: number; conflicts: number };
   sports: { inserted: number; existing: number; conflicts: number };
+  /** Rows whose stored searchKey differed from searchKey(name) and was rewritten (names are never touched). */
+  rekeyed: number;
 }
 
-interface BulkOutcome { inserted: number; conflicts: number }
+interface BulkOutcome { inserted: number; modified: number; conflicts: number }
 
 /** Unordered bulk upsert in chunks; duplicate-key failures (collision with an admin-created row) are counted, anything else throws. */
 async function bulk(model: Model<any>, ops: AnyBulkWriteOperation<any>[]): Promise<BulkOutcome> {
-  const out: BulkOutcome = { inserted: 0, conflicts: 0 };
+  const out: BulkOutcome = { inserted: 0, modified: 0, conflicts: 0 };
   for (let i = 0; i < ops.length; i += 500) {
     try {
-      out.inserted += (await model.bulkWrite(ops.slice(i, i + 500), { ordered: false })).upsertedCount;
+      const r = await model.bulkWrite(ops.slice(i, i + 500), { ordered: false });
+      out.inserted += r.upsertedCount;
+      out.modified += r.modifiedCount;
     } catch (e) {
-      const err = e as { code?: number; result?: { upsertedCount?: number }; writeErrors?: { err?: { code?: number }; code?: number }[] };
+      const err = e as { code?: number; result?: { upsertedCount?: number; modifiedCount?: number }; writeErrors?: { err?: { code?: number }; code?: number }[] };
       const errors = err.writeErrors ?? [];
       if (!errors.length || errors.some((w) => (w.err?.code ?? w.code) !== 11000)) throw e;
       out.inserted += err.result?.upsertedCount ?? 0;
+      out.modified += err.result?.modifiedCount ?? 0;
       out.conflicts += errors.length;
     }
   }
   return out;
+}
+
+/** Rewrites searchKey (only where it differs from searchKey(current name)), so a changed folding rule or an admin rename never leaves a stale key. */
+async function rekey(model: Model<any>): Promise<number> {
+  const ops: AnyBulkWriteOperation<any>[] = [];
+  for (const r of await model.find({}, { name: 1, searchKey: 1 }).lean<{ _id: Types.ObjectId; name: string; searchKey?: string }[]>()) {
+    const key = searchKey(r.name);
+    if (r.searchKey !== key) ops.push({ updateOne: { filter: { _id: r._id }, update: { $set: { searchKey: key } } } });
+  }
+  return ops.length ? (await bulk(model, ops)).modified : 0;
 }
 
 /**
@@ -75,6 +90,7 @@ export async function seedGeo(conn: Connection, data = loadGeoData()): Promise<S
     provinces: { inserted: 0, existing: 0 },
     cities: { inserted: 0, existing: 0, conflicts: 0 },
     sports: { inserted: 0, existing: 0, conflicts: 0 },
+    rekeyed: 0,
   };
 
   const provinceOps = data.provinces.map((p) => {
@@ -102,5 +118,6 @@ export async function seedGeo(conn: Connection, data = loadGeoData()): Promise<S
   });
   const sr = await bulk(sports, sportOps);
   report.sports = { inserted: sr.inserted, existing: sportOps.length - sr.inserted - sr.conflicts, conflicts: sr.conflicts };
+  for (const model of [provinces, cities, sports]) report.rekeyed += await rekey(model);
   return report;
 }

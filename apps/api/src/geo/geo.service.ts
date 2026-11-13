@@ -97,6 +97,7 @@ export class GeoService {
       set.searchKey = searchKey(set.name);
     }
     if (input.order !== undefined) set.order = input.order;
+    if (!Object.keys(set).length) throw new AppError('VALIDATION_FAILED', 400, { fields: ['name', 'order'] });
     return this.writeSport(_id, set, 'catalog.sport.update', actor);
   }
 
@@ -108,9 +109,7 @@ export class GeoService {
     let row: SportRaw | null;
     try {
       row = await guardedRead(
-        Object.keys(set).length
-          ? this.sports.findOneAndUpdate({ _id }, { $set: set }, { new: true }).lean<SportRaw>().exec()
-          : this.sports.findById(_id).lean<SportRaw>().exec(),
+        this.sports.findOneAndUpdate({ _id }, { $set: set }, { new: true }).lean<SportRaw>().exec()
       );
     } catch (e) {
       throw this.sportDup(e);

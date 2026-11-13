@@ -1,9 +1,10 @@
-/* Seeds provinces, cities and sports. Run: pnpm --filter api seed:geo [--allow-production]. Uses MONGO_URI from the environment (or the repo .env). */
+/* Seeds provinces, cities and sports. Run: pnpm --filter api seed:geo [--allow-production] [--allow-db-name]. Uses MONGO_URI from the environment (or the repo .env). */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import mongoose from 'mongoose';
 import { loadEnv } from '../config/env';
 import { seedGeo } from './geo-seed';
+import { checkSeedTarget } from './seed-guard';
 
 function loadDotEnv(): void {
   try {
@@ -18,10 +19,10 @@ function loadDotEnv(): void {
 
 async function main(): Promise<void> {
   loadDotEnv();
-  if (process.env.NODE_ENV === 'production' && !process.argv.includes('--allow-production')) {
-    throw new Error('refusing to seed with NODE_ENV=production without --allow-production');
-  }
   const uri = loadEnv(process.env).MONGO_URI;
+  const check = checkSeedTarget({ uri, nodeEnv: process.env.NODE_ENV, args: process.argv.slice(2) });
+  if (!check.ok) throw new Error(check.reason);
+  console.log(`seeding database: ${check.dbName}`);
   const conn = await mongoose.createConnection(uri, { serverSelectionTimeoutMS: 5000 }).asPromise();
   try {
     const report = await seedGeo(conn);

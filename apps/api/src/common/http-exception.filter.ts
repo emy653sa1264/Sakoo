@@ -66,6 +66,9 @@ export class AppExceptionFilter implements ExceptionFilter {
       message: messages[code],
     };
     if (details) body.details = details;
+    // Controllers may have set a public Cache-Control before throwing; an error must never be cached.
+    res.removeHeader('Cache-Control');
+    res.setHeader('Cache-Control', 'no-store');
     res.status(status).json(body);
   }
 

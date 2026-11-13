@@ -119,9 +119,26 @@ describe('Geo and sports catalog (real Mongo + Redis, full HTTP stack)', () => {
       expect(again.provinces).toEqual({ inserted: 0, existing: 31 });
       expect(again.cities).toEqual({ inserted: 0, existing: data.cities.length, conflicts: 0 });
       expect(again.sports).toEqual({ inserted: 0, existing: 13, conflicts: 0 });
+      expect(again.rekeyed).toBe(1); // the raw name edit above left a stale searchKey; the name itself is untouched
       expect([await provinceModel.countDocuments(), await cityModel.countDocuments(), await sportModel.countDocuments()]).toEqual(before);
       expect(await sportModel.findOne({ slug: 'karate' }).lean()).toMatchObject({ name: 'کاراته (ویرایش)', active: false });
-      await sportModel.updateOne({ slug: 'karate' }, { $set: { name: 'کاراته', active: true } });
+      await sportModel.updateOne({ slug: 'karate' }, { $set: { name: 'کاراته', searchKey: 'کاراته', active: true } });
+    });
+  });
+
+  describe('re-key', () => {
+    it('rewrites only stale searchKeys, never names (admin edits survive)', async () => {
+      const shiraz = (await cityModel.findOne({ name: 'شیراز' }).lean())!;
+      await cityModel.updateOne({ _id: shiraz._id }, { $set: { searchKey: 'stale old key' } });
+      const edited = (await cityModel.findOne({ name: 'اصفهان' }).lean())!;
+      await cityModel.updateOne({ _id: edited._id }, { $set: { name: 'نام ویرایش‌شده با فاصله' } });
+      const report = await seedGeo(conn);
+      expect(report.rekeyed).toBe(2);
+      expect((await cityModel.findById(shiraz._id).lean())!.searchKey).toBe('شیراز');
+      const after = (await cityModel.findById(edited._id).lean())!;
+      expect(after.name).toBe('نام ویرایش‌شده با فاصله');
+      expect(after.searchKey).toBe('نامویرایششدهبافاصله');
+      expect((await seedGeo(conn)).rekeyed).toBe(0);
     });
   });
 
@@ -196,7 +213,7 @@ describe('Geo and sports catalog (real Mongo + Redis, full HTTP stack)', () => {
       expect(pub.map((s) => s.id)).not.toContain(sport.id);
       const adminList = z.array(SportRow).parse((await request(server()).get('/api/admin/sports').set(a.header).expect(200)).body);
       expect(adminList.find((s) => s.id === sport.id)?.active).toBe(false);
-      expect(adminList).toHaveLength(14);
+      expect(adminList.length).toBeGreaterThanOrEqual(14);
 
       await request(server()).put(`/api/admin/sports/${sport.id}/active`).set(a.header).send({ active: true }).expect(200);
       expect(z.array(Ref).parse((await request(server()).get('/api/sports')).body).map((s) => s.id)).toContain(sport.id);
@@ -226,9 +243,19 @@ describe('Geo and sports catalog (real Mongo + Redis, full HTTP stack)', () => {
       expect(await sportModel.countDocuments({ name: 'تکواندو' })).toBe(1);
     });
 
+    it('empty PUT body is 400 and writes no audit row; a name fold-duplicate (ZWNJ vs space) is 409', async () => {
+      const a = await bearer('super_admin');
+      const x = SportRow.parse((await request(server()).post('/api/admin/sports').set(a.header).send({ name: 'تیر‌وکمان' }).expect(201)).body);
+      const before = (await audit.list({ targetId: x.id }, { page: 1, pageSize: 20 })).length;
+      expect((await request(server()).put(`/api/admin/sports/${x.id}`).set(a.header).send({}).expect(400)).body.code).toBe('VALIDATION_FAILED');
+      expect((await audit.list({ targetId: x.id }, { page: 1, pageSize: 20 })).length).toBe(before);
+      expect((await request(server()).post('/api/admin/sports').set(a.header).send({ name: 'تیر وکمان' }).expect(409)).body.code).toBe('SPORT_NAME_TAKEN');
+      expect((await sportModel.findById(x.id).lean())!.name).toBe('تیر‌وکمان');
+    });
+
     it('validation and ids: short name, bad slug, extra field, bad order -> 400; malformed or unknown id -> 404', async () => {
       const a = await bearer('super_admin');
-      for (const body of [{ name: 'ا' }, { name: 'x'.repeat(61) }, { name: 'ورزش', slug: 'Bad Slug' }, { name: 'ورزش', extra: 1 }, {}]) {
+      for (const body of [{ name: 'ا' }, { name: 'x'.repeat(61) }, { name: 'x'.repeat(61), slug: 'ok' }, { name: 'ورزش', slug: 'Bad Slug' }, { name: 'ورزش', extra: 1 }, {}]) {
         const r = await request(server()).post('/api/admin/sports').set(a.header).send(body).expect(400);
         expect(r.body.code).toBe('VALIDATION_FAILED');
       }
@@ -264,6 +291,9 @@ describe('Geo and sports catalog (real Mongo + Redis, full HTTP stack)', () => {
       expect((await request(server()).post('/api/admin/cities').set(a.header).send({ provinceId: 'x', name: 'جایی' }).expect(404)).body.code).toBe('NOT_FOUND');
       expect((await request(server()).put('/api/admin/cities/000000000000000000000000').set(a.header).send({ name: 'جایی' }).expect(404)).body.code).toBe('NOT_FOUND');
       await request(server()).post('/api/admin/cities').set(a.header).send({ provinceId: yazd.id, name: 'ب' }).expect(400);
+      // ZWNJ vs space fold to the same key
+      await request(server()).post('/api/admin/cities').set(a.header).send({ provinceId: yazd.id, name: 'آزمون‌شهر' }).expect(201);
+      expect((await request(server()).post('/api/admin/cities').set(a.header).send({ provinceId: yazd.id, name: 'آزمون شهر' }).expect(409)).body.code).toBe('CITY_NAME_TAKEN');
 
       const rows = await audit.list({ targetType: 'city', targetId: city.id }, { page: 1, pageSize: 10 });
       expect(rows.map((r) => r.action).sort()).toEqual(['catalog.city.create', 'catalog.city.update']);

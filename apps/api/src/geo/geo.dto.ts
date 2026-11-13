@@ -21,12 +21,12 @@ export class CityDto {
 }
 
 export class CreateSportDto {
-  @ApiProperty({ maxLength: 200 }) @IsString() @MaxLength(200) name!: string;
+  @ApiProperty({ maxLength: 60 }) @IsString() @MaxLength(60) name!: string;
   @ApiPropertyOptional({ description: 'Latin lower-case with hyphens; generated when omitted' }) @IsOptional() @IsString() @MaxLength(80) slug?: string;
 }
 
 export class UpdateSportDto {
-  @ApiPropertyOptional({ maxLength: 200 }) @IsOptional() @IsString() @MaxLength(200) name?: string;
+  @ApiPropertyOptional({ maxLength: 60 }) @IsOptional() @IsString() @MaxLength(60) name?: string;
   @ApiPropertyOptional({ type: Number, minimum: 0, maximum: 9999 }) @IsOptional() @IsInt() @Min(0) @Max(9999) order?: number;
 }
 
@@ -36,9 +36,9 @@ export class SetActiveDto {
 
 export class CreateCityDto {
   @ApiProperty({ description: '24-hex id of the province' }) @IsString() @MaxLength(64) provinceId!: string;
-  @ApiProperty({ maxLength: 200 }) @IsString() @MaxLength(200) name!: string;
+  @ApiProperty({ maxLength: 60 }) @IsString() @MaxLength(60) name!: string;
 }
 
 export class RenameCityDto {
-  @ApiProperty({ maxLength: 200 }) @IsString() @MaxLength(200) name!: string;
+  @ApiProperty({ maxLength: 60 }) @IsString() @MaxLength(60) name!: string;
 }

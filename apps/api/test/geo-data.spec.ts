@@ -55,8 +55,11 @@ describe('normalisation', () => {
     expect(searchKey('كاشان')).toBe(searchKey('کاشان'));
     expect(searchKey('می‌مه')).toBe(searchKey('میمه'));
     expect(searchKey('کـاشان')).toBe('کاشان');
-    expect(searchKey('منطقه ۱')).toBe('منطقه 1');
-    expect(searchKey('  AbC  d ')).toBe('abc d');
+    expect(searchKey('منطقه ۱')).toBe('منطقه1');
+    expect(searchKey('  AbC  d ')).toBe('abcd');
+  });
+  it('searchKey ignores spaces and ZWNJ so نسیم‌شهر and نسیم شهر collide', () => {
+    expect(searchKey('نسیم‌شهر')).toBe(searchKey('نسیم شهر'));
   });
   it('byPersianName orders Persian letters alphabetically', () => {
     const names = ['یزد', 'تهران', 'الف', 'پ', 'ب'].map((name) => ({ name }));

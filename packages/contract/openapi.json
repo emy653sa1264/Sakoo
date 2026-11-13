@@ -1334,7 +1334,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 60
           },
           "slug": {
             "type": "string",
@@ -1350,7 +1350,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 60
           },
           "order": {
             "type": "number",
@@ -1379,7 +1379,7 @@
           },
           "name": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 60
           }
         },
         "required": [
@@ -1413,7 +1413,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 60
           }
         },
         "required": [

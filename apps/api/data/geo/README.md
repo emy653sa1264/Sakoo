@@ -9,9 +9,13 @@ these files was typed or invented by us.
 | URL | https://www.npmjs.com/package/iran-cities-json , https://github.com/jd1378/iran-cities-json |
 | Licence | MIT (Copyright (c) 2020 jd1378; LICENSE file shipped in the package; GitHub reports MIT) |
 | Upstream | https://github.com/ahmadazizi/iran-cities (release v2.0), licence MIT (GitHub licence metadata) |
+| Upstream package commit | jd1378/iran-cities-json gitHead `2766b261efd9ac66b2e48c2fa58e075cb892f170` (from npm metadata of 2.0.0); npm integrity `sha512-6lt3CqTnYiGFh9zjiPO4SKWB1nZDLhoCHWYvT5JY5GUCpnjvuodxkppO4zoIZpPzg4gVk9HHMl7QvkR/4ORFbw==`; no upstream tag/commit is recorded in the ahmadazizi repo metadata beyond "release v2.0" |
 | Retrieved | 2026-11-13 via `npm pack iran-cities-json@2.0.0` |
 | sha256 `ostan.json` | b213dd9029c5ffd4a4c6b04c8c520e78a71b5d5995fb46c4d815d29e4bb0c17b |
 | sha256 `shahr.json` | aff66867074eb14d45867d0c3beb73bb2ffbe67abdcf47d9de6e41982300065b |
+
+| sha256 committed `provinces.json` (LF bytes as generated) | 590129e8dd42cdb873af05096b0d898e31ceeb2af2589bf1b54c19a61722bdc7 |
+| sha256 committed `cities.json` (LF bytes as generated) | 86ff0fcf726aab4bbb43cc40c85df47e9471700167e4595ed982162e9ed3d15f |
 
 Source content: 31 provinces, 1324 cities. Persian only; ی/ک checked (no Arabic ي/ك), NFC.
 Stable codes: `code` is the source numeric id (provinces 1..31, cities as in the source). The seed upserts by `code`.
@@ -30,6 +34,12 @@ The source is a community dataset with no official government endorsement and ma
 cities, merges). The admin panel can add and rename cities. Treat it as a starting catalogue; the product owner should
 approve the source (v1.1 integration doc, open item 3).
 
+- Three names keep a parenthetical alias exactly as in the source: «خداجو(خراجو)» (526), «کارزین (فتح آباد)» (1077), «هشتپر (تالش)» (1482).
+- The source has no ZWNJ at all (0 occurrences): compound names are written with plain spaces or joined (e.g. «نسیم شهر», «می‌خواهم»-style ZWNJ orthography is absent), so some names differ from standard Persian orthography. Uniqueness and search ignore spaces and ZWNJ, so later corrections through the admin panel cannot create look-alike duplicates.
+
 ## Seeding
-`pnpm --filter api seed:geo` (idempotent; inserts missing rows by `code`; never updates or deletes existing rows, so
-admin renames survive a re-run). Refuses `NODE_ENV=production` unless `--allow-production` is passed.
+Development: `pnpm --filter api seed:geo` (builds, then runs the CLI).
+Deploy form (from the built artefact): `node dist/geo/seed-cli.js [--allow-production] [--allow-db-name]`.
+- `apps/api/data/geo/*.json` MUST ship with the artefact next to `dist` (the CLI reads `../../data/geo` relative to `dist/geo`).
+- The CLI prints the target database name and refuses unless it starts with `sakko` (or `--allow-db-name`), and refuses `NODE_ENV=production` unless `--allow-production`.
+- Idempotent: inserts missing rows by `code` (provinces/cities) or `slug` (sports); never updates names or deletes rows, so admin renames survive. It does re-key: `searchKey` is rewritten only where it differs from the key of the row's current name (needed once after the folding rule changed to ignore spaces); the report shows `rekeyed`.
