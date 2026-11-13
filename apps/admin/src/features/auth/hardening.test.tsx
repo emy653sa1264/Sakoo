@@ -131,17 +131,20 @@ describe('api base', () => {
   });
 });
 
-describe('focus visibility (Tailwind v4: outline-none removes the outline style)', () => {
+describe('focus visibility (Tailwind v4: the none/hidden outline utilities remove the outline style)', () => {
+  // Built dynamically so Tailwind's source scan does not emit the forbidden utilities into the CSS.
+  const FORBIDDEN = [['outline', 'none'].join('-'), ['outline', 'hidden'].join('-')];
   const walk = (d: string): string[] =>
     readdirSync(d, { withFileTypes: true }).flatMap((e) =>
       e.isDirectory() ? walk(join(d, e.name)) : /\.tsx$/.test(e.name) && !/\.test\./.test(e.name) ? [join(d, e.name)] : [],
     );
   const src = join(import.meta.dirname, '../..');
-  it('no source file uses outline-none/outline-hidden (they set --tw-outline-style:none, which focus-visible:outline-2 inherits)', () => {
-    const hits = walk(src).filter((f) => /(?<![\w-])outline-(none|hidden)/.test(readFileSync(f, 'utf8')));
+  it('no source file uses the none/hidden outline utilities (they set --tw-outline-style:none, which focus-visible:outline-2 inherits)', () => {
+    const re = new RegExp(String.raw`(?<![\w-])(${FORBIDDEN.join('|')})`);
+    const hits = walk(src).filter((f) => re.test(readFileSync(f, 'utf8')));
     expect(hits).toEqual([]);
   });
-  it.each(['components/ui/input.tsx', 'components/ui/button.tsx', 'app/layout.tsx'])('%s defines a visible focus-visible outline', (f) => {
+  it.each(['components/ui/input.tsx', 'components/ui/button.tsx', 'app/layout.tsx', 'app/router.tsx'])('%s defines a visible focus-visible outline', (f) => {
     const t = readFileSync(join(src, f), 'utf8');
     expect(t).toMatch(/focus-visible:outline-solid/);
     expect(t).toMatch(/focus-visible:outline-2/);

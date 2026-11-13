@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import UserDetailPage from '@/features/users/UserDetailPage';
+import UsersPage from '@/features/users/UsersPage';
 import LoginPage from '@/features/auth/LoginPage';
 import { RequireAuth, RequireRole, RequireStaff } from '@/features/auth/guards';
 import { useAuth } from '@/features/auth/useAuth';
@@ -56,7 +58,7 @@ function NotFound() {
         <CardTitle>صفحه‌ای که دنبالش هستید وجود ندارد</CardTitle>
       </CardHeader>
       <CardContent>
-        <Link to="/" className="text-sm font-medium text-primary underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <Link to="/" className="text-sm font-medium text-primary underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           بازگشت به داشبورد
         </Link>
       </CardContent>
@@ -76,7 +78,8 @@ export function AppRoutes() {
         <Route element={<RequireStaff />}>
           <Route element={<Layout />}>
             <Route index element={<Dashboard />} />
-            <Route path="users" element={<Guarded section="users"><ComingSoon title="کاربران" task="وظیفه ۱۹" /></Guarded>} />
+            <Route path="users" element={<Guarded section="users"><UsersPage /></Guarded>} />
+            <Route path="users/:id" element={<Guarded section="users"><UserDetailPage /></Guarded>} />
             <Route path="documents" element={<Guarded section="documents"><ComingSoon title="مدارک" task="وظیفه ۲۰" /></Guarded>} />
             <Route path="sports" element={<Guarded section="sports"><ComingSoon title="رشته‌های ورزشی" task="وظیفه ۲۱" /></Guarded>} />
             <Route path="settings" element={<Guarded section="settings"><ComingSoon title="تنظیمات" task="وظیفه ۲۱" /></Guarded>} />
