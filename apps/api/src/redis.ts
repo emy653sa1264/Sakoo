@@ -6,3 +6,10 @@ export function createRedis(url: string): Redis {
   redis.on('error', () => undefined);
   return redis;
 }
+
+/** BullMQ needs blocking commands, so no retry cap and a normal offline queue. */
+export function createBullConnection(url: string): Redis {
+  const redis = new Redis(url, { maxRetriesPerRequest: null });
+  redis.on('error', () => undefined);
+  return redis;
+}

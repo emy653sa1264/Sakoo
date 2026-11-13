@@ -1,16 +1,17 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { createRedis } from './redis';
 import { retryInitialConnect } from './mongo-connect';
 import { mongoOptions } from './mongo-options';
 import { ConfigModule, ENV } from './config/config.module';
 import type { Env } from './config/env';
 import { HealthController } from './health/health.controller';
-import { HealthService, REDIS } from './health/health.service';
+import { RedisModule } from './redis/redis.module';
+import { HealthService } from './health/health.service';
 
 @Module({
   imports: [
     ConfigModule,
+    RedisModule,
     MongooseModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({
@@ -25,13 +26,6 @@ import { HealthService, REDIS } from './health/health.service';
     }),
   ],
   controllers: [HealthController],
-  providers: [
-    HealthService,
-    {
-      provide: REDIS,
-      inject: [ENV],
-      useFactory: (env: Env) => createRedis(env.REDIS_URL),
-    },
-  ],
+  providers: [HealthService],
 })
 export class AppModule {}
