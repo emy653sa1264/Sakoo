@@ -8,6 +8,7 @@ import { HealthController } from './health/health.controller';
 import { RedisModule } from './redis/redis.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
+import { PanelModule } from './panel/panel.module';
 import { UsersModule } from './users/users.module';
 import { HealthService } from './health/health.service';
 
@@ -18,6 +19,7 @@ import { HealthService } from './health/health.service';
     AuditModule,
     UsersModule,
     AuthModule,
+    PanelModule,
     MongooseModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({

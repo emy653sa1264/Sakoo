@@ -139,6 +139,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/panel/student/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Student panel home (approved students only) */
+        get: operations["getStudentPanelHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/panel/trainer/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trainer panel home (approved trainers only) */
+        get: operations["getTrainerPanelHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/panel/club/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Club manager panel home (approved club managers only) */
+        get: operations["getClubPanelHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/panel/org/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Organization panel home (approved organizations only) */
+        get: operations["getOrgPanelHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/panel/referee/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Referee panel home (approved referees only) */
+        get: operations["getRefereePanelHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/panel/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard for any end-user role; limited while the account is pending_review or rejected */
+        get: operations["getPanelDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Own profile summary for any end-user role; limited while the account is pending_review or rejected */
+        get: operations["getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -197,6 +316,29 @@ export interface components {
         RefreshRequest: {
             /** @description Refresh token. Ignored for web clients, which send it as the sakko_rt cookie. */
             refreshToken?: string;
+        };
+        ProfileSummaryDto: {
+            firstName: string | null;
+            lastName: string | null;
+            /** @enum {string} */
+            status: "unverified" | "pending_review" | "approved" | "rejected" | "suspended" | "blocked";
+            /** @description ISO 8601 registration time */
+            memberSince: string;
+        };
+        PanelSectionDto: {
+            key: string;
+            label: string;
+        };
+        PanelHomeDto: {
+            role: string;
+            profileSummary: components["schemas"]["ProfileSummaryDto"];
+            sections: components["schemas"]["PanelSectionDto"][];
+        };
+        PanelDashboardDto: {
+            role: string;
+            profileSummary: components["schemas"]["ProfileSummaryDto"];
+            /** @description true while the account is not approved (pending_review or rejected): reduced view */
+            limited: boolean;
         };
     };
     responses: never;
@@ -264,7 +406,11 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description ACCOUNT_SUSPENDED | ACCOUNT_BLOCKED | ACCOUNT_UNVERIFIED (only after a correct password) */
+            /**
+             * @description CSRF_HEADER_REQUIRED (web client without x-requested-with: sakko-web)
+             *
+             *     ACCOUNT_SUSPENDED | ACCOUNT_BLOCKED | ACCOUNT_UNVERIFIED (only after a correct password)
+             */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -301,6 +447,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OtpRequestResponseDto"];
                 };
+            };
+            /** @description CSRF_HEADER_REQUIRED (web client without x-requested-with: sakko-web) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description OTP_TOO_SOON | OTP_DAILY_LIMIT | OTP_IP_LIMIT (Retry-After header) */
             429: {
@@ -339,7 +492,11 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description ACCOUNT_SUSPENDED | ACCOUNT_BLOCKED | ACCOUNT_UNVERIFIED */
+            /**
+             * @description CSRF_HEADER_REQUIRED (web client without x-requested-with: sakko-web)
+             *
+             *     ACCOUNT_SUSPENDED | ACCOUNT_BLOCKED | ACCOUNT_UNVERIFIED
+             */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -449,6 +606,188 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionUserDto"];
                 };
+            };
+        };
+    };
+    getStudentPanelHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelHomeDto"];
+                };
+            };
+            /** @description FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getTrainerPanelHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelHomeDto"];
+                };
+            };
+            /** @description FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getClubPanelHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelHomeDto"];
+                };
+            };
+            /** @description FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getOrgPanelHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelHomeDto"];
+                };
+            };
+            /** @description FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getRefereePanelHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelHomeDto"];
+                };
+            };
+            /** @description FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPanelDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelDashboardDto"];
+                };
+            };
+            /** @description FORBIDDEN_ROLE (staff roles) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelDashboardDto"];
+                };
+            };
+            /** @description FORBIDDEN_ROLE (staff roles) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
