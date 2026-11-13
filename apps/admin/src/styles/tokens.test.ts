@@ -40,16 +40,44 @@ function contrast(a: string, b: string) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+// Every pair the integration spec (section 1B) relies on must be gated.
+const requiredPairs: [string, string][] = [
+  ['foreground', 'background'], ['foreground', 'surface'], ['foreground', 'muted'],
+  ['muted-foreground', 'background'], ['muted-foreground', 'surface'],
+  ['primary', 'background'], ['primary-foreground', 'primary'],
+  ['accent-foreground', 'accent'], ['warning-foreground', 'warning'],
+  ['success-text', 'surface'], ['success-text', 'background'], ['success-foreground', 'success'],
+  ['secondary-text', 'surface'], ['secondary-text', 'background'],
+  ['danger-foreground', 'danger'], ['danger', 'surface'], ['danger', 'background'],
+  ['primary-soft-foreground', 'primary-soft'], ['success-soft-foreground', 'success-soft'],
+  ['danger-soft-foreground', 'danger-soft'], ['warning-soft-foreground', 'warning-soft'],
+];
+
 describe('design tokens', () => {
   it('has a modest number of tokens', () => {
     expect(all.length).toBeGreaterThanOrEqual(25);
-    expect(all.length).toBeLessThanOrEqual(70);
+    expect(all.length).toBeLessThanOrEqual(75);
   });
 
   it.each(all)('tokens.css declares $cssVar with the same value', ({ cssVar, value }) => {
     const m = css.match(new RegExp(String.raw`(?:^|\s)${cssVar}:\s*([^;]+);`));
     expect(m, `${cssVar} missing`).not.toBeNull();
     expect(m![1].trim()).toBe(value);
+  });
+
+  it.each(requiredPairs)('$pairs gates %s on %s', (fg, bg) => {
+    const list = tokens.$pairs as { fg: string; bg: string; large?: boolean }[];
+    expect(list.find((p) => p.fg === fg && p.bg === bg), 'pair missing').toBeDefined();
+  });
+
+  it.each(['accent', 'warning', 'secondary', 'success'])('white text on %s stays out of $pairs (fails 4.5:1)', (bg) => {
+    expect(contrast('#FFFFFF', tokens.color[bg])).toBeLessThan(4.5);
+    const list = tokens.$pairs as { fg: string; bg: string }[];
+    expect(list.some((p) => p.bg === bg && tokens.color[p.fg].toUpperCase() === '#FFFFFF')).toBe(false);
+  });
+
+  it('never marks a pair as large-only', () => {
+    expect((tokens.$pairs as { large?: boolean }[]).some((p) => p.large)).toBe(false);
   });
 
   it.each(tokens.$pairs as { fg: string; bg: string; large?: boolean }[])(

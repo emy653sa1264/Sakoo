@@ -45,7 +45,7 @@ export default function App() {
     <div className="flex min-h-screen">
       <aside className="w-56 shrink-0 border-e border-border bg-muted p-4">
         <div className="mb-4 font-bold">سکو</div>
-        <p className="text-sm text-muted-foreground">منو (به‌زودی)</p>
+        <p className="text-sm text-foreground-secondary">منو (به‌زودی)</p>
       </aside>
       <div className="flex flex-1 flex-col">
         <header className="flex items-center justify-between border-b border-border px-6 py-3">
