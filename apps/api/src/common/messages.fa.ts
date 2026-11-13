@@ -37,7 +37,8 @@ export type ErrorCode =
   | 'SETTING_READ_ONLY'
   | 'SPORT_NAME_TAKEN'
   | 'SPORT_SLUG_TAKEN'
-  | 'CITY_NAME_TAKEN';
+  | 'CITY_NAME_TAKEN'
+  | 'SELF_ACTION_FORBIDDEN';
 
 export const messages: Record<ErrorCode, string> = {
   SERVICE_UNAVAILABLE: 'سرویس موقتاً در دسترس نیست؛ لطفاً دقایقی دیگر دوباره تلاش کنید.',
@@ -79,4 +80,5 @@ export const messages: Record<ErrorCode, string> = {
   SPORT_NAME_TAKEN: 'این رشتهٔ ورزشی قبلاً ثبت شده است.',
   SPORT_SLUG_TAKEN: 'این شناسهٔ لاتین قبلاً برای رشتهٔ دیگری استفاده شده است.',
   CITY_NAME_TAKEN: 'این شهر قبلاً در همین استان ثبت شده است.',
+  SELF_ACTION_FORBIDDEN: 'تغییر وضعیت حساب خودتان مجاز نیست.',
 };

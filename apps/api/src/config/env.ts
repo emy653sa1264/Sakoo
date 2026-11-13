@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+const blankToUndefined = <T extends z.ZodType>(t: T) => z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), t);
+
 const schema = z
   .object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -25,9 +27,13 @@ const schema = z
     z.coerce.number().int().min(0).max(3).default(1),
   ),
   SMS_PROVIDER: z.enum(['fake', 'kavenegar']).default('fake'),
-  INITIAL_ADMIN_NATIONAL_ID: z.string().min(1).optional(),
-  INITIAL_ADMIN_MOBILE: z.string().min(1).optional(),
-  INITIAL_ADMIN_PASSWORD: z.string().min(1).optional(),
+  // Blank (as in .env.example) means "not set". Only `pnpm seed:admin` uses these; the API itself never reads them.
+  INITIAL_ADMIN_NATIONAL_ID: blankToUndefined(z.string().min(1).optional()),
+  INITIAL_ADMIN_MOBILE: blankToUndefined(z.string().min(1).optional()),
+  INITIAL_ADMIN_PASSWORD: blankToUndefined(z.string().min(1).optional()),
+  INITIAL_ADMIN_FIRST_NAME: blankToUndefined(z.string().min(1).optional()),
+  INITIAL_ADMIN_LAST_NAME: blankToUndefined(z.string().min(1).optional()),
+  INITIAL_ADMIN_FORCE_PASSWORD: blankToUndefined(z.enum(['0', '1']).optional()),
   })
   .superRefine((v, ctx) => {
     if (v.NODE_ENV !== 'production') return;

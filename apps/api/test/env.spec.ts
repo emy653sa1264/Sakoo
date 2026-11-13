@@ -31,6 +31,15 @@ describe('loadEnv', () => {
     expect(env.SMS_PROVIDER).toBe('fake');
     expect(env.INITIAL_ADMIN_MOBILE).toBeUndefined();
   });
+  it('blank INITIAL_ADMIN_* values (as in .env.example) mean "not set"; FORCE_PASSWORD only accepts 0 or 1', () => {
+    const blank = Object.fromEntries(
+      ['NATIONAL_ID', 'MOBILE', 'PASSWORD', 'FIRST_NAME', 'LAST_NAME', 'FORCE_PASSWORD'].map((k) => [`INITIAL_ADMIN_${k}`, '']),
+    );
+    const env = loadEnv({ ...complete, ...blank });
+    expect(env.INITIAL_ADMIN_PASSWORD).toBeUndefined();
+    expect(env.INITIAL_ADMIN_FORCE_PASSWORD).toBeUndefined();
+    expect(() => loadEnv({ ...complete, INITIAL_ADMIN_FORCE_PASSWORD: 'yes' })).toThrow(/INITIAL_ADMIN_FORCE_PASSWORD/);
+  });
   it('rejects placeholder JWT secrets in production', () => {
     expect(() => loadEnv({ ...complete, NODE_ENV: 'production', JWT_ACCESS_SECRET: 'change-me-access' })).toThrow(
       /JWT_ACCESS_SECRET/,

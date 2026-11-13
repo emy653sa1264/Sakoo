@@ -4,6 +4,7 @@ import { isValidObjectId, type Connection, type Model } from 'mongoose';
 import { AppError } from '../common/errors';
 import { guardedRead } from '../common/db-guard';
 import { normalizeDigits } from '../common/input-rules';
+import { searchKey } from '../geo/geo-normalize';
 import {
   canTransition,
   isAdminOnlyTransition,
@@ -14,6 +15,13 @@ import {
 } from './account-status';
 import { AccountStatusHistory } from './account-status-history.schema';
 import { User } from './user.schema';
+
+/** The two indexed admin-search keys derived from the names (undefined parts are treated as empty). */
+export function nameSearchKeys(firstName?: string, lastName?: string): { searchName: string; searchNameRev: string } {
+  const f = firstName ?? '';
+  const l = lastName ?? '';
+  return { searchName: searchKey(`${f} ${l}`), searchNameRev: searchKey(`${l} ${f}`) };
+}
 
 export interface CreateUserDto {
   nationalId: string;
@@ -120,6 +128,7 @@ export class UsersService {
         sportId: dto.sportId,
         smsInformational: dto.smsInformational,
         termsAcceptedAt: dto.termsAcceptedAt,
+        ...nameSearchKeys(dto.firstName, dto.lastName),
       });
       return toView(doc.toObject() as Raw);
     } catch (err) {
@@ -211,18 +220,26 @@ export class UsersService {
   }
 
   /** Status update + history row in one transaction; the update is conditional on the status we validated against. */
-  async setStatus(id: string, to: AccountStatus, actor: Actor, reason?: string): Promise<void> {
+  async setStatus(id: string, to: AccountStatus, actor: Actor, reason?: string): Promise<AccountStatus> {
     if (!isValidObjectId(id)) throw new AppError('USER_NOT_FOUND', 404);
-    const cur = await this.users.findById(id).select('status').lean<Raw>();
+    const cur = await guardedRead(this.users.findById(id).select('status').lean<Raw>());
     if (!cur) throw new AppError('USER_NOT_FOUND', 404);
     const from = cur.status!;
     if (!canTransition(from, to)) throw new AppError('INVALID_STATUS_TRANSITION', 409);
     if (isAdminOnlyTransition(from) && !(actor.id && actor.role && UNBLOCK_ROLES.includes(actor.role))) throw new AppError('FORBIDDEN', 403);
 
     await this.conn.transaction(async (session) => {
-      const r = await this.users.updateOne({ _id: id, status: from }, { $set: { status: to } }, { session });
+      // The reason explains the CURRENT restrictive status; approval / resubmission clears it (history keeps every reason).
+      const keepReason = reason && (to === 'rejected' || to === 'suspended' || to === 'blocked');
+      const update = keepReason
+        ? { $set: { status: to, statusReason: reason } }
+        : to === 'approved' || to === 'pending_review'
+          ? { $set: { status: to }, $unset: { statusReason: 1 as const } }
+          : { $set: { status: to } };
+      const r = await this.users.updateOne({ _id: id, status: from }, update, { session });
       if (r.matchedCount !== 1) throw new AppError('INVALID_STATUS_TRANSITION', 409);
       await this.history.create([{ userId: id, from, to, actorId: actor.id, ...(reason ? { reason } : {}) }], { session });
     });
+    return from;
   }
 }

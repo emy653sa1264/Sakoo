@@ -20,8 +20,17 @@ export class User {
   @Prop({ type: Boolean, default: true }) smsInformational!: boolean;
   @Prop({ type: Date }) termsAcceptedAt?: Date;
   @Prop({ type: Date }) lastLoginAt?: Date;
+  /** Why the account is currently rejected/suspended/blocked (cleared on approval). The full trail lives in account_status_history. */
+  @Prop({ type: String }) statusReason?: string;
+  /** searchKey(firstName + lastName) / searchKey(lastName + firstName): anchored-prefix admin name search (indexed). Maintained by UsersService/AdminUsersService. */
+  @Prop({ type: String }) searchName?: string;
+  @Prop({ type: String }) searchNameRev?: string;
   createdAt!: Date;
 }
 
 export type UserDocument = HydratedDocument<User>;
 export const UserSchema = SchemaFactory.createForClass(User);
+UserSchema.index({ createdAt: -1, _id: 1 });
+UserSchema.index({ role: 1, status: 1, createdAt: -1 });
+UserSchema.index({ searchName: 1 });
+UserSchema.index({ searchNameRev: 1 });
