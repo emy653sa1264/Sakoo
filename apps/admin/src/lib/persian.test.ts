@@ -35,6 +35,14 @@ describe('toJalali', () => {
     expect(toJalali(new Date('2021-06-01T19:45:00Z'))).toBe('۱۴۰۰/۰۳/۱۱'));
 });
 
+type Rep = { unit: string; times: number };
+type DigitVec = { input?: string; expected?: string; repeat?: Rep; expectedRepeat?: Rep };
+const expand = (r: Rep) => r.unit.repeat(r.times);
+
 describe('normalizeDigits', () => {
-  it.each(vectors)('shared vector %j', ({ input, expected }) => expect(normalizeDigits(input)).toBe(expected));
+  it.each((vectors as DigitVec[]).map((v, i) => [i, v] as const))('shared vector #%i', (_i, v) => {
+    const input = v.repeat ? expand(v.repeat) : (v.input as string);
+    const expected = v.expectedRepeat ? expand(v.expectedRepeat) : (v.expected as string);
+    expect(normalizeDigits(input)).toBe(expected);
+  });
 });

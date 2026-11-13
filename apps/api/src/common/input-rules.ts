@@ -7,7 +7,11 @@ export function normalizeDigits(input: string): string {
   });
 }
 
+/** Raw inputs longer than this can never be valid; reject before any work. */
+const MAX_RAW_LENGTH = 40;
+
 export function isValidIranianNationalId(id: string): boolean {
+  if (id.length > MAX_RAW_LENGTH) return false;
   const s = normalizeDigits(id);
   if (!/^[0-9]{10}$/.test(s) || /^([0-9])\1{9}$/.test(s)) return false;
   let sum = 0;
@@ -18,6 +22,7 @@ export function isValidIranianNationalId(id: string): boolean {
 }
 
 export function isValidIranMobile(m: string): boolean {
+  if (m.length > MAX_RAW_LENGTH) return false;
   return /^09[0-9]{9}$/.test(normalizeDigits(m));
 }
 

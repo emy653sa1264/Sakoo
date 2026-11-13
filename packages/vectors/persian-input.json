@@ -50,5 +50,31 @@
   {
     "input": "  ۷  ",
     "expected": "  7  "
+  },
+  {
+    "input": "১",
+    "expected": "১"
+  },
+  {
+    "input": "１",
+    "expected": "１"
+  },
+  {
+    "input": "a‌۱",
+    "expected": "a‌1"
+  },
+  {
+    "input": "abc ۱٢3 سلام ٤۵ x",
+    "expected": "abc 123 سلام 45 x"
+  },
+  {
+    "repeat": {
+      "unit": "۱۲۳۴۵۶۷۸۹۰",
+      "times": 1000
+    },
+    "expectedRepeat": {
+      "unit": "1234567890",
+      "times": 1000
+    }
   }
 ]

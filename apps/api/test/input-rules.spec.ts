@@ -9,14 +9,25 @@ import {
 } from '../src/common/input-rules';
 
 const vec = (f: string) => JSON.parse(readFileSync(join(__dirname, '../../../packages/vectors', f), 'utf8'));
-const digitVectors: { input: string; expected: string }[] = vec('persian-input.json');
+type Rep = { unit: string; times: number };
+type DigitVec = { input?: string; expected?: string; repeat?: Rep; expectedRepeat?: Rep };
+const expand = (r: Rep) => r.unit.repeat(r.times);
+const digitVectors: { input: string; expected: string }[] = (vec('persian-input.json') as DigitVec[]).map((v) => ({
+  input: v.repeat ? expand(v.repeat) : (v.input as string),
+  expected: v.expectedRepeat ? expand(v.expectedRepeat) : (v.expected as string),
+}));
 const nid: { valid: string[]; validAfterNormalization: string[]; invalid: string[] } = vec('national-id.json');
+const mobile: { valid: string[]; invalid: string[] } = vec('mobile.json');
+const password: { valid: string[]; invalid: string[] } = vec('password.json');
+const mask: { input: string; expected: string }[] = vec('mask.json');
+const show = (s: string) => (s.length > 40 ? `${s.slice(0, 12)}…(${s.length} chars)` : JSON.stringify(s));
+const cases = (xs: string[]) => xs.map((x) => [show(x), x] as const);
 
 describe('normalizeDigits', () => {
   it('converts Persian digits', () => expect(normalizeDigits('۰۹۱۲۳۴۵۶۷۸۹')).toBe('09123456789'));
-  it('converts Arabic-Indic digits', () => expect(normalizeDigits('٠٩')).toBe('09'));
-  it('leaves other text', () => expect(normalizeDigits('order #۱۲ ab')).toBe('order #12 ab'));
-  it.each(digitVectors)('vector %j', ({ input, expected }) => expect(normalizeDigits(input)).toBe(expected));
+  it.each(digitVectors.map((v) => [show(v.input), v] as const))('vector %s', (_n, v) =>
+    expect(normalizeDigits(v.input)).toBe(v.expected),
+  );
 });
 
 describe('isValidIranianNationalId', () => {
@@ -24,34 +35,28 @@ describe('isValidIranianNationalId', () => {
     expect(nid.valid.length).toBeGreaterThanOrEqual(5);
     expect(nid.invalid.length).toBeGreaterThanOrEqual(8);
   });
-  it.each(nid.valid)('valid %s', (id) => expect(isValidIranianNationalId(id)).toBe(true));
-  it.each(nid.invalid)('invalid %j', (id) => expect(isValidIranianNationalId(id)).toBe(false));
-  it.each(nid.validAfterNormalization)('raw non-Latin-digit %s is accepted (normalised internally)', (id) => {
+  it.each(cases(nid.valid))('valid %s', (_n, id) => expect(isValidIranianNationalId(id)).toBe(true));
+  it.each(cases(nid.validAfterNormalization))('valid after normalisation %s', (_n, id) => {
     expect(isValidIranianNationalId(id)).toBe(true);
     expect(isValidIranianNationalId(normalizeDigits(id))).toBe(true);
   });
+  it.each(cases(nid.invalid))('invalid %s', (_n, id) => expect(isValidIranianNationalId(id)).toBe(false));
+  it('rejects over-long input by the length guard', () =>
+    expect(isValidIranianNationalId(' '.repeat(31) + nid.valid[0])).toBe(false));
 });
 
 describe('isValidIranMobile', () => {
-  it('accepts 09xxxxxxxxx', () => expect(isValidIranMobile('09123456789')).toBe(true));
-  it.each(['9123456789', '0912345678', '08123456789', '091234567890', '0912345678a', ''])('rejects %j', (m) =>
-    expect(isValidIranMobile(m)).toBe(false),
-  );
+  it.each(cases(mobile.valid))('valid %s', (_n, m) => expect(isValidIranMobile(m)).toBe(true));
+  it.each(cases(mobile.invalid))('invalid %s', (_n, m) => expect(isValidIranMobile(m)).toBe(false));
 });
 
 describe('isStrongPassword', () => {
-  it('accepts letter+digit, 8+ chars', () => expect(isStrongPassword('abcdefg1')).toBe(true));
-  it.each(['abcdefgh', '12345678', 'ab1', 'گذرواژه۱۲۳۴۵', 'a'.repeat(128) + '1'])('rejects %j', (p) =>
-    expect(isStrongPassword(p)).toBe(false),
-  );
-  it('accepts exactly 128 chars', () => expect(isStrongPassword('a'.repeat(127) + '1')).toBe(true));
+  it.each(cases(password.valid))('valid %s', (_n, p) => expect(isStrongPassword(p)).toBe(true));
+  it.each(cases(password.invalid))('invalid %s', (_n, p) => expect(isStrongPassword(p)).toBe(false));
 });
 
 describe('maskNationalId', () => {
-  it('masks middle', () => expect(maskNationalId('1234567890')).toBe('123****890'));
-  it('masks Persian-digit valid-format input after normalisation', () =>
-    expect(maskNationalId('۱۲۳۴۵۶۷۸۹۰')).toBe('123****890'));
-  it.each(['123', '', 'abcdefghij', '12345678901', '123456789a', ' 1234567890'])('never echoes malformed %j', (v) =>
-    expect(maskNationalId(v)).toBe('***'),
+  it.each(mask.map((m) => [show(m.input), m] as const))('mask %s', (_n, m) =>
+    expect(maskNationalId(m.input)).toBe(m.expected),
   );
 });
