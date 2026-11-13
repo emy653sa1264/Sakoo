@@ -5,29 +5,39 @@ export function toPersianDigits(input: string): string {
   return input.replace(/[0-9]/g, (d) => PERSIAN_DIGITS[Number(d)]);
 }
 
-/** Integer toman amount -> "۱۰۰٬۰۰۰ تومان". Throws RangeError for non-integers, NaN, ±Infinity, -0. */
+/**
+ * Integer toman amount -> "۱۰۰٬۰۰۰ تومان". -0 prints as zero.
+ * Throws RangeError for non-integers, NaN, ±Infinity and |amount| > 2^53-1 (mirrors Dart).
+ */
 export function formatToman(amountToman: number): string {
-  if (!Number.isInteger(amountToman) || Object.is(amountToman, -0)) {
-    throw new RangeError(`formatToman expects an integer, got ${amountToman}`);
+  if (!Number.isSafeInteger(amountToman)) {
+    throw new RangeError(`formatToman expects a safe integer, got ${amountToman}`);
   }
-  const grouped = Math.abs(amountToman)
+  const amount = amountToman === 0 ? 0 : amountToman; // normalise -0
+  const grouped = Math.abs(amount)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, '٬');
-  return `${amountToman < 0 ? '-' : ''}${toPersianDigits(grouped)} تومان`;
+  return `${amount < 0 ? '-' : ''}${toPersianDigits(grouped)} تومان`;
 }
 
+// Tehran time is a FIXED +03:30 offset in both clients (no tzdata/ICU zone dependence), so the
+// admin and mobile twins agree on every instant. Iran abolished DST in 2022, so this is exact
+// for 2022+; pre-2022 summer instants deliberately show the non-DST day in both clients.
+// Revisit if legacy pre-2022 history is imported or Iran reintroduces DST.
+const TEHRAN_OFFSET_MS = (3 * 60 + 30) * 60 * 1000;
+
 const jalaliParts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-  timeZone: 'Asia/Tehran',
+  timeZone: 'UTC',
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
   numberingSystem: 'latn',
 });
 
-/** Date -> "YYYY/MM/DD" Jalali in Asia/Tehran with Persian digits. */
+/** Date -> "YYYY/MM/DD" Jalali at fixed UTC+03:30 with Persian digits. */
 export function toJalali(date: Date): string {
   const p = Object.fromEntries(
-    jalaliParts.formatToParts(date).map((x) => [x.type, x.value]),
+    jalaliParts.formatToParts(new Date(date.getTime() + TEHRAN_OFFSET_MS)).map((x) => [x.type, x.value]),
   );
   return toPersianDigits(`${p.year}/${p.month}/${p.day}`);
 }

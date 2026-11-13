@@ -24,5 +24,14 @@ void main() {
     );
     test('formats zero', () => expect(formatToman(0), '۰ تومان'));
     test('formats negative', () => expect(formatToman(-1500), '-۱٬۵۰۰ تومان'));
+    test(
+      'formats the largest safe integer',
+      () =>
+          expect(formatToman(9007199254740991), '۹٬۰۰۷٬۱۹۹٬۲۵۴٬۷۴۰٬۹۹۱ تومان'),
+    );
+    test('throws RangeError beyond the safe-integer limit', () {
+      expect(() => formatToman(9007199254740992), throwsRangeError);
+      expect(() => formatToman(-9007199254740992), throwsRangeError);
+    });
   });
 }
