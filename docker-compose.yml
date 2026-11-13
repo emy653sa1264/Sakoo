@@ -6,6 +6,8 @@ services:
       - "${MONGO_PORT:-27017}:27017"
     volumes:
       - mongo_data:/data/db
+    # NOTE: member host is fixed to localhost:27017 (needed for in-container heartbeat).
+    # If MONGO_PORT is overridden, MONGO_URI must use the same port AND keep directConnection=true.
     healthcheck:
       test: >
         mongosh --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]}).ok }" | grep -q 1
