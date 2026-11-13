@@ -20,7 +20,9 @@ export function retryInitialConnect(
     const p = first ? connection.asPromise() : connection.openUri(uri, options);
     p.catch(() => {
       if (closed) return;
-      setTimeout(() => attempt(false), RETRY_MS).unref();
+      setTimeout(() => {
+        if (!closed) attempt(false);
+      }, RETRY_MS).unref();
     });
   };
   attempt(true);

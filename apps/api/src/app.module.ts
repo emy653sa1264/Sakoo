@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import Redis from 'ioredis';
+import { createRedis } from './redis';
 import { retryInitialConnect } from './mongo-connect';
 import { loadEnv } from './config/env';
 import { HealthController } from './health/health.controller';
@@ -24,14 +24,7 @@ const env = loadEnv(process.env);
     HealthService,
     {
       provide: REDIS,
-      useFactory: () => {
-        const redis = new Redis(env.REDIS_URL, {
-          maxRetriesPerRequest: 1,
-          enableOfflineQueue: false,
-        });
-        redis.on('error', () => undefined); // health reports it; ioredis auto-reconnects
-        return redis;
-      },
+      useFactory: () => createRedis(env.REDIS_URL),
     },
   ],
 })
