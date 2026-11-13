@@ -66,6 +66,8 @@ export function ciJobs(yaml) {
 
 // Native app retired (2026-11-13): only admin/api/web may exist under apps/, no stray agents, no CI job named mobile
 {
+  for (const p of ['apps/web/package.json', 'apps/admin/package.json', 'packages/web-common/package.json'])
+    if (!existsSync(join(root, p))) fail(`missing workspace package: ${p}`);
   const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n');
   const badApp = tracked.find((f) => /^apps\/[^/]+\//.test(f) && !/^apps\/(admin|api|web)\//.test(f));
   if (badApp) fail(`unexpected app directory tracked: ${badApp}`);

@@ -7,7 +7,7 @@ Spec v1.1 (`docs/v1.1/`, Persian) supplements `docs/01-14` and WINS on conflict;
 ## Stack and folder map
 - `apps/api` NestJS 11 + TypeScript 5 + Mongoose; Redis; OpenAPI served by the API.
 - `apps/admin` React + Vite + Tailwind + shadcn + TypeScript 7 (admin panel, RTL, Vazirmatn).
-- `apps/web` (planned, Task 22) installable React PWA for ALL end users; `packages/web-common` (TS source package `@sakko/web-common`, exists) shared Persian helpers, input rules, API client (`createApiClient`, single-flight refresh) and EmptyState/ErrorState/Forbidden UI; apps using its UI must add `@source "../../../packages/web-common/src"` to their Tailwind CSS. No native app: the product is two web apps, admin (staff) and web (end users).
+- `apps/web` installable React PWA (Vite, vite-plugin-pwa `generateSW`, `registerType: 'prompt'`, dev port 5174) for ALL end users; service-worker cache rules live in `apps/web/src/features/pwa/cache-rules.ts` (`cachePolicyFor`, embedded verbatim into `sw.js`; only `/api/settings/public`, `/api/geo/*`, `/api/sports` are cached). `packages/web-common` (TS source package `@sakko/web-common`) shared Persian helpers, input rules, API client (`createApiClient`, single-flight refresh) and EmptyState/ErrorState/Forbidden UI; apps using its UI must add `@source "../../../packages/web-common/src"` to their Tailwind CSS. No native app: the product is two web apps, admin (staff) and web (end users).
 - `packages/contract` generated typed client (`openapi-typescript` + `openapi-fetch`) from the API OpenAPI doc.
 - `docker-compose.yml` Mongo replica set, Redis, MinIO. `.env.example` lists all env vars.
 - `docs/` product spec (01..14); `docs/superpowers/specs|plans/` design and per-phase plans.
@@ -16,9 +16,10 @@ Spec v1.1 (`docs/v1.1/`, Persian) supplements `docs/01-14` and WINS on conflict;
 ## Commands
 - Install: `pnpm install`, then `cp .env.example .env` (git-ignored; adjust ports, see below)
 - Infra (Docker Desktop must be running): `pnpm dev:infra` (ports bind to 127.0.0.1 only)
-- Unit tests of api/contract/web-common/admin: `pnpm test`; plus API e2e: `pnpm test:all`; type checks: `pnpm typecheck`. No linter is configured yet.
+- Unit tests of api/contract/web-common/admin/web: `pnpm test`; plus API e2e: `pnpm test:all`; type checks: `pnpm typecheck`. No linter is configured yet.
 - API: `pnpm --filter api test`, `pnpm --filter api test:e2e`, `pnpm --filter api start:dev`, `pnpm --filter api build`
 - Admin: `pnpm --filter admin test`, `pnpm --filter admin dev`, `pnpm --filter admin build`
+- Web PWA: `pnpm --filter web test`, `pnpm --filter web dev`, `pnpm --filter web build`; placeholder icons `pnpm --filter web icons`; `pnpm tokens:build` writes the same `tokens.css` into admin and web
 - Contract: `pnpm contract:generate` (after any API DTO/route change), `pnpm --filter @sakko/contract test`
 - Workspace check: `pnpm check:claude`
 
