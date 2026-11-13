@@ -37,11 +37,12 @@ describe('guards', () => {
     await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/login?next=%2Fpanel'));
   });
 
-  it('lets every non-staff role into /panel', async () => {
-    for (const role of ['student', 'coach', 'club_manager', 'organization', 'referee']) {
+  it('sends every non-staff role to its own panel home', async () => {
+    const seg: Record<string, string> = { student: 'student', trainer: 'trainer', club_manager: 'club', organization: 'org', referee: 'referee' };
+    for (const role of Object.keys(seg)) {
       stubApi({ ...meAs(userOf(role)), ...settingsWith({}) });
       renderApp('/panel');
-      expect(await screen.findByRole('heading', { level: 1, name: 'پنل من' })).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent(`/panel/${seg[role]}`));
       cleanup();
     }
   });

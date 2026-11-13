@@ -26,6 +26,8 @@ export const AuthUserSchema = z.object({
   // Staff accounts may have no names: a missing name parses to '' and the UI falls back to a role label.
   firstName: z.string().optional().transform((v) => v ?? ''),
   lastName: z.string().optional().transform((v) => v ?? ''),
+  /** Staff-written reason; the server sends it only for rejected/suspended/blocked. */
+  statusReason: z.string().optional(),
 });
 export type AuthUser = z.infer<typeof AuthUserSchema>;
 /** GET /api/auth/me answers a BARE user; POST /api/auth/login answers { user }. No cross-tolerance. */
