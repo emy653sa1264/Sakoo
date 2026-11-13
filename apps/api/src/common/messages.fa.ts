@@ -34,7 +34,10 @@ export type ErrorCode =
   | 'ACCOUNT_BLOCKED'
   | 'ACCOUNT_UNVERIFIED'
   | 'SETTING_NOT_FOUND'
-  | 'SETTING_READ_ONLY';
+  | 'SETTING_READ_ONLY'
+  | 'SPORT_NAME_TAKEN'
+  | 'SPORT_SLUG_TAKEN'
+  | 'CITY_NAME_TAKEN';
 
 export const messages: Record<ErrorCode, string> = {
   SERVICE_UNAVAILABLE: 'سرویس موقتاً در دسترس نیست؛ لطفاً دقایقی دیگر دوباره تلاش کنید.',
@@ -73,4 +76,7 @@ export const messages: Record<ErrorCode, string> = {
   ACCOUNT_UNVERIFIED: 'شماره موبایل شما هنوز تأیید نشده است؛ لطفاً ثبت‌نام را تکمیل کنید.',
   SETTING_NOT_FOUND: 'تنظیم مورد نظر یافت نشد.',
   SETTING_READ_ONLY: 'این تنظیم فقط برای نمایش است و قابل ویرایش نیست.',
+  SPORT_NAME_TAKEN: 'این رشتهٔ ورزشی قبلاً ثبت شده است.',
+  SPORT_SLUG_TAKEN: 'این شناسهٔ لاتین قبلاً برای رشتهٔ دیگری استفاده شده است.',
+  CITY_NAME_TAKEN: 'این شهر قبلاً در همین استان ثبت شده است.',
 };

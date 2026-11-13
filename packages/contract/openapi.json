@@ -560,6 +560,342 @@
           "settings"
         ]
       }
+    },
+    "/api/geo/provinces": {
+      "get": {
+        "operationId": "listProvinces",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RefDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "All provinces, alphabetical (Persian collation)",
+        "tags": [
+          "geo"
+        ]
+      }
+    },
+    "/api/geo/provinces/{id}/cities": {
+      "get": {
+        "operationId": "listProvinceCities",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Substring search (normalised: ي/ك, ZWNJ, digits)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RefDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (malformed or unknown province id)"
+          }
+        },
+        "summary": "Cities of one province, alphabetical; optional search",
+        "tags": [
+          "geo"
+        ]
+      }
+    },
+    "/api/sports": {
+      "get": {
+        "operationId": "listSports",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RefDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Active sports, alphabetical",
+        "tags": [
+          "geo"
+        ]
+      }
+    },
+    "/api/admin/sports": {
+      "get": {
+        "operationId": "listAdminSports",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SportDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_POLICY | ACCOUNT_NOT_APPROVED"
+          }
+        },
+        "summary": "All sports including inactive",
+        "tags": [
+          "catalog-admin"
+        ]
+      },
+      "post": {
+        "operationId": "createAdminSport",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED"
+          },
+          "409": {
+            "description": "SPORT_NAME_TAKEN | SPORT_SLUG_TAKEN"
+          }
+        },
+        "summary": "Add a sport",
+        "tags": [
+          "catalog-admin"
+        ]
+      }
+    },
+    "/api/admin/sports/{id}": {
+      "put": {
+        "operationId": "updateAdminSport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SportDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "description": "SPORT_NAME_TAKEN"
+          }
+        },
+        "summary": "Rename a sport and/or change its order",
+        "tags": [
+          "catalog-admin"
+        ]
+      }
+    },
+    "/api/admin/sports/{id}/active": {
+      "put": {
+        "operationId": "setAdminSportActive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetActiveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SportDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND"
+          }
+        },
+        "summary": "Activate or deactivate a sport (soft; rows are never deleted)",
+        "tags": [
+          "catalog-admin"
+        ]
+      }
+    },
+    "/api/admin/cities": {
+      "post": {
+        "operationId": "createAdminCity",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CityDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (unknown province)"
+          },
+          "409": {
+            "description": "CITY_NAME_TAKEN"
+          }
+        },
+        "summary": "Add a city to a province",
+        "tags": [
+          "catalog-admin"
+        ]
+      }
+    },
+    "/api/admin/cities/{id}": {
+      "put": {
+        "operationId": "renameAdminCity",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameCityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CityDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "description": "CITY_NAME_TAKEN"
+          }
+        },
+        "summary": "Rename a city",
+        "tags": [
+          "catalog-admin"
+        ]
+      }
     }
   },
   "info": {
@@ -946,6 +1282,142 @@
         },
         "required": [
           "minSupportedBuild"
+        ]
+      },
+      "RefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "24-hex id"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "SportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "24-hex id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "description": "Latin lower-case identifier, unique"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "order": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "active",
+          "order"
+        ]
+      },
+      "CreateSportDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "slug": {
+            "type": "string",
+            "description": "Latin lower-case with hyphens; generated when omitted"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateSportDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "order": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999
+          }
+        }
+      },
+      "SetActiveDto": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "active"
+        ]
+      },
+      "CreateCityDto": {
+        "type": "object",
+        "properties": {
+          "provinceId": {
+            "type": "string",
+            "description": "24-hex id of the province"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "provinceId",
+          "name"
+        ]
+      },
+      "CityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "24-hex id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provinceId": {
+            "type": "string",
+            "description": "24-hex id of the province"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "provinceId"
+        ]
+      },
+      "RenameCityDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "name"
         ]
       }
     }
