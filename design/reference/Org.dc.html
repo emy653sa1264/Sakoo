@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>پنل اشخاص حقوقی</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tap{transition:transform .15s ease;cursor:pointer}
+.tap:hover{transform:translateY(-2px)}
+.tap:active{transform:scale(.96)}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;height:960px;box-sizing:border-box;background:#F3F1EC;font-family:'Vazirmatn',sans-serif;color:#17212B;display:flex;flex-direction:column;position:relative;overflow:hidden">
+
+<div style="display:flex;align-items:center;gap:12px;padding:14px 16px 6px">
+<div style="width:50px;height:50px;border-radius:16px;background:#0B6B6B;display:flex;align-items:center;justify-content:center;font-size:26px">🏛️</div>
+<div style="flex:1"><div style="font-size:12px;color:#5B6672">پنل سازمان</div><div style="font-size:17px;font-weight:800">[نام سازمان]</div></div>
+<span style="font-size:11.5px;font-weight:700;padding:5px 12px;border-radius:99px;background:#DDF1E6;color:#14573A">تأییدشده ✅</span>
+</div>
+
+<div style="margin:8px 16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+
+<div style="grid-column:span 2;background:#17212B;border-radius:28px;padding:18px;color:#F3F1EC;display:flex;align-items:center;gap:14px;position:relative">
+<span style="position:absolute;top:-6px;left:14px;transform:rotate(-7deg);background:#F2B134;color:#17212B;border-radius:11px;padding:2px 10px;font-size:11.5px;font-weight:800;box-shadow:0 2px 0 #000">🤝 همکاری</span>
+<span style="font-size:42px">🏟️</span>
+<div style="flex:1"><div style="font-size:16px;font-weight:800">رویداد ورزشی جدید</div><div style="font-size:12px;color:#CFCBC2;margin-top:4px;line-height:1.8">رویدادت را ثبت کن تا در سکو دیده شود.</div></div>
+<button onClick="{{openForm}}" class="tap" style="min-height:46px;padding:0 16px;border-radius:14px;border:0;background:#F2B134;color:#17212B;font-family:inherit;font-size:13px;font-weight:800">ثبت</button>
+</div>
+
+<div style="background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:14px;min-height:118px"><span style="font-size:26px">👔</span><div style="font-size:14px;font-weight:800;margin-top:6px">نمایندگان مجاز</div><div style="font-size:12px;color:#5B6672;line-height:1.7">تعریف حساب برای اعضای سازمان</div></div>
+<div style="background:#FCEFD0;border-radius:24px;padding:14px;min-height:118px"><span style="font-size:26px">💼</span><div style="font-size:14px;font-weight:800;margin-top:6px">اسپانسرینگ</div><div style="font-size:12px;color:#5A3F00;line-height:1.7">مدیریت پیشنهادها</div></div>
+<div style="background:#DDF0EE;border-radius:24px;padding:14px;min-height:118px"><span style="font-size:26px">📝</span><div style="font-size:14px;font-weight:800;margin-top:6px">درخواست همکاری</div><div style="font-size:12px;color:#074848;line-height:1.7">ارسال به مدیریت سکو</div></div>
+<div style="background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:14px;min-height:118px"><span style="font-size:26px">📊</span><div style="font-size:14px;font-weight:800;margin-top:6px">گزارش رویدادها</div><div style="font-size:12px;color:#5B6672;line-height:1.7">آمار هر رویداد</div></div>
+
+<div style="grid-column:span 2;background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:14px 16px">
+<div style="font-size:14.5px;font-weight:800;margin-bottom:6px">رویدادهای من</div>
+<sc-for list="{{events}}" as="e" hint-placeholder-count="2">
+<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #EFEBE3"><span style="font-size:22px">{{e.e}}</span><div style="flex:1"><div style="font-size:13.5px;font-weight:700">{{e.t}}</div><div style="font-size:11.5px;color:#5B6672">[تاریخ شمسی]</div></div><span style="font-size:11.5px;font-weight:700;padding:4px 11px;border-radius:99px;background:{{e.bg}};color:{{e.fg}}">{{e.s}}</span></div>
+</sc-for>
+</div>
+</div>
+
+<div style="flex:1"></div>
+<div style="padding:10px 16px 16px;background:rgba(255,255,255,.96);border-top:1px solid #E6E2DA"><a href="#" style="min-height:48px;border-radius:16px;background:#F3F1EC;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:#17212B;font-size:13.5px;font-weight:700">💬 ارتباط با مدیریت سکو</a></div>
+
+<!-- Form sheet -->
+<sc-if value="{{form}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;background:rgba(23,33,43,.45)" onClick="{{closeForm}}"></div>
+<div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:16px 16px 20px;box-shadow:0 -10px 30px rgba(0,0,0,.18)">
+<div style="width:44px;height:5px;border-radius:99px;background:#D9D4CA;margin:0 auto 12px"></div>
+<div style="font-size:16px;font-weight:800;margin-bottom:10px">ثبت رویداد ورزشی 🏟️</div>
+<sc-for list="{{fields}}" as="f" hint-placeholder-count="4">
+<label style="display:block;background:#F3F1EC;border-radius:16px;padding:8px 14px 6px;margin-bottom:8px"><span style="display:block;font-size:11.5px;color:#5B6672">{{f}}</span><input style="width:100%;box-sizing:border-box;border:0;outline:0;font-family:inherit;font-size:14px;font-weight:700;min-height:30px;background:transparent"></label>
+</sc-for>
+<button onClick="{{closeForm}}" class="tap" style="width:100%;margin-top:4px;min-height:52px;border-radius:17px;border:0;background:#0B6B6B;color:#fff;font-family:inherit;font-size:15px;font-weight:800">ثبت و ارسال برای تأیید</button>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":960}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { form: false }; }
+renderVals() {
+return {
+form: this.state.form,
+openForm: () => this.setState({ form: true }),
+closeForm: () => this.setState({ form: false }),
+fields: ['عنوان رویداد', 'تاریخ برگزاری (شمسی)', 'استان و شهر', 'رشته‌ی ورزشی'],
+events: [
+{ e: '🏆', t: '[عنوان رویداد]', s: 'منتشرشده', bg: '#DDF1E6', fg: '#14573A' },
+{ e: '🎽', t: '[عنوان رویداد]', s: 'در انتظار تأیید', bg: '#FCEFD0', fg: '#5A3F00' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

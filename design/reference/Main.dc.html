@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>صفحه اصلی سکو</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6B6B}a:hover{color:#084F4F}
+.tap{transition:transform .15s ease;cursor:pointer}
+.tap:hover{transform:translateY(-2px)}
+.tap:active{transform:scale(.96)}
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-7px) rotate(4deg)}}
+.floaty{animation:floaty 3s ease-in-out infinite;display:inline-block}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;height:1760px;box-sizing:border-box;background:#F3F1EC;font-family:'Vazirmatn',sans-serif;color:#17212B;display:flex;flex-direction:column;position:relative;overflow:hidden">
+
+<!-- Top bar -->
+<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px">
+<div style="display:flex;align-items:center;gap:8px">
+<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="11" fill="#17212B"/><rect x="6" y="16" width="6.5" height="12" rx="1.5" fill="#F2B134"/><rect x="13.75" y="8" width="6.5" height="20" rx="1.5" fill="#fff"/><rect x="21.5" y="20" width="6.5" height="8" rx="1.5" fill="#0B6B6B"/></svg>
+<span style="font-size:22px;font-weight:800;letter-spacing:-0.5px">سکو</span>
+</div>
+<div style="display:flex;gap:8px">
+<a href="#" style="min-height:44px;padding:0 14px;border-radius:14px;border:1px solid #D9D4CA;background:#fff;color:#17212B;font-size:13px;font-weight:500;display:inline-flex;align-items:center;text-decoration:none">ورود</a>
+<a href="#" style="min-height:44px;padding:0 14px;border-radius:14px;background:#0B6B6B;color:#fff;font-size:13px;font-weight:700;display:inline-flex;align-items:center;text-decoration:none">ثبت‌نام</a>
+</div>
+</div>
+
+<!-- Install prompt -->
+<sc-if value="{{offline}}" hint-placeholder-val="{{false}}">
+<div style="margin:4px 16px 0;padding:10px 14px;background:#17212B;border-radius:16px;color:#F3F1EC;font-size:12.5px;line-height:1.8;display:flex;gap:8px;align-items:center"><span style="font-size:20px">📴</span><span>آفلاین هستی؛ اطلاعات ذخیره‌شده نمایش داده می‌شود. پرداخت و ثبت درخواست فعلاً در دسترس نیست.</span></div>
+</sc-if>
+<div style="margin:4px 16px 0;padding:8px 8px 8px 14px;background:{{instBg}};border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+<span style="font-size:12.5px;color:#5A3F00;line-height:1.7">{{instText}}</span>
+<span style="display:flex;gap:6px">
+<button onClick="{{install}}" class="tap" style="min-height:44px;padding:0 14px;border-radius:12px;border:0;background:#17212B;color:#fff;font-family:inherit;font-size:12.5px;font-weight:700">{{instBtn}}</button>
+<button onClick="{{toggleOffline}}" aria-label="شبیه‌سازی آفلاین" class="tap" style="min-height:44px;min-width:44px;border-radius:12px;border:1px solid #D9D4CA;background:#fff;font-size:18px">{{netIcon}}</button>
+</span>
+</div>
+
+<!-- Hero bento -->
+<div style="margin:12px 16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+
+<div style="grid-column:span 2;background:#17212B;border-radius:28px;padding:22px 20px 20px;color:#F3F1EC;position:relative;overflow:hidden">
+<svg width="150" height="120" viewBox="0 0 150 120" aria-hidden="true" style="position:absolute;left:-14px;bottom:-8px;opacity:.95"><rect x="8" y="58" width="40" height="62" rx="8" fill="#F2B134"/><rect x="55" y="22" width="40" height="98" rx="8" fill="#F3F1EC"/><rect x="102" y="76" width="40" height="44" rx="8" fill="#0B6B6B"/></svg>
+<span class="floaty" style="position:absolute;top:16px;left:20px;font-size:40px">🏆</span>
+<span style="position:absolute;top:62px;left:78px;transform:rotate(8deg);background:#F2B134;color:#17212B;border-radius:11px;padding:2px 10px;font-size:11.5px;font-weight:800;box-shadow:0 2px 0 #000">حکم رسمی ✨</span>
+<div style="font-size:11.5px;font-weight:500;color:#F2B134;letter-spacing:.2px">[شعار برند]</div>
+<h1 style="margin:8px 0 10px;font-size:26px;line-height:1.55;font-weight:800;max-width:230px">هویت حرفه‌ای ورزشی‌ات، دیجیتال و معتبر</h1>
+<p style="margin:0 0 16px;font-size:13px;line-height:1.9;color:#CFCBC2;max-width:230px">حکم رسمی بگیر، مربی و باشگاهت را پیدا کن و در یک جا مدیریت کن.</p>
+<div style="display:flex;gap:8px;position:relative">
+<a href="#" style="min-height:46px;padding:0 18px;border-radius:15px;background:#F2B134;color:#17212B;font-size:14px;font-weight:700;display:inline-flex;align-items:center;text-decoration:none">شروع ثبت‌نام</a>
+</div>
+</div>
+
+<a href="#" style="background:#0B6B6B;border-radius:24px;padding:16px;color:#fff;text-decoration:none;display:flex;flex-direction:column;justify-content:space-between;min-height:150px">
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5 7 21l5-2.6 5 2.6-1.5-7.5"/></svg>
+<div><div style="font-size:16px;font-weight:800">کلوب‌های حرفه‌ای</div><div style="font-size:12px;color:#CDEAE7;margin-top:4px;line-height:1.7">ارزیابی سه‌داوری و صدور حکم</div></div>
+</a>
+
+<a href="#" style="background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:16px;color:#17212B;text-decoration:none;display:flex;flex-direction:column;justify-content:space-between;min-height:150px">
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#17212B" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>
+<div><div style="font-size:16px;font-weight:800">فروشگاه</div><div style="font-size:12px;color:#5B6672;margin-top:4px;line-height:1.7">قیمت ویژه‌ی اعضای سکو</div></div>
+</a>
+
+<a href="#" style="grid-column:span 2;background:#FCEFD0;border-radius:24px;padding:14px 16px;color:#17212B;text-decoration:none;display:flex;align-items:center;gap:14px">
+<svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="#17212B"/><g fill="#F3F1EC"><rect x="10" y="10" width="13" height="13" rx="2"/><rect x="29" y="10" width="13" height="13" rx="2"/><rect x="10" y="29" width="13" height="13" rx="2"/><rect x="29" y="29" width="5" height="5"/><rect x="37" y="37" width="5" height="5"/></g></svg>
+<div style="flex:1"><div style="font-size:15px;font-weight:800">استعلام اصالت حکم</div><div style="font-size:12px;color:#5A3F00;margin-top:2px;line-height:1.7">کد SK-ID یا QR را وارد کن</div></div>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#17212B" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+</a>
+</div>
+
+<!-- Featured clubs -->
+<div style="margin-top:24px;padding:0 16px;display:flex;align-items:center;justify-content:space-between">
+<h2 style="margin:0;font-size:17px;font-weight:800">کلوب‌های ویژه</h2>
+<a href="#" style="font-size:12.5px;font-weight:500;min-height:44px;display:inline-flex;align-items:center">همه‌ی کلوب‌ها</a>
+</div>
+<div style="display:flex;gap:10px;padding:2px 16px 4px;overflow-x:auto">
+<sc-for list="{{clubs}}" as="c" hint-placeholder-count="3">
+<div style="flex:0 0 220px;background:#fff;border:1px solid #E6E2DA;border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:10px">
+<div style="width:44px;height:44px;border-radius:14px;background:{{c.bg}};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:{{c.fg}}">{{c.mark}}</div>
+<div style="font-size:14.5px;font-weight:800;line-height:1.5">{{c.name}}</div>
+</div>
+<div style="font-size:12px;color:#5B6672;line-height:1.8">{{c.desc}}</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap">
+<span style="font-size:11.5px;padding:4px 10px;border-radius:99px;background:#DDF0EE;color:#074848;font-weight:500">اعتبار ۳ ساله</span>
+<span style="font-size:11.5px;padding:4px 10px;border-radius:99px;background:#F3F1EC;color:#4A5561;font-weight:500">ارزیابی ویدئویی</span>
+</div>
+</div>
+</sc-for>
+</div>
+
+<!-- Trainers & clubs bento -->
+<div style="margin:22px 16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<div style="grid-column:span 2;display:flex;align-items:center;justify-content:space-between"><h2 style="margin:0;font-size:17px;font-weight:800">مربیان و باشگاه‌ها</h2></div>
+
+<div style="background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:14px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:-6px">
+<div style="width:36px;height:36px;border-radius:50%;background:#DDF0EE;border:2px solid #fff"></div>
+<div style="width:36px;height:36px;border-radius:50%;background:#FCEFD0;border:2px solid #fff;margin-right:-12px"></div>
+<div style="width:36px;height:36px;border-radius:50%;background:#E4E0D8;border:2px solid #fff;margin-right:-12px"></div>
+</div>
+<div style="font-size:15px;font-weight:800">مربیان منتخب</div>
+<div style="font-size:12px;color:#5B6672;line-height:1.8">مربیان تأییدشده با مدرک و سابقه‌ی ثبت‌شده</div>
+</div>
+
+<div style="background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:14px;display:flex;flex-direction:column;gap:10px">
+<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0B6B6B" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/></svg>
+<div style="font-size:15px;font-weight:800">باشگاه‌های فعال</div>
+<div style="font-size:12px;color:#5B6672;line-height:1.8">باشگاه‌هایی با مجوز رسمی تأییدشده</div>
+</div>
+</div>
+
+<!-- Articles bento -->
+<div style="margin:24px 16px 0;display:flex;align-items:center;justify-content:space-between">
+<h2 style="margin:0;font-size:17px;font-weight:800">آخرین مطالب</h2>
+<a href="#" style="font-size:12.5px;font-weight:500;min-height:44px;display:inline-flex;align-items:center">مطالب بیشتر</a>
+</div>
+<div style="margin:0 16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<a href="#" style="grid-column:span 2;background:#fff;border:1px solid #E6E2DA;border-radius:24px;overflow:hidden;text-decoration:none;color:#17212B">
+<div style="height:116px;background:linear-gradient(135deg,#DDF0EE,#FCEFD0)"></div>
+<div style="padding:12px 14px 14px"><div style="font-size:11.5px;color:#0B6B6B;font-weight:700">[دسته‌بندی مطلب]</div><div style="font-size:15px;font-weight:800;margin-top:4px;line-height:1.7">[عنوان مطلب منتخب اول]</div></div>
+</a>
+<a href="#" style="background:#fff;border:1px solid #E6E2DA;border-radius:22px;padding:14px;text-decoration:none;color:#17212B">
+<div style="font-size:11.5px;color:#0B6B6B;font-weight:700">[دسته‌بندی]</div><div style="font-size:13.5px;font-weight:700;margin-top:4px;line-height:1.8">[عنوان مطلب منتخب دوم]</div></a>
+<a href="#" style="background:#fff;border:1px solid #E6E2DA;border-radius:22px;padding:14px;text-decoration:none;color:#17212B">
+<div style="font-size:11.5px;color:#0B6B6B;font-weight:700">[دسته‌بندی]</div><div style="font-size:13.5px;font-weight:700;margin-top:4px;line-height:1.8">[عنوان مطلب منتخب سوم]</div></a>
+</div>
+
+<!-- Featured products -->
+<div style="margin:24px 16px 0;display:flex;align-items:center;justify-content:space-between">
+<h2 style="margin:0;font-size:17px;font-weight:800">محصولات منتخب</h2>
+<a href="#" style="font-size:12.5px;font-weight:500;min-height:44px;display:inline-flex;align-items:center">ورود به فروشگاه</a>
+</div>
+<div style="display:flex;gap:10px;padding:0 16px 4px;overflow-x:auto">
+<sc-for list="{{products}}" as="p" hint-placeholder-count="3">
+<div style="flex:0 0 150px;background:#fff;border:1px solid #E6E2DA;border-radius:22px;padding:10px;display:flex;flex-direction:column;gap:8px">
+<div style="height:96px;border-radius:16px;background:#F3F1EC"></div>
+<div style="font-size:12.5px;font-weight:700;line-height:1.7">[نام محصول]</div>
+<div style="font-size:12px;color:#5B6672">[قیمت] تومان</div>
+</div>
+</sc-for>
+</div>
+
+<!-- Ad slot -->
+<div style="margin:20px 16px 0;height:84px;border-radius:22px;border:1.5px dashed #BDB7AB;display:flex;align-items:center;justify-content:center;font-size:12.5px;color:#5B6672">جایگاه بنر تبلیغاتی (از پنل مدیریت)</div>
+
+<!-- Live platform stats -->
+<div style="margin:24px 16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<div style="grid-column:span 2;font-size:17px;font-weight:800">سکو در یک نگاه</div>
+<sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+<div style="background:{{s.bg}};border-radius:22px;padding:14px 16px;color:{{s.fg}}">
+<div style="font-size:26px;font-weight:800;line-height:1.3">—</div>
+<div style="font-size:12.5px;margin-top:2px;opacity:.9">{{s.label}}</div>
+</div>
+</sc-for>
+<div style="grid-column:span 2;font-size:11.5px;color:#5B6672;line-height:1.8">اعداد این بخش از داده‌های واقعی سیستم خوانده می‌شوند.</div>
+</div>
+
+<!-- Partnership -->
+<div style="margin:16px 16px 0;background:#17212B;border-radius:24px;padding:18px;color:#F3F1EC;display:flex;align-items:center;gap:12px">
+<div style="flex:1"><div style="font-size:15px;font-weight:800">فرصت‌های همکاری</div><div style="font-size:12px;color:#CFCBC2;margin-top:4px;line-height:1.8">اسپانسر، سازمان یا برگزارکننده‌ی رویداد هستی؟</div></div>
+<a href="#" style="min-height:44px;padding:0 14px;border-radius:14px;background:#F2B134;color:#17212B;font-size:13px;font-weight:700;display:inline-flex;align-items:center;text-decoration:none">درخواست همکاری</a>
+</div>
+
+<!-- Footer -->
+<div style="margin:18px 16px 0;font-size:12px;color:#5B6672;line-height:2;display:flex;flex-wrap:wrap;gap:4px 16px">
+<a href="#" style="min-height:44px;display:inline-flex;align-items:center">تماس با ما</a><a href="#" style="min-height:44px;display:inline-flex;align-items:center">سوالات متداول</a><a href="#" style="min-height:44px;display:inline-flex;align-items:center">قوانین و شرایط</a>
+</div>
+
+<div style="flex:1"></div>
+
+<!-- Bottom nav -->
+<nav aria-label="ناوبری اصلی" style="position:sticky;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid #E6E2DA;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 6px 10px">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+<a href="#" style="min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;color:{{n.color}};font-size:11px;font-weight:{{n.weight}}">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"/></svg>{{n.label}}</a>
+</sc-for>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1760}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { installed: false, offline: false }; }
+renderVals() {
+const st = this.state;
+return {
+offline: st.offline,
+installed: st.installed,
+instBg: st.installed ? '#DDF1E6' : '#FCEFD0',
+instText: st.installed ? '✅ سکو نصب شد؛ از صفحه‌ی گوشی باز کن' : '📲 سکو را روی صفحه‌ی گوشی نصب کن؛ مثل یک اپلیکیشن',
+instBtn: st.installed ? 'نصب شد' : 'نصب',
+install: () => this.setState({ installed: true }),
+netIcon: st.offline ? '📴' : '🌐',
+toggleOffline: () => this.setState({ offline: !st.offline }),
+clubs: [
+{ name: 'کلوب ۱۸۰ تایی‌ها', mark: '۱۸۰', bg: '#17212B', fg: '#F2B134', desc: 'ارزیابی ویدئویی با سه داور مستقل و صدور حکم دیجیتال.' },
+{ name: '[نام کلوب بعدی]', mark: '؟', bg: '#DDF0EE', fg: '#074848', desc: '[توضیح کوتاه کلوب]' },
+{ name: '[نام کلوب بعدی]', mark: '؟', bg: '#FCEFD0', fg: '#5A3F00', desc: '[توضیح کوتاه کلوب]' }
+],
+products: [{}, {}, {}],
+stats: [
+{ label: 'کاربر', bg: '#fff', fg: '#17212B' },
+{ label: 'حکم صادرشده', bg: '#DDF0EE', fg: '#074848' },
+{ label: 'مربی تأییدشده', bg: '#FCEFD0', fg: '#5A3F00' },
+{ label: 'باشگاه فعال', bg: '#fff', fg: '#17212B' }
+],
+nav: [
+{ label: 'خانه', d: 'M4 11l8-7 8 7v9H4z', color: '#0B6B6B', weight: 700 },
+{ label: 'کلوب‌ها', d: 'M12 3a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM8.5 13.5 7 21l5-2.6 5 2.6-1.5-7.5', color: '#5B6672', weight: 500 },
+{ label: 'فروشگاه', d: 'M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0', color: '#5B6672', weight: 500 },
+{ label: 'فروم', d: 'M4 5h16v11H9l-5 4z', color: '#5B6672', weight: 500 },
+{ label: 'ورود', d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', color: '#5B6672', weight: 500 }
+]
+};
+}
+}
+</script>
+</body>
+</html>

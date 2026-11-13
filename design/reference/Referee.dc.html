@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>پنل داور — بررسی درخواست</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tap{transition:transform .15s ease;cursor:pointer}
+.tap:hover{transform:translateY(-2px)}
+.tap:active{transform:scale(.96)}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.floaty{animation:floaty 3s ease-in-out infinite;display:inline-block}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;height:1180px;box-sizing:border-box;background:#F3F1EC;font-family:'Vazirmatn',sans-serif;color:#17212B;display:flex;flex-direction:column">
+
+<div style="display:flex;align-items:center;gap:8px;padding:12px 12px 4px">
+<a href="#" aria-label="بازگشت" style="width:44px;height:44px;border-radius:14px;background:#fff;border:1px solid #E6E2DA;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#17212B" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<div style="flex:1"><div style="font-size:16px;font-weight:800">بررسی درخواست</div><div style="font-size:11.5px;color:#5B6672">کد پیگیری: [کد] · کلوب ۱۸۰ تایی‌ها</div></div>
+<span style="font-size:11.5px;font-weight:700;padding:5px 12px;border-radius:99px;background:#FCEFD0;color:#5A3F00">در حال بررسی</span>
+</div>
+
+<div style="margin:10px 16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+
+<!-- Secure video -->
+<div style="grid-column:span 2;background:#17212B;border-radius:28px;overflow:hidden;color:#F3F1EC">
+<div style="height:196px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#243241,#17212B)">
+<button aria-label="پخش ویدئو" style="width:64px;height:64px;border-radius:50%;border:0;background:#F2B134;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="#17212B" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+</div>
+<div style="padding:12px 16px 14px;display:flex;align-items:center;gap:8px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F2B134" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+<span style="font-size:12px;color:#CFCBC2;line-height:1.8">پخش امن با لینک موقت و امضاشده؛ دانلود مستقیم غیرفعال است.</span>
+</div>
+</div>
+
+<!-- Standards checklist -->
+<div style="grid-column:span 2;background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:16px">
+<div style="font-size:15px;font-weight:800;margin-bottom:6px">استانداردهای کلوب</div>
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="5">
+<label style="display:flex;align-items:center;gap:12px;min-height:44px;border-top:1px solid #EFEBE3">
+<input type="checkbox" style="width:22px;height:22px;accent-color:#0B6B6B">
+<span style="font-size:13.5px">{{c}}</span>
+</label>
+</sc-for>
+</div>
+
+<!-- Independence note -->
+<div style="grid-column:span 2;background:#DDF0EE;border-radius:20px;padding:12px 16px;display:flex;gap:10px;align-items:flex-start">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#074848" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 20px;margin-top:3px"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>
+<div style="font-size:12.5px;color:#074848;line-height:1.9">رأی سایر داوران تا ثبت رأی تو نمایش داده نمی‌شود. تعارض منافع را پیش از رأی اعلام کن.</div>
+</div>
+
+<!-- Vote -->
+<div style="grid-column:span 2;background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:16px">
+<div style="font-size:15px;font-weight:800;margin-bottom:10px">رأی تو</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+<sc-for list="{{votes}}" as="v" hint-placeholder-count="3">
+<button onClick="{{v.pick}}" class="tap" style="min-height:64px;border-radius:18px;border:2px solid {{v.bd}};background:{{v.bg}};color:#17212B;font-family:inherit;font-size:14px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><span style="font-size:24px;line-height:1.1">{{v.e}}</span>{{v.label}}</button>
+</sc-for>
+</div>
+<label style="display:block;margin-top:12px;font-size:12.5px;color:#4A5561">توضیحات تخصصی</label>
+<textarea rows="3" style="width:100%;box-sizing:border-box;margin-top:6px;border:1px solid #D9D4CA;border-radius:16px;padding:12px;font-family:inherit;font-size:13.5px;resize:none;background:#FBFAF7"></textarea>
+<button onClick="{{submit}}" class="tap" style="width:100%;margin-top:12px;min-height:52px;border-radius:17px;border:0;background:{{subBg}};color:#fff;font-family:inherit;font-size:15px;font-weight:800">{{subLabel}}</button>
+<div style="font-size:11.5px;color:#5B6672;margin-top:8px;line-height:1.8;text-align:center">پس از ثبت، تغییر رأی فقط طبق سیاست مصوب و با ثبت سابقه ممکن است.</div>
+</div>
+
+<!-- Fee + history -->
+<div style="background:#FCEFD0;border-radius:24px;padding:14px 16px">
+<div style="font-size:12.5px;color:#5A3F00">حق‌الزحمه‌ی این پرونده</div>
+<div style="font-size:15px;font-weight:800;margin-top:6px">طبق سیاست مالی</div>
+</div>
+<div style="background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:14px 16px">
+<div style="font-size:12.5px;color:#5B6672">مهلت بررسی</div>
+<div style="font-size:15px;font-weight:800;margin-top:6px">[تاریخ شمسی]</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { vote: -1, done: false }; }
+renderVals() {
+const st = this.state;
+const V = [['👍', 'تأیید', '#DDF1E6', '#1F7A4D'], ['✏️', 'اصلاح', '#FCEFD0', '#B7842A'], ['👎', 'رد', '#F9E1E1', '#B4343A']];
+return {
+checks: ['فرمت و کیفیت ۱۰۸۰p', 'نمای کامل از پهلو', 'تمام بدن داخل کادر', 'نور کافی و پس‌زمینه ساده', 'مدت حداقل ۳۰ ثانیه'],
+votes: V.map((v, i) => ({ e: v[0], label: v[1], pick: () => { if (!st.done) this.setState({ vote: i }); }, bg: st.vote === i ? v[2] : '#fff', bd: st.vote === i ? v[3] : '#D9D4CA' })),
+subLabel: st.done ? '🔒 رأی ثبت شد و قفل است' : (st.vote < 0 ? 'ابتدا رأی را انتخاب کن' : 'ثبت نهایی رأی'),
+subBg: st.done ? '#1F7A4D' : (st.vote < 0 ? '#8B939B' : '#17212B'),
+submit: () => { if (st.vote >= 0) this.setState({ done: true }); }
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ثبت‌نام در کلوب و ارسال ویدئو</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tap{transition:transform .15s ease;cursor:pointer}
+.tap:hover{transform:translateY(-2px)}
+.tap:active{transform:scale(.97)}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.floaty{animation:floaty 3s ease-in-out infinite;display:inline-block}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;height:1380px;box-sizing:border-box;background:#F3F1EC;font-family:'Vazirmatn',sans-serif;color:#17212B;display:flex;flex-direction:column">
+
+<!-- App bar -->
+<div style="display:flex;align-items:center;gap:8px;padding:12px 12px 4px">
+<a href="#" aria-label="بازگشت" style="width:44px;height:44px;border-radius:14px;background:#fff;border:1px solid #E6E2DA;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#17212B" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+<div style="font-size:16px;font-weight:800">ثبت‌نام در کلوب</div>
+</div>
+
+<!-- Club header -->
+<div style="margin:8px 16px 0;background:#17212B;border-radius:28px;padding:18px;color:#F3F1EC;display:flex;gap:14px;align-items:center">
+<div style="width:62px;height:62px;border-radius:18px;background:#F2B134;color:#17212B;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800">۱۸۰</div>
+<div style="flex:1"><div style="font-size:17px;font-weight:800">کلوب ۱۸۰ تایی‌ها</div><div style="font-size:12px;color:#CFCBC2;margin-top:4px;line-height:1.8">حکم دیجیتال با اعتبار ۳ ساله و استعلام آنلاین</div></div>
+</div>
+
+<!-- Stepper -->
+<div style="margin:14px 16px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+<div>
+<div style="height:6px;border-radius:99px;background:{{s.bar}}"></div>
+<div style="font-size:11.5px;margin-top:6px;font-weight:{{s.w}};color:{{s.c}}">{{s.label}}</div>
+</div>
+</sc-for>
+</div>
+
+<!-- Bento body -->
+<div style="margin:14px 16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+
+<!-- Requirements -->
+<div style="grid-column:span 2;background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:16px">
+<div style="font-size:15px;font-weight:800;margin-bottom:10px">الزامات فیلم</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+<sc-for list="{{reqs}}" as="q" hint-placeholder-count="6">
+<div style="background:#F3F1EC;border-radius:16px;padding:10px 12px">
+<div style="font-size:11.5px;color:#5B6672">{{q.k}}</div>
+<div style="font-size:13px;font-weight:700;margin-top:2px;line-height:1.6">{{q.v}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<!-- Upload -->
+<div style="grid-column:span 2;background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:16px">
+<div style="font-size:15px;font-weight:800;margin-bottom:10px">آپلود ویدئو</div>
+<label style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:132px;border:1.5px dashed #0B6B6B;border-radius:20px;background:#EEF7F6;text-align:center;padding:12px">
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0B6B6B" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14"/></svg>
+<span style="font-size:13.5px;font-weight:700;color:#074848">انتخاب یا فیلم‌برداری ویدئو</span>
+<span style="font-size:11.5px;color:#4A5561">آپلود مستقیم و ایمن · قابل ازسرگیری در صورت قطع اینترنت</span>
+<input type="file" accept="video/mp4,video/quicktime" style="position:absolute;opacity:0;width:1px;height:1px">
+</label>
+
+<!-- Progress item -->
+<button onClick="{{startUpload}}" class="tap" style="width:100%;margin-top:10px;min-height:46px;border-radius:14px;border:1px solid #D9D4CA;background:#fff;font-family:inherit;font-size:13px;font-weight:700;color:#17212B">🎬 شبیه‌سازی آپلود ویدئو</button>
+<sc-if value="{{uploading}}" hint-placeholder-val="{{false}}">
+<div style="margin-top:10px;background:#F3F1EC;border-radius:16px;padding:12px">
+<div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="font-weight:700">[نام فایل].mp4</span><span style="color:#5B6672">{{upLabel}}</span></div>
+<div style="height:8px;border-radius:99px;background:#DAD5CB;margin-top:8px;overflow:hidden"><div style="width:{{pct}}%;height:100%;border-radius:99px;background:#0B6B6B;transition:width .3s"></div></div>
+</div>
+</sc-if>
+<div style="margin-top:10px;font-size:12px;color:#5B6672;line-height:1.9">پیش از ارسال، کیفیت، مدت و حجم فایل بررسی می‌شود.</div>
+</div>
+
+<!-- Fee -->
+<div style="background:#FCEFD0;border-radius:24px;padding:16px">
+<div style="font-size:12.5px;color:#5A3F00">هزینه‌ی ثبت‌نام</div>
+<div style="font-size:22px;font-weight:800;margin-top:6px;color:#17212B">۱۰۰٬۰۰۰ <span style="font-size:12px;font-weight:500">تومان</span></div>
+<div style="font-size:11.5px;color:#5A3F00;margin-top:4px;line-height:1.7">طبق تنظیم مدیریت</div>
+</div>
+
+<!-- Validity -->
+<div style="background:#DDF0EE;border-radius:24px;padding:16px">
+<div style="font-size:12.5px;color:#074848">اعتبار حکم</div>
+<div style="font-size:22px;font-weight:800;margin-top:6px;color:#17212B">۳ <span style="font-size:12px;font-weight:500">سال</span></div>
+<div style="font-size:11.5px;color:#074848;margin-top:4px;line-height:1.7">تمدید با ویدئوی جدید</div>
+</div>
+
+<!-- Process -->
+<div style="grid-column:span 2;background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:16px">
+<div style="font-size:15px;font-weight:800;margin-bottom:8px">بعد از پرداخت چه می‌شود؟</div>
+<sc-for list="{{flow}}" as="f" hint-placeholder-count="4">
+<div style="display:flex;gap:10px;align-items:flex-start;padding:6px 0">
+<div style="flex:0 0 26px;height:26px;border-radius:50%;background:#17212B;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">{{f.n}}</div>
+<div style="font-size:13px;line-height:1.9;padding-top:1px">{{f.t}}</div>
+</div>
+</sc-for>
+</div>
+
+<!-- Rules -->
+<label style="grid-column:span 2;display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #E6E2DA;border-radius:20px;padding:14px 16px;min-height:44px">
+<input type="checkbox" onChange="{{toggleAgree}}" style="width:22px;height:22px;margin:2px 0 0;accent-color:#0B6B6B">
+<span style="font-size:13px;line-height:1.9">قوانین و شرایط کلوب را خوانده‌ام و می‌پذیرم.</span>
+</label>
+</div>
+
+<div style="flex:1"></div>
+
+<!-- Sticky CTA -->
+<div style="padding:12px 16px 18px;background:rgba(255,255,255,.96);border-top:1px solid #E6E2DA;display:flex;flex-direction:column;gap:8px">
+<button onClick="{{pay}}" class="tap" style="min-height:52px;border-radius:17px;border:0;background:{{payBg}};color:#fff;font-family:inherit;font-size:15px;font-weight:800">{{payLabel}}</button>
+<div style="font-size:11.5px;color:#5B6672;text-align:center;line-height:1.8">پرداخت و ثبت درخواست فقط با اتصال اینترنت انجام می‌شود.</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1380}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { up: -1, agree: false, paid: false }; }
+startUpload() {
+this.setState({ up: 0, paid: false });
+const t = setInterval(() => {
+const n = this.state.up + 12;
+if (n >= 100) { clearInterval(t); this.setState({ up: 100 }); } else this.setState({ up: n });
+}, 350);
+}
+renderVals() {
+const st = this.state;
+const fa = (s) => String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+const ready = st.up >= 100 && st.agree;
+const stepOn = st.paid ? 4 : (st.up >= 100 ? 3 : 2);
+return {
+uploading: st.up >= 0, pct: Math.max(0, st.up), upLabel: st.up >= 100 ? 'آپلود کامل شد ✅' : 'در حال آپلود… ' + fa(Math.max(0, st.up)) + '٪',
+startUpload: () => this.startUpload(),
+toggleAgree: () => this.setState({ agree: !st.agree }),
+pay: () => { if (ready) this.setState({ paid: true }); },
+payBg: st.paid ? '#1F7A4D' : (ready ? '#0B6B6B' : '#8B939B'),
+payLabel: st.paid ? '🎉 ثبت شد · کد پیگیری صادر می‌شود' : (ready ? 'پرداخت و ثبت درخواست' : 'ابتدا ویدئو را بفرست و قوانین را بپذیر'),
+steps: [
+{ label: 'مشخصات', bar: '#0B6B6B', w: 500, c: '#074848' },
+{ label: 'ویدئو', bar: stepOn >= 2 ? '#17212B' : '#D9D4CA', w: 800, c: '#17212B' },
+{ label: 'پرداخت', bar: stepOn >= 3 ? '#17212B' : '#D9D4CA', w: 500, c: stepOn >= 3 ? '#17212B' : '#5B6672' },
+{ label: 'کد پیگیری', bar: stepOn >= 4 ? '#1F7A4D' : '#D9D4CA', w: 500, c: stepOn >= 4 ? '#14573A' : '#5B6672' }
+],
+reqs: [
+{ k: 'فرمت', v: 'MP4 / MOV' },
+{ k: 'حداکثر حجم', v: '۱۰۰ مگابایت' },
+{ k: 'حداقل کیفیت', v: '1080p' },
+{ k: 'مدت زمان', v: 'حداقل ۳۰ ثانیه' },
+{ k: 'زاویه', v: 'نمای کامل از پهلو' },
+{ k: 'نمایش بدن', v: 'تمام بدن داخل کادر' }
+],
+flow: [
+{ n: '۱', t: 'کد پیگیری اختصاصی برایت صادر می‌شود.' },
+{ n: '۲', t: 'سه داور مستقل ویدئو را جدا از هم بررسی می‌کنند.' },
+{ n: '۳', t: 'با دو رأی هم‌جهت، تأیید یا رد می‌شود؛ در غیر این صورت درخواست اصلاح می‌گیری.' },
+{ n: '۴', t: 'پس از تأیید، حکم PDF با QR و SK-ID صادر می‌شود.' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

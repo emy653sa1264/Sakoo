@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>پنل هنرجو</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tap{transition:transform .15s ease;cursor:pointer}
+.tap:hover{transform:translateY(-2px)}
+.tap:active{transform:scale(.96)}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.floaty{animation:floaty 3s ease-in-out infinite;display:inline-block}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;height:1000px;box-sizing:border-box;background:#F3F1EC;font-family:'Vazirmatn',sans-serif;color:#17212B;display:flex;flex-direction:column;position:relative;overflow:hidden">
+
+<!-- Header -->
+<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px">
+<div style="display:flex;align-items:center;gap:10px">
+<div style="width:46px;height:46px;border-radius:50%;background:#FCEFD0;display:flex;align-items:center;justify-content:center;font-size:24px">🏃</div>
+<div><div style="font-size:12px;color:#5B6672">سلام، قهرمان!</div><div style="font-size:16px;font-weight:800">[نام هنرجو]</div></div>
+</div>
+<button onClick="{{toggleSheet}}" aria-label="اعلان‌ها" class="tap" style="width:46px;height:46px;border-radius:15px;border:1px solid #E6E2DA;background:#fff;font-size:21px;position:relative">🔔<span style="position:absolute;top:9px;left:10px;width:10px;height:10px;border-radius:50%;background:#B4343A;border:2px solid #fff"></span></button>
+</div>
+
+<div style="margin:6px 16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+
+<!-- Today plan -->
+<div style="grid-column:span 2;background:#17212B;border-radius:28px;padding:16px 18px;color:#F3F1EC">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div style="font-size:15px;font-weight:800">برنامه‌ی امروز 📋</div>
+<span style="font-size:12px;color:#F2B134;font-weight:700">{{doneLabel}}</span>
+</div>
+<div style="height:8px;border-radius:99px;background:#33414F;margin:10px 0 8px;overflow:hidden"><div style="height:100%;width:{{pct}}%;background:#F2B134;border-radius:99px;transition:width .3s"></div></div>
+<sc-for list="{{plan}}" as="p" hint-placeholder-count="3">
+<button onClick="{{p.toggle}}" class="tap" style="width:100%;display:flex;align-items:center;gap:12px;min-height:46px;background:transparent;border:0;border-top:1px solid #2C3947;color:#F3F1EC;font-family:inherit;font-size:13.5px;text-align:right">
+<span style="width:26px;height:26px;border-radius:9px;border:2px solid {{p.bd}};background:{{p.bg}};display:flex;align-items:center;justify-content:center;font-size:14px;color:#17212B">{{p.mark}}</span>
+<span style="flex:1;text-decoration:{{p.line}};opacity:{{p.op}}">{{p.label}}</span>
+</button>
+</sc-for>
+<div style="font-size:11.5px;color:#9AA4AE;margin-top:6px">برنامه را مربی‌ات تعیین می‌کند؛ این موارد نمونه‌اند.</div>
+</div>
+
+<!-- Daily report -->
+<div style="grid-column:span 2;background:#fff;border:1px solid #E6E2DA;border-radius:26px;padding:16px">
+<div style="font-size:15px;font-weight:800;margin-bottom:10px">گزارش تمرین امروز — حالت چطوره؟</div>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">
+<sc-for list="{{moods}}" as="m" hint-placeholder-count="5">
+<button onClick="{{m.pick}}" aria-label="{{m.label}}" class="tap" style="min-height:62px;border-radius:18px;border:2px solid {{m.bd}};background:{{m.bg}};font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px">
+<span style="font-size:26px;line-height:1.1">{{m.e}}</span><span style="font-size:10.5px;color:#4A5561">{{m.label}}</span></button>
+</sc-for>
+</div>
+<button onClick="{{sendReport}}" class="tap" style="width:100%;margin-top:12px;min-height:50px;border-radius:16px;border:0;background:{{sendBg}};color:#fff;font-family:inherit;font-size:14.5px;font-weight:800">{{sendLabel}}</button>
+</div>
+
+<!-- Trainer -->
+<div style="background:#DDF0EE;border-radius:24px;padding:14px;min-height:120px;display:flex;flex-direction:column;justify-content:space-between">
+<span style="font-size:28px">🧑‍🏫</span>
+<div><div style="font-size:12px;color:#074848">مربی من</div><div style="font-size:14px;font-weight:800">[نام مربی]</div></div>
+</div>
+
+<!-- Certificate -->
+<div style="background:#FCEFD0;border-radius:24px;padding:14px;min-height:120px;display:flex;flex-direction:column;justify-content:space-between;position:relative">
+<span style="position:absolute;top:-6px;left:10px;transform:rotate(-8deg);background:#F2B134;color:#17212B;border-radius:11px;padding:2px 9px;font-size:11px;font-weight:800;box-shadow:0 2px 0 #17212B">جدید ✨</span>
+<span style="font-size:28px">🏅</span>
+<div><div style="font-size:12px;color:#5A3F00">احکام دیجیتال</div><div style="font-size:14px;font-weight:800">مشاهده‌ی حکم‌ها</div></div>
+</div>
+
+<!-- Club registration -->
+<div style="grid-column:span 2;background:#0B6B6B;border-radius:24px;padding:14px 16px;color:#fff;display:flex;align-items:center;gap:12px" class="tap">
+<span class="floaty" style="font-size:34px">🎯</span>
+<div style="flex:1"><div style="font-size:14.5px;font-weight:800">ثبت‌نام در کلوب‌ها</div><div style="font-size:12px;color:#CDEAE7;margin-top:2px">ویدئو بفرست، سه داور بررسی می‌کنند</div></div>
+<span style="font-size:20px">←</span>
+</div>
+
+<!-- Orders & classes -->
+<div style="background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:14px;min-height:96px"><span style="font-size:24px">📦</span><div style="font-size:14px;font-weight:800;margin-top:6px">سفارش‌ها</div><div style="font-size:12px;color:#5B6672">پیگیری ارسال</div></div>
+<div style="background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:14px;min-height:96px"><span style="font-size:24px">🗓️</span><div style="font-size:14px;font-weight:800;margin-top:6px">رزرو کلاس</div><div style="font-size:12px;color:#5B6672">کلاس‌های باشگاه</div></div>
+</div>
+
+<div style="flex:1"></div>
+
+<nav aria-label="ناوبری پنل" style="background:rgba(255,255,255,.96);border-top:1px solid #E6E2DA;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 6px 10px">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+<a href="#" style="min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;text-decoration:none;color:{{n.color}};font-size:11px;font-weight:{{n.weight}}"><span style="font-size:20px;line-height:1.2">{{n.e}}</span>{{n.label}}</a>
+</sc-for>
+</nav>
+
+<!-- Notification sheet -->
+<sc-if value="{{sheet}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;background:rgba(23,33,43,.45)" onClick="{{toggleSheet}}"></div>
+<div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:28px 28px 0 0;padding:16px 16px 22px;box-shadow:0 -10px 30px rgba(0,0,0,.18)">
+<div style="width:44px;height:5px;border-radius:99px;background:#D9D4CA;margin:0 auto 12px"></div>
+<div style="font-size:16px;font-weight:800;margin-bottom:6px">اعلان‌ها 🔔</div>
+<sc-for list="{{notes}}" as="n" hint-placeholder-count="3">
+<div style="display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid #EFEBE3"><span style="font-size:22px">{{n.e}}</span><span style="flex:1;font-size:13px;line-height:1.8">{{n.t}}</span></div>
+</sc-for>
+<button onClick="{{toggleSheet}}" class="tap" style="width:100%;margin-top:8px;min-height:48px;border-radius:15px;border:0;background:#17212B;color:#fff;font-family:inherit;font-size:14px;font-weight:700">بستن</button>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { done: [false, false, false], mood: -1, sent: false, sheet: false }; }
+renderVals() {
+const fa = (s) => String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+const st = this.state;
+const labels = ['[تمرین اول]', '[تمرین دوم]', '[تمرین سوم]'];
+const doneCount = st.done.filter(Boolean).length;
+const M = [['😴', 'خسته'], ['😐', 'معمولی'], ['🙂', 'خوب'], ['💪', 'قوی'], ['🔥', 'عالی']];
+return {
+plan: labels.map((label, i) => ({
+label, toggle: () => { const d = st.done.slice(); d[i] = !d[i]; this.setState({ done: d, sent: false }); },
+bd: st.done[i] ? '#F2B134' : '#5B6672', bg: st.done[i] ? '#F2B134' : 'transparent', mark: st.done[i] ? '✓' : '',
+line: st.done[i] ? 'line-through' : 'none', op: st.done[i] ? 0.6 : 1
+})),
+pct: Math.round((doneCount / 3) * 100),
+doneLabel: fa(doneCount) + ' از ۳ انجام شد' + (doneCount === 3 ? ' 🎉' : ''),
+moods: M.map((m, i) => ({ e: m[0], label: m[1], pick: () => this.setState({ mood: i, sent: false }), bd: st.mood === i ? '#0B6B6B' : '#E6E2DA', bg: st.mood === i ? '#EEF7F6' : '#fff' })),
+sendLabel: st.sent ? '✅ گزارش ثبت شد' : (st.mood < 0 ? 'ابتدا حالت را انتخاب کن' : 'ثبت گزارش روزانه'),
+sendBg: st.sent ? '#1F7A4D' : (st.mood < 0 ? '#8B939B' : '#0B6B6B'),
+sendReport: () => { if (st.mood >= 0) this.setState({ sent: true }); },
+sheet: st.sheet,
+toggleSheet: () => this.setState({ sheet: !st.sheet }),
+notes: [
+{ e: '✅', t: 'مدارک تو تأیید شد.' },
+{ e: '🏅', t: 'وضعیت درخواست داوری تغییر کرد.' },
+{ e: '⏰', t: 'تاریخ انقضای حکم نزدیک است.' }
+],
+nav: [
+{ e: '🏠', label: 'داشبورد', color: '#0B6B6B', weight: 700 },
+{ e: '📋', label: 'برنامه', color: '#5B6672', weight: 500 },
+{ e: '🏅', label: 'احکام', color: '#5B6672', weight: 500 },
+{ e: '🛍️', label: 'فروشگاه', color: '#5B6672', weight: 500 },
+{ e: '👤', label: 'پروفایل', color: '#5B6672', weight: 500 }
+]
+};
+}
+}
+</script>
+</body>
+</html>

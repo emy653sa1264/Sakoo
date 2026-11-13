@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ورود و ثبت‌نام مرحله‌ای</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tap{transition:transform .15s ease,box-shadow .15s ease;cursor:pointer}
+.tap:hover{transform:translateY(-2px)}
+.tap:active{transform:scale(.96)}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.floaty{animation:floaty 3s ease-in-out infinite;display:inline-block}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;height:860px;box-sizing:border-box;background:#F3F1EC;font-family:'Vazirmatn',sans-serif;color:#17212B;display:flex;flex-direction:column;padding:14px 16px 18px">
+
+<!-- Header -->
+<div style="display:flex;align-items:center;gap:10px">
+<button onClick="{{back}}" aria-label="مرحله‌ی قبل" class="tap" style="width:44px;height:44px;border-radius:14px;background:#fff;border:1px solid #E6E2DA;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#17212B" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+<div style="flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="4"><div style="height:6px;border-radius:99px;background:{{b}}"></div></sc-for>
+</div>
+</div>
+
+<!-- Step 1: role -->
+<sc-if value="{{s1}}" hint-placeholder-val="{{true}}">
+<div style="margin-top:18px;display:flex;align-items:center;gap:8px"><h1 style="margin:0;font-size:22px;font-weight:800">با چه نقشی وارد سکو می‌شوی؟</h1><span class="floaty" style="font-size:26px">👋</span></div>
+<p style="margin:6px 0 14px;font-size:13px;color:#4A5561;line-height:1.9">نقش فقط برای ساده‌شدن مسیر ثبت‌نام است؛ سطح دسترسی را سرور تعیین می‌کند.</p>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<sc-for list="{{roles}}" as="r" hint-placeholder-count="4">
+<button onClick="{{r.pick}}" class="tap" style="text-align:right;font-family:inherit;color:#17212B;border-radius:24px;padding:16px;min-height:150px;border:2px solid {{r.bd}};background:{{r.bg}};display:flex;flex-direction:column;justify-content:space-between;position:relative">
+<span style="font-size:38px;line-height:1">{{r.emoji}}</span>
+<span><span style="display:block;font-size:15.5px;font-weight:800">{{r.label}}</span><span style="display:block;font-size:12px;color:#4A5561;margin-top:4px;line-height:1.8">{{r.hint}}</span></span>
+<span style="position:absolute;top:10px;left:10px;font-size:18px;display:{{r.check}}">✅</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<!-- Step 2: identity -->
+<sc-if value="{{s2}}" hint-placeholder-val="{{false}}">
+<div style="margin-top:18px;display:flex;align-items:center;gap:8px"><h1 style="margin:0;font-size:22px;font-weight:800">اطلاعات هویتی</h1><span style="font-size:24px">🪪</span></div>
+<p style="margin:6px 0 12px;font-size:13px;color:#4A5561">نقش انتخابی: <b>{{roleLabel}}</b></p>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<sc-for list="{{fields}}" as="f" hint-placeholder-count="7">
+<label style="grid-column:span {{f.span}};background:#fff;border:1px solid #E6E2DA;border-radius:18px;padding:8px 14px 6px;display:block">
+<span style="display:block;font-size:11.5px;color:#5B6672">{{f.label}}</span>
+<input placeholder="{{f.ph}}" inputmode="{{f.mode}}" style="width:100%;box-sizing:border-box;border:0;outline:0;font-family:inherit;font-size:14.5px;font-weight:700;min-height:30px;background:transparent">
+</label>
+</sc-for>
+</div>
+<div style="margin-top:12px;background:#FCEFD0;border-radius:18px;padding:12px 14px;font-size:12.5px;color:#5A3F00;line-height:1.9">🔒 رشته‌ی ورزشی، استان و شهر اجباری‌اند. مدارک را در مرحله‌ی بعدی بارگذاری می‌کنی.</div>
+</sc-if>
+
+<!-- Step 3: OTP -->
+<sc-if value="{{s3}}" hint-placeholder-val="{{false}}">
+<div style="margin-top:18px;display:flex;align-items:center;gap:8px"><h1 style="margin:0;font-size:22px;font-weight:800">کد تأیید پیامکی</h1><span class="floaty" style="font-size:24px">💬</span></div>
+<p style="margin:6px 0 16px;font-size:13px;color:#4A5561;line-height:1.9">کد ۶ رقمی به شماره‌ی تأییدشده‌ات ارسال شد. مهلت: <b>۰۲:۰۰</b></p>
+<div dir="ltr" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px">
+<sc-for list="{{boxes}}" as="x" hint-placeholder-count="6">
+<div style="height:56px;border-radius:16px;background:#fff;border:2px solid {{x.bd}};display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800">{{x.ch}}</div>
+</sc-for>
+</div>
+<div dir="ltr" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px">
+<sc-for list="{{keys}}" as="k" hint-placeholder-count="12">
+<button onClick="{{k.press}}" aria-label="{{k.aria}}" class="tap" style="min-height:54px;border-radius:16px;border:1px solid #E6E2DA;background:#fff;font-family:inherit;font-size:20px;font-weight:700;color:#17212B">{{k.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+
+<!-- Step 4: done -->
+<sc-if value="{{s4}}" hint-placeholder-val="{{false}}">
+<div style="margin-top:30px;background:#17212B;border-radius:30px;padding:26px 20px;color:#F3F1EC;text-align:center;position:relative;overflow:hidden">
+<div class="floaty" style="font-size:64px;line-height:1.2">🎉</div>
+<div style="font-size:21px;font-weight:800;margin-top:8px">ثبت‌نام انجام شد!</div>
+<div style="font-size:13px;color:#CFCBC2;margin-top:8px;line-height:1.9">مدارک تو در صف بررسی قرار گرفت. نتیجه با اعلان و پیامک به تو اطلاع داده می‌شود.</div>
+<span style="display:inline-block;transform:rotate(-4deg);margin-top:16px;background:#F2B134;color:#17212B;border-radius:14px;padding:6px 14px;font-weight:800;font-size:13px;box-shadow:0 3px 0 #000">⏳ در انتظار بررسی</span>
+</div>
+<div style="margin-top:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+<div style="background:#DDF1E6;border-radius:18px;padding:12px;text-align:center;font-size:12px;font-weight:700;color:#14573A">📱<br>موبایل تأیید شد</div>
+<div style="background:#FCEFD0;border-radius:18px;padding:12px;text-align:center;font-size:12px;font-weight:700;color:#5A3F00">🪪<br>مدارک در بررسی</div>
+<div style="background:#E6E2DA;border-radius:18px;padding:12px;text-align:center;font-size:12px;font-weight:700;color:#3C4651">🏅<br>فعال‌سازی پس از تأیید</div>
+</div>
+</sc-if>
+
+<div style="flex:1"></div>
+
+<sc-if value="{{showNext}}" hint-placeholder-val="{{true}}">
+<button onClick="{{next}}" class="tap" style="min-height:54px;border-radius:18px;border:0;background:#0B6B6B;color:#fff;font-family:inherit;font-size:15.5px;font-weight:800">{{nextLabel}}</button>
+</sc-if>
+<sc-if value="{{s4}}" hint-placeholder-val="{{false}}">
+<button onClick="{{restart}}" class="tap" style="min-height:54px;border-radius:18px;border:1px solid #D9D4CA;background:#fff;color:#17212B;font-family:inherit;font-size:15px;font-weight:700">دیدن دوباره‌ی مسیر ↺</button>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":860}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { step: 1, role: 'trainer', code: '' }; }
+renderVals() {
+const fa = (s) => String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+const st = this.state;
+const R = [
+{ id: 'trainer', emoji: '🏋️', label: 'مربی', hint: 'هنرجو داری و حکم می‌گیری' },
+{ id: 'student', emoji: '🏃', label: 'هنرجو / ورزشکار', hint: 'تمرین، گزارش و حکم' },
+{ id: 'club', emoji: '🏢', label: 'مدیر باشگاه', hint: 'باشگاه و مربیانت را مدیریت کن' },
+{ id: 'org', emoji: '🏛️', label: 'شخص حقوقی', hint: 'سازمان، رویداد، اسپانسر' }
+];
+const cur = R.find((r) => r.id === st.role);
+const keys = ['۱','۲','۳','۴','۵','۶','۷','۸','۹','⌫','۰','پاک'].map((l, i) => ({
+label: l,
+aria: l,
+press: () => {
+if (l === 'پاک') return this.setState({ code: '' });
+if (l === '⌫') return this.setState({ code: st.code.slice(0, -1) });
+if (st.code.length < 6) this.setState({ code: st.code + '۰۱۲۳۴۵۶۷۸۹'.indexOf(l) });
+}
+}));
+const digits = st.code.split('');
+return {
+s1: st.step === 1, s2: st.step === 2, s3: st.step === 3, s4: st.step === 4,
+showNext: st.step < 4,
+nextLabel: ['ادامه ←', 'ارسال کد تأیید ←', 'تأیید و ثبت نهایی ✓'][st.step - 1] || '',
+roleLabel: cur.label,
+bars: [1, 2, 3, 4].map((n) => (n <= st.step ? '#0B6B6B' : '#D9D4CA')),
+roles: R.map((r) => ({
+...r, pick: () => this.setState({ role: r.id }),
+bd: r.id === st.role ? '#0B6B6B' : '#E6E2DA', bg: r.id === st.role ? '#EEF7F6' : '#fff',
+check: r.id === st.role ? 'block' : 'none'
+})),
+fields: [
+{ label: 'نام', ph: 'نام', span: 1, mode: 'text' },
+{ label: 'نام خانوادگی', ph: 'نام خانوادگی', span: 1, mode: 'text' },
+{ label: 'کد ملی', ph: '۱۰ رقم', span: 2, mode: 'numeric' },
+{ label: 'شماره موبایل', ph: '۰۹…', span: 2, mode: 'tel' },
+{ label: 'رشته‌ی ورزشی', ph: 'انتخاب رشته', span: 2, mode: 'text' },
+{ label: 'استان', ph: 'انتخاب استان', span: 1, mode: 'text' },
+{ label: 'شهر', ph: 'انتخاب شهر', span: 1, mode: 'text' }
+],
+boxes: [0, 1, 2, 3, 4, 5].map((i) => ({ ch: digits[i] !== undefined ? fa(digits[i]) : '', bd: i === digits.length ? '#0B6B6B' : '#E6E2DA' })),
+keys,
+next: () => this.setState({ step: Math.min(4, st.step + 1) }),
+back: () => this.setState({ step: Math.max(1, st.step - 1) }),
+restart: () => this.setState({ step: 1, code: '' })
+};
+}
+}
+</script>
+</body>
+</html>

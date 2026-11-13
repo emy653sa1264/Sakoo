@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>فروشگاه سکو</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tap{transition:transform .15s ease;cursor:pointer}
+.tap:hover{transform:translateY(-2px)}
+.tap:active{transform:scale(.95)}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.floaty{animation:floaty 3s ease-in-out infinite;display:inline-block}
+</style>
+</helmet>
+<div dir="rtl" style="width:390px;height:1240px;box-sizing:border-box;background:#F3F1EC;font-family:'Vazirmatn',sans-serif;color:#17212B;display:flex;flex-direction:column;position:relative">
+
+<div style="display:flex;align-items:center;gap:10px;padding:14px 16px 6px">
+<label style="flex:1;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #E6E2DA;border-radius:16px;padding:0 14px;min-height:48px"><span>🔎</span><input placeholder="جستجوی تجهیزات و خدمات" style="flex:1;border:0;outline:0;font-family:inherit;font-size:13.5px;background:transparent"></label>
+<div aria-label="سبد خرید" style="width:48px;height:48px;border-radius:16px;background:#17212B;display:flex;align-items:center;justify-content:center;font-size:22px;position:relative">🛒<span style="position:absolute;top:-6px;left:-6px;min-width:22px;height:22px;border-radius:99px;background:#F2B134;color:#17212B;font-size:12px;font-weight:800;display:{{badgeShow}};align-items:center;justify-content:center;padding:0 4px">{{cartFa}}</span></div>
+</div>
+
+<div style="display:flex;gap:8px;padding:6px 16px;overflow-x:auto">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="5">
+<button onClick="{{c.pick}}" class="tap" style="flex:0 0 auto;min-height:42px;padding:0 16px;border-radius:99px;font-family:inherit;font-size:13px;font-weight:{{c.w}};background:{{c.bg}};color:{{c.fg}};border:1px solid {{c.bd}}">{{c.e}} {{c.label}}</button>
+</sc-for>
+</div>
+
+<!-- Login state -->
+<sc-if value="{{guest}}" hint-placeholder-val="{{true}}">
+<div style="margin:8px 16px 0;background:#17212B;border-radius:24px;padding:14px 16px;color:#F3F1EC;display:flex;align-items:center;gap:12px">
+<span class="floaty" style="font-size:30px">🎁</span>
+<div style="flex:1;font-size:12.5px;line-height:1.9">برای استفاده از تخفیف‌های ویژه اعضای سکو، وارد حساب کاربری خود شوید یا ثبت‌نام کنید.</div>
+<button onClick="{{login}}" class="tap" style="min-height:44px;padding:0 14px;border-radius:13px;border:0;background:#F2B134;color:#17212B;font-family:inherit;font-size:12.5px;font-weight:800">ورود</button>
+</div>
+</sc-if>
+<sc-if value="{{member}}" hint-placeholder-val="{{false}}">
+<div style="margin:8px 16px 0;background:#DDF1E6;border-radius:24px;padding:12px 16px;color:#14573A;display:flex;align-items:center;gap:12px">
+<span style="font-size:26px">🎉</span>
+<div style="flex:1;font-size:12.5px;font-weight:700;line-height:1.9">قیمت ویژه‌ی اعضا فعال است؛ قیمت نهایی را سرور محاسبه می‌کند.</div>
+<button onClick="{{logout}}" class="tap" style="min-height:44px;padding:0 12px;border-radius:13px;border:1px solid #14573A;background:transparent;color:#14573A;font-family:inherit;font-size:12px;font-weight:700">خروج</button>
+</div>
+</sc-if>
+
+<div style="margin:12px 16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+<sc-for list="{{items}}" as="p" hint-placeholder-count="6">
+<div style="grid-column:span {{p.span}};background:#fff;border:1px solid #E6E2DA;border-radius:24px;padding:10px;display:flex;flex-direction:column;gap:8px">
+<div style="height:{{p.h}}px;border-radius:18px;background:{{p.bg}};position:relative;display:flex;align-items:center;justify-content:center;font-size:44px">{{p.e}}
+<span style="position:absolute;top:8px;right:8px;transform:rotate(-5deg);font-size:11px;font-weight:800;padding:3px 9px;border-radius:10px;background:#F2B134;color:#17212B;box-shadow:0 2px 0 #17212B">{{p.tag}}</span></div>
+<div style="font-size:13px;font-weight:700;line-height:1.7;padding:0 4px">[نام محصول]</div>
+<div style="padding:0 4px">
+<div style="font-size:13.5px;font-weight:800">[قیمت] <span style="font-size:11px;font-weight:500;color:#5B6672">تومان</span></div>
+<div style="font-size:11.5px;color:{{p.noteFg}};margin-top:2px">{{p.note}}</div>
+</div>
+<div style="display:flex;align-items:center;gap:6px;padding:0 2px 2px">
+<sc-if value="{{p.has}}" hint-placeholder-val="{{false}}">
+<button onClick="{{p.minus}}" aria-label="کم کردن" class="tap" style="width:44px;height:44px;border-radius:14px;border:1px solid #E6E2DA;background:#fff;font-size:20px;font-family:inherit">−</button>
+<span style="flex:1;text-align:center;font-size:15px;font-weight:800">{{p.qty}}</span>
+<button onClick="{{p.plus}}" aria-label="افزودن" class="tap" style="width:44px;height:44px;border-radius:14px;border:0;background:#0B6B6B;color:#fff;font-size:20px;font-family:inherit">＋</button>
+</sc-if>
+<sc-if value="{{p.none}}" hint-placeholder-val="{{true}}">
+<button onClick="{{p.plus}}" class="tap" style="flex:1;min-height:44px;border-radius:14px;border:0;background:#17212B;color:#fff;font-family:inherit;font-size:13px;font-weight:800">افزودن به سبد 🛒</button>
+</sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+
+<div style="flex:1"></div>
+
+<sc-if value="{{hasCart}}" hint-placeholder-val="{{false}}">
+<div style="margin:0 16px 8px;background:#0B6B6B;border-radius:20px;padding:10px 12px 10px 16px;color:#fff;display:flex;align-items:center;gap:10px;box-shadow:0 10px 24px rgba(11,107,107,.35)">
+<span style="font-size:22px">🛒</span><div style="flex:1;font-size:13px;font-weight:700">{{cartFa}} کالا در سبد · پرداخت پس از تأیید سرور</div>
+<button class="tap" style="min-height:44px;padding:0 16px;border-radius:14px;border:0;background:#F2B134;color:#17212B;font-family:inherit;font-size:13px;font-weight:800">ادامه ←</button>
+</div>
+</sc-if>
+
+<nav aria-label="ناوبری اصلی" style="position:sticky;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid #E6E2DA;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 6px 10px">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+<a href="#" style="min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;color:{{n.color}};font-size:11px;font-weight:{{n.weight}}"><span style="font-size:20px;line-height:1.2">{{n.e}}</span>{{n.label}}</a>
+</sc-for>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1240}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { cat: 0, member: false, qty: [0, 0, 0, 0, 0, 0] }; }
+renderVals() {
+const fa = (s) => String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+const st = this.state;
+const C = [['همه', '🛍️'], ['تجهیزات', '🏋️'], ['پوشاک', '👟'], ['مکمل', '🥤'], ['خدمات', '🎟️']];
+const P = [
+{ cat: 1, span: 2, h: 150, bg: '#DDF0EE', e: '🏋️', tag: '⭐ منتخب' },
+{ cat: 2, span: 1, h: 108, bg: '#FCEFD0', e: '👟', tag: '🔥 اعضا' },
+{ cat: 3, span: 1, h: 108, bg: '#F3F1EC', e: '🥤', tag: '🆕 جدید' },
+{ cat: 1, span: 1, h: 108, bg: '#F3F1EC', e: '🥊', tag: '🔥 اعضا' },
+{ cat: 4, span: 1, h: 108, bg: '#DDF0EE', e: '🎟️', tag: '🆕 جدید' },
+{ cat: 2, span: 2, h: 120, bg: '#FCEFD0', e: '🎽', tag: '⭐ منتخب' }
+];
+const total = st.qty.reduce((a, b) => a + b, 0);
+const set = (i, d) => () => { const q = st.qty.slice(); q[i] = Math.max(0, q[i] + d); this.setState({ qty: q }); };
+return {
+badgeShow: total > 0 ? 'flex' : 'none', cartFa: fa(total), hasCart: total > 0,
+guest: !st.member, member: st.member,
+login: () => this.setState({ member: true }), logout: () => this.setState({ member: false }),
+cats: C.map((c, i) => ({ label: c[0], e: c[1], pick: () => this.setState({ cat: i }), bg: st.cat === i ? '#17212B' : '#fff', fg: st.cat === i ? '#fff' : '#17212B', bd: st.cat === i ? '#17212B' : '#E6E2DA', w: st.cat === i ? 700 : 500 })),
+items: P.map((p, i) => ({ ...p, i })).filter((p) => st.cat === 0 || p.cat === st.cat).map((p) => ({
+span: p.span, h: p.h, bg: p.bg, e: p.e, tag: p.tag,
+note: st.member ? '🎉 قیمت ویژه‌ی اعضا اعمال شد' : 'قیمت اعضا پس از ورود نمایش داده می‌شود',
+noteFg: st.member ? '#14573A' : '#074848',
+has: st.qty[p.i] > 0, none: st.qty[p.i] === 0, qty: fa(st.qty[p.i]),
+plus: set(p.i, 1), minus: set(p.i, -1)
+})),
+nav: [
+{ e: '🏠', label: 'خانه', color: '#5B6672', weight: 500 },
+{ e: '🏅', label: 'کلوب‌ها', color: '#5B6672', weight: 500 },
+{ e: '🛍️', label: 'فروشگاه', color: '#0B6B6B', weight: 700 },
+{ e: '💬', label: 'فروم', color: '#5B6672', weight: 500 },
+{ e: '👤', label: 'ورود', color: '#5B6672', weight: 500 }
+]
+};
+}
+}
+</script>
+</body>
+</html>
