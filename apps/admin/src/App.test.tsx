@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,16 +12,14 @@ import App from './App';
 
 beforeEach(() => {
   getHealth.mockReset();
-  document.documentElement.lang = 'fa';
-  document.documentElement.dir = 'rtl';
 });
 
 describe('App', () => {
-  it('is rtl/fa', () => {
-    getHealth.mockReturnValue(new Promise(() => {}));
-    render(<App />);
-    expect(document.documentElement.dir).toBe('rtl');
-    expect(document.documentElement.lang).toBe('fa');
+  it('index.html sets lang="fa" dir="rtl" statically (no LTR flash)', () => {
+    const html = readFileSync(resolve(import.meta.dirname, '../index.html'), 'utf8');
+    const tag = html.match(/<html[^>]*>/)![0];
+    expect(tag).toContain('lang="fa"');
+    expect(tag).toContain('dir="rtl"');
   });
 
   it('shows loading first', () => {
