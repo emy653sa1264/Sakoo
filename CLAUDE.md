@@ -25,6 +25,7 @@ Spec v1.1 (`docs/v1.1/`, Persian) supplements `docs/01-14` and WINS on conflict;
 
 ## Environment gotchas
 - Host ports 27017/6379/9000/9001 may be held by other local projects; override with `MONGO_PORT`, `REDIS_PORT`, `MINIO_PORT`, `MINIO_CONSOLE_PORT` (also when running `docker compose` directly). SAKKO uses `MONGO_PORT=27117` and `REDIS_PORT=6479` in a git-ignored `.env`, with `MONGO_URI=mongodb://localhost:27117/sakko?replicaSet=rs0&directConnection=true` (keep `directConnection=true`) and `REDIS_URL=redis://localhost:6479`.
+- `TRUST_PROXY_HOPS` (0-3, default 1): exactly one trusted reverse-proxy hop for `X-Forwarded-For`; the API must never be directly exposed (a direct client could forge the header and dodge per-IP limits); 0 = use the socket address.
 - `corepack enable` fails with EPERM: ignore it, pnpm is already installed.
 - No global git identity: commit with `git -c user.name=sakko-dev -c user.email=dev@sakuu.ir commit`.
 

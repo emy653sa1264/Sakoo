@@ -1,0 +1,2 @@
+packages/contract/** text eol=lf
+packages/contract/**/*.json text eol=lf

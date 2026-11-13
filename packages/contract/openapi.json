@@ -32,6 +32,216 @@
           "health"
         ]
       }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_INVALID_CREDENTIALS (unknown ID, wrong password and malformed input are indistinguishable)"
+          },
+          "403": {
+            "description": "ACCOUNT_SUSPENDED | ACCOUNT_BLOCKED | ACCOUNT_UNVERIFIED (only after a correct password)"
+          },
+          "429": {
+            "description": "LOGIN_LOCKED (Retry-After header); refused even with the correct password"
+          }
+        },
+        "summary": "Sign in with national ID and password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/otp/request": {
+      "post": {
+        "operationId": "requestLoginOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtpRequestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Same answer for every well-formed mobile, registered or not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpRequestResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "OTP_TOO_SOON | OTP_DAILY_LIMIT | OTP_IP_LIMIT (Retry-After header)"
+          }
+        },
+        "summary": "Ask for a login code by SMS",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/otp/verify": {
+      "post": {
+        "operationId": "verifyLoginOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtpVerifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_INVALID_OTP (wrong, expired, used, unknown mobile: indistinguishable)"
+          },
+          "403": {
+            "description": "ACCOUNT_SUSPENDED | ACCOUNT_BLOCKED | ACCOUNT_UNVERIFIED"
+          },
+          "429": {
+            "description": "OTP_LOCKED | OTP_IP_LIMIT (Retry-After header)"
+          }
+        },
+        "summary": "Sign in with the SMS code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "operationId": "refreshSession",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED | REFRESH_REUSED"
+          },
+          "403": {
+            "description": "CSRF_HEADER_REQUIRED (cookie transport without x-requested-with: sakko-web)"
+          },
+          "429": {
+            "description": "RATE_LIMITED: 30 refreshes per minute per IP (Retry-After header)"
+          }
+        },
+        "summary": "Rotate the refresh token and issue a new access/refresh pair",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Revoke the current session",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/logout-all": {
+      "post": {
+        "operationId": "logoutAll",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Revoke every session of the current user",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "operationId": "getMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionUserDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The signed-in user",
+        "tags": [
+          "auth"
+        ]
+      }
     }
   },
   "info": {
@@ -66,6 +276,163 @@
           "mongo",
           "redis"
         ]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "nationalId": {
+            "type": "string",
+            "description": "Iranian national ID (Persian/Arabic digits accepted)."
+          },
+          "password": {
+            "type": "string",
+            "description": "Account password."
+          }
+        },
+        "required": [
+          "nationalId",
+          "password"
+        ]
+      },
+      "SessionUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "student",
+              "trainer",
+              "club_manager",
+              "organization",
+              "referee",
+              "super_admin",
+              "users_admin",
+              "finance_admin",
+              "shop_admin",
+              "clubs_admin",
+              "judging_admin",
+              "content_admin",
+              "support"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unverified",
+              "pending_review",
+              "approved",
+              "rejected",
+              "suspended",
+              "blocked"
+            ]
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "status"
+        ]
+      },
+      "AuthResponseDto": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "Omitted for x-sakko-client: web (HttpOnly cookie instead)."
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "Omitted for x-sakko-client: web (HttpOnly cookie instead)."
+          },
+          "expiresIn": {
+            "type": "number",
+            "description": "Access token lifetime in seconds."
+          },
+          "user": {
+            "$ref": "#/components/schemas/SessionUserDto"
+          }
+        },
+        "required": [
+          "expiresIn",
+          "user"
+        ]
+      },
+      "OtpRequestRequest": {
+        "type": "object",
+        "properties": {
+          "mobile": {
+            "type": "string",
+            "example": "09123456789"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "login"
+            ],
+            "description": "Only login is available on this public route."
+          }
+        },
+        "required": [
+          "mobile",
+          "purpose"
+        ]
+      },
+      "OtpRequestResponseDto": {
+        "type": "object",
+        "properties": {
+          "expiresInSeconds": {
+            "type": "number"
+          },
+          "resendAfterSeconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "expiresInSeconds",
+          "resendAfterSeconds"
+        ]
+      },
+      "OtpVerifyRequest": {
+        "type": "object",
+        "properties": {
+          "mobile": {
+            "type": "string",
+            "example": "09123456789"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "login"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "example": "123456"
+          }
+        },
+        "required": [
+          "mobile",
+          "purpose",
+          "code"
+        ]
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "description": "Refresh token. Ignored for web clients, which send it as the sakko_rt cookie."
+          }
+        }
       }
     }
   }

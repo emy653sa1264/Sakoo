@@ -132,3 +132,22 @@ describe('RateLimiter hardening', () => {
     }
   });
 });
+
+describe('RateLimiter.peek (fakes)', () => {
+  it('fails closed with 503 and logs the class only when Redis is down', async () => {
+    const spy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      const rl = new RateLimiter({ eval: async () => { throw new Error('boom redis://u:secret@h'); } } as unknown as Redis);
+      await expect(rl.peek('k', 3)).rejects.toBeInstanceOf(RateLimiterUnavailableError);
+      expect(JSON.stringify(spy.mock.calls)).not.toContain('secret');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('rejects an invalid limit', async () => {
+    const rl = new RateLimiter({} as unknown as Redis);
+    await expect(rl.peek('k', 0)).rejects.toThrow();
+    await expect(rl.peek('k', 1.5)).rejects.toThrow();
+  });
+});

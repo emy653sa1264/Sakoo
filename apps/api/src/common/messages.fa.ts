@@ -12,7 +12,26 @@ export type ErrorCode =
   | 'UNSUPPORTED_MEDIA_TYPE'
   | 'METHOD_NOT_ALLOWED'
   | 'CONFLICT'
-  | 'SERVICE_UNAVAILABLE';
+  | 'SERVICE_UNAVAILABLE'
+  | 'NATIONAL_ID_TAKEN'
+  | 'MOBILE_TAKEN'
+  | 'INVALID_STATUS_TRANSITION'
+  | 'USER_NOT_FOUND'
+  | 'OTP_TOO_SOON'
+  | 'OTP_DAILY_LIMIT'
+  | 'OTP_IP_LIMIT'
+  | 'OTP_LOCKED'
+  | 'TOKEN_EXPIRED'
+  | 'SESSION_REVOKED'
+  | 'REFRESH_REUSED'
+  | 'FORBIDDEN_ROLE'
+  | 'ACCOUNT_NOT_APPROVED'
+  | 'AUTH_INVALID_CREDENTIALS'
+  | 'AUTH_INVALID_OTP'
+  | 'LOGIN_LOCKED'
+  | 'ACCOUNT_SUSPENDED'
+  | 'ACCOUNT_BLOCKED'
+  | 'ACCOUNT_UNVERIFIED';
 
 export const messages: Record<ErrorCode, string> = {
   SERVICE_UNAVAILABLE: 'سرویس موقتاً در دسترس نیست؛ لطفاً دقایقی دیگر دوباره تلاش کنید.',
@@ -28,4 +47,24 @@ export const messages: Record<ErrorCode, string> = {
   UNSUPPORTED_MEDIA_TYPE: 'نوع محتوای درخواست پشتیبانی نمی‌شود.',
   METHOD_NOT_ALLOWED: 'این روش درخواست برای این مسیر مجاز نیست.',
   CONFLICT: 'درخواست با وضعیت فعلی تداخل دارد.',
+  NATIONAL_ID_TAKEN: 'این کد ملی قبلاً ثبت شده است.',
+  MOBILE_TAKEN: 'این شماره موبایل قبلاً ثبت شده است.',
+  INVALID_STATUS_TRANSITION: 'تغییر وضعیت حساب در حالت فعلی مجاز نیست.',
+  USER_NOT_FOUND: 'کاربر یافت نشد.',
+  OTP_TOO_SOON: 'کد تأیید به‌تازگی ارسال شده است؛ لطفاً کمی صبر کنید و دوباره تلاش کنید.',
+  OTP_DAILY_LIMIT: 'تعداد درخواست کد تأیید امروز به حد مجاز رسیده است؛ لطفاً بعداً تلاش کنید.',
+  OTP_IP_LIMIT: 'تعداد درخواست‌های کد تأیید از این شبکه بیش از حد مجاز است؛ لطفاً بعداً تلاش کنید.',
+  OTP_LOCKED: 'تعداد تلاش‌های ناموفق بیش از حد مجاز است؛ لطفاً پس از مدتی دوباره تلاش کنید.',
+  TOKEN_EXPIRED: 'نشست شما منقضی شده است؛ لطفاً دوباره وارد شوید.',
+  SESSION_REVOKED: 'نشست شما دیگر معتبر نیست؛ لطفاً دوباره وارد شوید.',
+  REFRESH_REUSED: 'نشست شما به‌دلایل امنیتی بسته شد؛ لطفاً دوباره وارد شوید.',
+  FORBIDDEN_ROLE: 'نقش شما اجازه دسترسی به این بخش را ندارد.',
+  ACCOUNT_NOT_APPROVED: 'حساب کاربری شما هنوز تأیید نشده است.',
+  // Login messages never say whether the account exists or which of the two inputs was wrong.
+  AUTH_INVALID_CREDENTIALS: 'کد ملی یا گذرواژه نادرست است.',
+  AUTH_INVALID_OTP: 'کد تأیید نادرست است یا منقضی شده است.',
+  LOGIN_LOCKED: 'تعداد تلاش‌های ناموفق ورود بیش از حد مجاز است؛ لطفاً پس از مدتی دوباره تلاش کنید.',
+  ACCOUNT_SUSPENDED: 'حساب کاربری شما موقتاً تعلیق شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.',
+  ACCOUNT_BLOCKED: 'حساب کاربری شما مسدود شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.',
+  ACCOUNT_UNVERIFIED: 'شماره موبایل شما هنوز تأیید نشده است؛ لطفاً ثبت‌نام را تکمیل کنید.',
 };

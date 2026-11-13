@@ -1,0 +1,27 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import type { HydratedDocument } from 'mongoose';
+import { ACCOUNT_STATUSES, ROLES, type AccountStatus, type Role } from './account-status';
+
+@Schema({ collection: 'users', strict: true, timestamps: { createdAt: true, updatedAt: false } })
+export class User {
+  /** Stored as normalised Latin digits. */
+  @Prop({ type: String, required: true, unique: true }) nationalId!: string;
+  @Prop({ type: String, required: true, unique: true }) mobile!: string;
+  @Prop({ type: String, required: true, select: false }) passwordHash!: string;
+  @Prop({ type: String, required: true, enum: ROLES }) role!: Role;
+  @Prop({ type: String, enum: ACCOUNT_STATUSES, default: 'unverified' }) status!: AccountStatus;
+  @Prop({ type: String }) firstName?: string;
+  @Prop({ type: String }) lastName?: string;
+  @Prop({ type: Date }) birthDate?: Date;
+  @Prop({ type: String }) gender?: string;
+  @Prop({ type: String }) provinceId?: string;
+  @Prop({ type: String }) cityId?: string;
+  @Prop({ type: String }) sportId?: string;
+  @Prop({ type: Boolean, default: true }) smsInformational!: boolean;
+  @Prop({ type: Date }) termsAcceptedAt?: Date;
+  @Prop({ type: Date }) lastLoginAt?: Date;
+  createdAt!: Date;
+}
+
+export type UserDocument = HydratedDocument<User>;
+export const UserSchema = SchemaFactory.createForClass(User);

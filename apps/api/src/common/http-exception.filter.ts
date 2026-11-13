@@ -55,7 +55,7 @@ export class AppExceptionFilter implements ExceptionFilter {
       }
     }
 
-    if (code === 'RATE_LIMITED' && retryAfter) {
+    if (status === 429 && retryAfter) {
       details = { ...details, retryAfterSeconds: retryAfter };
       res.setHeader('Retry-After', String(retryAfter));
     }
