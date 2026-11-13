@@ -441,6 +441,125 @@
           "panel"
         ]
       }
+    },
+    "/api/admin/settings": {
+      "get": {
+        "operationId": "getAdminSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_POLICY (role without manage_settings) | ACCOUNT_NOT_APPROVED"
+          }
+        },
+        "summary": "All settings (effective values: stored or default)",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/admin/settings/{key}": {
+      "put": {
+        "operationId": "updateAdminSetting",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSettingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetSettingResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (details.fields lists the offending paths)"
+          },
+          "403": {
+            "description": "FORBIDDEN_POLICY | SETTING_READ_ONLY (otp.limits)"
+          },
+          "404": {
+            "description": "SETTING_NOT_FOUND"
+          }
+        },
+        "summary": "Replace one setting; responds with the stored, normalised value",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/public": {
+      "get": {
+        "operationId": "getPublicSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Public subset: document limits, contact info, app version policy",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/app/version-policy": {
+      "get": {
+        "operationId": "getAppVersionPolicy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionPolicyDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Minimum supported app build (PWA update gate)",
+        "tags": [
+          "settings"
+        ]
+      }
     }
   },
   "info": {
@@ -722,6 +841,111 @@
           "role",
           "profileSummary",
           "limited"
+        ]
+      },
+      "AdminSettingsDto": {
+        "type": "object",
+        "properties": {
+          "documents.limits": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "DocumentType -> { maxBytes, mime[] }"
+          },
+          "otp.limits": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Read-only display of the OTP limits"
+          },
+          "sms.limits": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "{ quietHours: { start, end }, perTemplate: { SMS-01..SMS-15: { enabled, dailyCap } } }"
+          },
+          "sms.templates": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "SMS-01..SMS-15 -> template text"
+          },
+          "contact.info": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Public contact details (strings, may be empty)"
+          },
+          "app.versionPolicy": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "{ minSupportedBuild }"
+          }
+        },
+        "required": [
+          "documents.limits",
+          "otp.limits",
+          "sms.limits",
+          "sms.templates",
+          "contact.info",
+          "app.versionPolicy"
+        ]
+      },
+      "SetSettingDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "object",
+            "description": "The new value; its shape depends on the key and is validated strictly",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "SetSettingResultDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      },
+      "PublicSettingsDto": {
+        "type": "object",
+        "properties": {
+          "documents.limits": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "contact.info": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "app.versionPolicy": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "documents.limits",
+          "contact.info",
+          "app.versionPolicy"
+        ]
+      },
+      "VersionPolicyDto": {
+        "type": "object",
+        "properties": {
+          "minSupportedBuild": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "minSupportedBuild"
         ]
       }
     }
