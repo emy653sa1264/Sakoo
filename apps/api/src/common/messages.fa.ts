@@ -20,7 +20,12 @@ export type ErrorCode =
   | 'OTP_TOO_SOON'
   | 'OTP_DAILY_LIMIT'
   | 'OTP_IP_LIMIT'
-  | 'OTP_LOCKED';
+  | 'OTP_LOCKED'
+  | 'TOKEN_EXPIRED'
+  | 'SESSION_REVOKED'
+  | 'REFRESH_REUSED'
+  | 'FORBIDDEN_ROLE'
+  | 'ACCOUNT_NOT_APPROVED';
 
 export const messages: Record<ErrorCode, string> = {
   SERVICE_UNAVAILABLE: 'سرویس موقتاً در دسترس نیست؛ لطفاً دقایقی دیگر دوباره تلاش کنید.',
@@ -44,4 +49,9 @@ export const messages: Record<ErrorCode, string> = {
   OTP_DAILY_LIMIT: 'تعداد درخواست کد تأیید امروز به حد مجاز رسیده است؛ لطفاً بعداً تلاش کنید.',
   OTP_IP_LIMIT: 'تعداد درخواست‌های کد تأیید از این شبکه بیش از حد مجاز است؛ لطفاً بعداً تلاش کنید.',
   OTP_LOCKED: 'تعداد تلاش‌های ناموفق بیش از حد مجاز است؛ لطفاً پس از مدتی دوباره تلاش کنید.',
+  TOKEN_EXPIRED: 'نشست شما منقضی شده است؛ لطفاً دوباره وارد شوید.',
+  SESSION_REVOKED: 'نشست شما دیگر معتبر نیست؛ لطفاً دوباره وارد شوید.',
+  REFRESH_REUSED: 'نشست شما به‌دلایل امنیتی بسته شد؛ لطفاً دوباره وارد شوید.',
+  FORBIDDEN_ROLE: 'نقش شما اجازه دسترسی به این بخش را ندارد.',
+  ACCOUNT_NOT_APPROVED: 'حساب کاربری شما هنوز تأیید نشده است.',
 };

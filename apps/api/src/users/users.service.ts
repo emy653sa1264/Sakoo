@@ -168,6 +168,13 @@ export class UsersService {
     return u ? { id: u._id.toString(), role: u.role!, status: u.status!, passwordHash: u.passwordHash! } : null;
   }
 
+  /** Role and status straight from the database: the auth guard calls this on every request (one indexed _id lookup). */
+  async getAuthState(id: string): Promise<{ role: Role; status: AccountStatus } | null> {
+    if (!isValidObjectId(id)) return null;
+    const u = await this.users.findById(id).select('role status').lean<Raw>();
+    return u ? { role: u.role!, status: u.status! } : null;
+  }
+
   async isActive(id: string): Promise<boolean> {
     if (!isValidObjectId(id)) return false;
     const u = await this.users.findById(id).select('status').lean<Raw>();
