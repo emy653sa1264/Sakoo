@@ -77,6 +77,15 @@ if (existsSync(join(root, 'CLAUDE.md'))) {
   }
 }
 
+// money rule content must not silently disappear
+function mustContain(path, needles) {
+  if (!existsSync(join(root, path))) return;
+  const t = read(path);
+  for (const n of needles) if (!t.includes(n)) fail(`${path}: missing "${n}"`);
+}
+mustContain('.claude/skills/sakko-money/SKILL.md', ['11,667', '11,666', '50', '15', '35']);
+mustContain('.claude/agents/finance-auditor.md', ['11,666']);
+
 if (errors.length) {
   console.error(`check:claude FAILED (${errors.length})\n` + errors.map((e) => ` - ${e}`).join('\n'));
   process.exit(1);
