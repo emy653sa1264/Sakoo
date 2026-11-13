@@ -5,3 +5,7 @@ dist/
 build/
 .dart_tool/
 coverage/
+.env.*
+!.env.example
+*.log
+.DS_Store
