@@ -12,7 +12,11 @@ export type ErrorCode =
   | 'UNSUPPORTED_MEDIA_TYPE'
   | 'METHOD_NOT_ALLOWED'
   | 'CONFLICT'
-  | 'SERVICE_UNAVAILABLE';
+  | 'SERVICE_UNAVAILABLE'
+  | 'NATIONAL_ID_TAKEN'
+  | 'MOBILE_TAKEN'
+  | 'INVALID_STATUS_TRANSITION'
+  | 'USER_NOT_FOUND';
 
 export const messages: Record<ErrorCode, string> = {
   SERVICE_UNAVAILABLE: 'سرویس موقتاً در دسترس نیست؛ لطفاً دقایقی دیگر دوباره تلاش کنید.',
@@ -28,4 +32,8 @@ export const messages: Record<ErrorCode, string> = {
   UNSUPPORTED_MEDIA_TYPE: 'نوع محتوای درخواست پشتیبانی نمی‌شود.',
   METHOD_NOT_ALLOWED: 'این روش درخواست برای این مسیر مجاز نیست.',
   CONFLICT: 'درخواست با وضعیت فعلی تداخل دارد.',
+  NATIONAL_ID_TAKEN: 'این کد ملی قبلاً ثبت شده است.',
+  MOBILE_TAKEN: 'این شماره موبایل قبلاً ثبت شده است.',
+  INVALID_STATUS_TRANSITION: 'تغییر وضعیت حساب در حالت فعلی مجاز نیست.',
+  USER_NOT_FOUND: 'کاربر یافت نشد.',
 };
