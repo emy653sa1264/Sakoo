@@ -16,7 +16,11 @@ export type ErrorCode =
   | 'NATIONAL_ID_TAKEN'
   | 'MOBILE_TAKEN'
   | 'INVALID_STATUS_TRANSITION'
-  | 'USER_NOT_FOUND';
+  | 'USER_NOT_FOUND'
+  | 'OTP_TOO_SOON'
+  | 'OTP_DAILY_LIMIT'
+  | 'OTP_IP_LIMIT'
+  | 'OTP_LOCKED';
 
 export const messages: Record<ErrorCode, string> = {
   SERVICE_UNAVAILABLE: 'سرویس موقتاً در دسترس نیست؛ لطفاً دقایقی دیگر دوباره تلاش کنید.',
@@ -36,4 +40,8 @@ export const messages: Record<ErrorCode, string> = {
   MOBILE_TAKEN: 'این شماره موبایل قبلاً ثبت شده است.',
   INVALID_STATUS_TRANSITION: 'تغییر وضعیت حساب در حالت فعلی مجاز نیست.',
   USER_NOT_FOUND: 'کاربر یافت نشد.',
+  OTP_TOO_SOON: 'کد تأیید به‌تازگی ارسال شده است؛ لطفاً کمی صبر کنید و دوباره تلاش کنید.',
+  OTP_DAILY_LIMIT: 'تعداد درخواست کد تأیید امروز به حد مجاز رسیده است؛ لطفاً بعداً تلاش کنید.',
+  OTP_IP_LIMIT: 'تعداد درخواست‌های کد تأیید از این شبکه بیش از حد مجاز است؛ لطفاً بعداً تلاش کنید.',
+  OTP_LOCKED: 'تعداد تلاش‌های ناموفق بیش از حد مجاز است؛ لطفاً پس از مدتی دوباره تلاش کنید.',
 };
