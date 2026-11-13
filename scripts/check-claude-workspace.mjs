@@ -1,6 +1,7 @@
 // Verifies the Claude workspace (CLAUDE.md, agents, skills). No deps. Run: pnpm check:claude
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,7 +29,7 @@ else {
 }
 
 // agents
-const agents = ['api-architect', 'flutter-dev', 'admin-ui-dev', 'security-reviewer', 'qa-tester', 'finance-auditor'];
+const agents = ['api-architect', 'admin-ui-dev', 'pwa-dev', 'security-reviewer', 'qa-tester', 'finance-auditor'];
 for (const a of agents) {
   const p = `.claude/agents/${a}.md`;
   const fm = frontmatter(p);
@@ -40,6 +41,49 @@ for (const a of agents) {
     else if (/\b(Write|Edit|Bash|MultiEdit|NotebookEdit|PowerShell)\b/.test(fm.tools))
       fail(`${p}: read-only agent has write/exec tool: ${fm.tools}`);
   }
+}
+
+// Returns job ids and job `name:` values from the top-level `jobs:` mapping of a workflow file.
+export function ciJobs(yaml) {
+  const out = [];
+  let inJobs = false;
+  for (const line of yaml.replace(/\r\n/g, '\n').split('\n')) {
+    if (/^\S/.test(line)) inJobs = /^jobs:\s*(#.*)?$/.test(line);
+    else if (inJobs) {
+      const id = line.match(/^ {2}([\w-]+|"[^"]+"|'[^']+'):\s*(#.*)?$/);
+      const nm = line.match(/^ {4}name:\s*["']?([^"'#]+?)["']?\s*(#.*)?$/);
+      if (id) out.push(id[1].replace(/["']/g, ''));
+      else if (nm) out.push(nm[1]);
+    }
+  }
+  return out;
+}
+{
+  const sample = 'name: x\njobs:\n  api:\n    name: API\n  "mobile":\n    runs-on: u\nenv:\n  mobile:\n';
+  const got = ciJobs(sample).join(',');
+  if (got !== 'api,API,mobile') fail(`ciJobs self-check failed: ${got}`);
+}
+
+// Native app retired (2026-11-13): only admin/api/web may exist under apps/, no stray agents, no CI job named mobile
+{
+  for (const p of ['apps/web/package.json', 'apps/admin/package.json', 'packages/web-common/package.json'])
+    if (!existsSync(join(root, p))) fail(`missing workspace package: ${p}`);
+  const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n');
+  const badApp = tracked.find((f) => /^apps\/[^/]+\//.test(f) && !/^apps\/(admin|api|web)\//.test(f));
+  if (badApp) fail(`unexpected app directory tracked: ${badApp}`);
+  const extra = readdirSync(join(root, '.claude/agents')).filter((f) => !agents.includes(f.replace(/\.md$/, '')));
+  if (extra.length) fail(`unexpected agents: ${extra.join(', ')}`);
+  if (existsSync(join(root, '.github/workflows/ci.yml')) && ciJobs(read('.github/workflows/ci.yml')).some((j) => /^mobile$/i.test(j)))
+    fail('ci.yml still has a job named mobile');
+}
+
+// Stale references to the retired native client in the Claude workspace files.
+{
+  const files = ['CLAUDE.md'];
+  for (const d of ['.claude/agents', '.claude/skills'])
+    for (const f of readdirSync(join(root, d), { recursive: true })) if (String(f).endsWith('.md')) files.push(`${d}/${f}`);
+  for (const f of files)
+    if (/(admin|web), mobile|mobile (app|client)|\bflutter\b|\bdart\b/i.test(read(f))) fail(`${f}: stale reference to the retired native client`);
 }
 
 // skills

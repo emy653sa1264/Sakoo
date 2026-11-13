@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(import.meta.dirname, '../../../..');
 const tokens = JSON.parse(readFileSync(path.join(root, 'design/tokens.json'), 'utf8'));
 const css = readFileSync(path.join(root, 'apps/admin/src/styles/tokens.css'), 'utf8');
-const dart = readFileSync(path.join(root, 'apps/mobile/lib/core/design_tokens.dart'), 'utf8');
 
 const cssPrefix: Record<string, string> = {
   color: 'color',
@@ -41,10 +40,24 @@ function contrast(a: string, b: string) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+// Every pair the integration spec (section 1B) relies on must be gated.
+const requiredPairs: [string, string][] = [
+  ['foreground', 'background'], ['foreground', 'surface'], ['foreground', 'muted'],
+  ['muted-foreground', 'background'], ['muted-foreground', 'surface'],
+  ['primary', 'background'], ['primary-foreground', 'primary'],
+  ['accent-foreground', 'accent'], ['warning-foreground', 'warning'],
+  ['success-text', 'surface'], ['success-text', 'background'], ['success-foreground', 'success'],
+  ['secondary-text', 'surface'], ['secondary-text', 'background'],
+  ['danger-foreground', 'danger'], ['danger', 'surface'], ['danger', 'background'],
+  ['primary-soft-foreground', 'primary-soft'], ['success-soft-foreground', 'success-soft'],
+  ['danger-soft-foreground', 'danger-soft'], ['warning-soft-foreground', 'warning-soft'],
+  ['input-border', 'surface'], ['input-border', 'background'],
+];
+
 describe('design tokens', () => {
   it('has a modest number of tokens', () => {
     expect(all.length).toBeGreaterThanOrEqual(25);
-    expect(all.length).toBeLessThanOrEqual(70);
+    expect(all.length).toBeLessThanOrEqual(75);
   });
 
   it.each(all)('tokens.css declares $cssVar with the same value', ({ cssVar, value }) => {
@@ -53,20 +66,26 @@ describe('design tokens', () => {
     expect(m![1].trim()).toBe(value);
   });
 
+  it.each(requiredPairs)('$pairs gates %s on %s', (fg, bg) => {
+    const list = tokens.$pairs as { fg: string; bg: string; large?: boolean }[];
+    expect(list.find((p) => p.fg === fg && p.bg === bg), 'pair missing').toBeDefined();
+  });
+
+  it.each(['accent', 'warning', 'secondary', 'success'])('white text on %s stays out of $pairs (fails 4.5:1)', (bg) => {
+    expect(contrast('#FFFFFF', tokens.color[bg])).toBeLessThan(4.5);
+    const list = tokens.$pairs as { fg: string; bg: string }[];
+    expect(list.some((p) => p.bg === bg && tokens.color[p.fg].toUpperCase() === '#FFFFFF')).toBe(false);
+  });
+
+  it('never marks a pair as large-only', () => {
+    expect((tokens.$pairs as { large?: boolean }[]).some((p) => p.large)).toBe(false);
+  });
+
   it.each(tokens.$pairs as { fg: string; bg: string; large?: boolean }[])(
     'contrast $fg on $bg',
     ({ fg, bg, large }) => {
       const ratio = contrast(tokens.color[fg], tokens.color[bg]);
       expect(ratio).toBeGreaterThanOrEqual(large ? 3 : 4.5);
-    },
-  );
-
-  it.each(Object.entries(tokens.color).filter(([k]) => !k.startsWith('$')))(
-    'design_tokens.dart contains color %s',
-    (name, value) => {
-      const camel = 'color' + name.split('-').map((p) => p[0].toUpperCase() + p.slice(1)).join('');
-      expect(dart).toContain(camel);
-      expect(dart).toContain(`0xFF${(value as string).slice(1).toUpperCase()}`);
     },
   );
 });
