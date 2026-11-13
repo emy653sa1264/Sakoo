@@ -2,6 +2,7 @@
 
 Persian, RTL, mobile-first sports platform for Iran (sakuu.ir). Currency: toman.
 Product docs in `docs/` are Persian and are the source of truth; `docs/CLAUDE.md` is the master instruction file. This file is the English operating summary.
+Spec v1.1 (`docs/v1.1/`, Persian) supplements `docs/01-14` and WINS on conflict; read `docs/superpowers/specs/2026-11-13-v1.1-integration.md` first: decisions, corrections, phase plan and the 35-item acceptance tracker.
 
 ## Stack and folder map
 - `apps/api` NestJS 11 + TypeScript 5 + Mongoose; Redis; OpenAPI served by the API.
@@ -49,7 +50,7 @@ Product docs in `docs/` are Persian and are the source of truth; `docs/CLAUDE.md
 
 ## Workflow
 - Before touching a module, read the matching `docs/NN-*.md` (index table in `docs/CLAUDE.md`).
-- Phase order comes from `docs/13-development-phases.md`; each phase has a plan in `docs/superpowers/plans/`. Do not start risky next-phase work before the current phase is verified.
+- Phase order: the v1.1 integration doc section 5 supersedes `docs/13-development-phases.md`; each phase has a plan in `docs/superpowers/plans/`. Do not start risky next-phase work before the current phase is verified.
 - Tests first; show failing then passing output.
 - End of each phase report: completed features, changed files, DB changes, tests run, results, remaining problems, next-phase dependencies (use the `sakko-phase-report` skill).
 - Agents: `api-architect`, `flutter-dev`, `admin-ui-dev`, `security-reviewer` (read-only), `qa-tester`, `finance-auditor` (read-only). Skills: `sakko-module`, `sakko-rtl-ui`, `sakko-money`, `sakko-phase-report`.
