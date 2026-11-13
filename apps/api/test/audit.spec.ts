@@ -127,9 +127,32 @@ describe('AuditService', () => {
     expect((Object.prototype as Record<string, unknown>).x).toBeUndefined();
   });
 
-  it('redacts pin only as an exact key, not as a substring', async () => {
-    const doc = await metaOf({ PIN: '1', mapping: 'a', shipping: 'b', spinner: 'c' });
-    expect(doc.meta).toEqual({ PIN: '[REDACTED]', mapping: 'a', shipping: 'b', spinner: 'c' });
+  it('redacts pin when any key segment is pin, not as a substring', async () => {
+    const doc = await metaOf({ userPin: '1', pinCode: '1', pin_code: '1', transactionPin: '1', PIN: '1', mapping: 'a', shipping: 'b', spinner: 'c', pinned: 'd' });
+    expect(doc.meta).toEqual({
+      userPin: '[REDACTED]', pinCode: '[REDACTED]', pin_code: '[REDACTED]', transactionPin: '[REDACTED]', PIN: '[REDACTED]',
+      mapping: 'a', shipping: 'b', spinner: 'c', pinned: 'd',
+    });
+  });
+
+  it('write timeout: a never-resolving create does not hang or throw, logs class name only', async () => {
+    jest.useFakeTimers();
+    const m = fakeModel();
+    m.create.mockReturnValue(new Promise(() => undefined));
+    const err = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const p = new AuditService(m as never).record({ ...base });
+    await jest.advanceTimersByTimeAsync(2000);
+    await expect(p).resolves.toBeUndefined();
+    expect(err).toHaveBeenCalledTimes(1);
+    expect(String(err.mock.calls[0][0])).toBe('audit write failed: AuditTimeoutError');
+    err.mockRestore();
+    jest.useRealTimers();
+  });
+
+  it('null-prototype targetId is stored as [invalid] and the row is kept', async () => {
+    const m = fakeModel();
+    await new AuditService(m as never).record({ ...base, targetId: Object.create(null) as never });
+    expect(m.created[0].targetId).toBe('[invalid]');
   });
 
   it('stores numeric targetId as string, rejects bad ones', async () => {

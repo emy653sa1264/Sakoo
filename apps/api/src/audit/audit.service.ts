@@ -31,7 +31,8 @@ class AuditTimeoutError extends Error {}
 
 function isSensitiveKey(k: string): boolean {
   const l = k.toLowerCase();
-  return l === 'pin' || SENSITIVE.some((s) => l.includes(s));
+  const segments = k.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/);
+  return segments.includes('pin') || SENSITIVE.some((s) => l.includes(s));
 }
 
 function redact(v: unknown, depth: number, path: WeakSet<object>, budget: { n: number }): unknown {
@@ -82,6 +83,16 @@ function sanitizeMeta(meta: Record<string, unknown>): Record<string, unknown> {
   }
 }
 
+function safeTargetId(v: unknown): string | null {
+  if (v === null) return null;
+  try {
+    const t = String(v);
+    return TARGET_ID_RE.test(t) ? t : '[invalid]';
+  } catch {
+    return '[invalid]';
+  }
+}
+
 const cap = (v: string): string => (v.length > MAX_STR ? v.slice(0, MAX_STR) : v);
 const capOrNull = (v: string | null): string | null => (typeof v === 'string' ? cap(v) : null);
 
@@ -105,7 +116,7 @@ export class AuditService {
         actorRole: capOrNull(entry.actorRole),
         action: cap(String(entry.action)),
         targetType: cap(String(entry.targetType)),
-        targetId: entry.targetId === null ? null : TARGET_ID_RE.test(String(entry.targetId)) ? String(entry.targetId) : '[invalid]',
+        targetId: safeTargetId(entry.targetId),
         ...(entry.meta ? { meta: sanitizeMeta(entry.meta) } : {}),
         ...(entry.ip !== undefined ? { ip: cap(String(entry.ip)) } : {}),
       };
