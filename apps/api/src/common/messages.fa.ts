@@ -32,7 +32,9 @@ export type ErrorCode =
   | 'LOGIN_LOCKED'
   | 'ACCOUNT_SUSPENDED'
   | 'ACCOUNT_BLOCKED'
-  | 'ACCOUNT_UNVERIFIED';
+  | 'ACCOUNT_UNVERIFIED'
+  | 'SETTING_NOT_FOUND'
+  | 'SETTING_READ_ONLY';
 
 export const messages: Record<ErrorCode, string> = {
   SERVICE_UNAVAILABLE: 'سرویس موقتاً در دسترس نیست؛ لطفاً دقایقی دیگر دوباره تلاش کنید.',
@@ -69,4 +71,6 @@ export const messages: Record<ErrorCode, string> = {
   ACCOUNT_SUSPENDED: 'حساب کاربری شما موقتاً تعلیق شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.',
   ACCOUNT_BLOCKED: 'حساب کاربری شما مسدود شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.',
   ACCOUNT_UNVERIFIED: 'شماره موبایل شما هنوز تأیید نشده است؛ لطفاً ثبت‌نام را تکمیل کنید.',
+  SETTING_NOT_FOUND: 'تنظیم مورد نظر یافت نشد.',
+  SETTING_READ_ONLY: 'این تنظیم فقط برای نمایش است و قابل ویرایش نیست.',
 };

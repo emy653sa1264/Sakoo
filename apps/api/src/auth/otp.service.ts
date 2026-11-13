@@ -26,15 +26,27 @@ export interface OtpOptions {
 }
 export const OTP_OPTIONS = Symbol('OTP_OPTIONS');
 
-const DEFAULT_TTL_SECONDS = 120;
-const DEFAULT_COOLDOWN_SECONDS = 60;
-const MAX_ATTEMPTS = 5;
-const DAILY_LIMIT = 5;
+/** The single source of the OTP numbers; the admin settings screen displays these read-only (settings `otp.limits`). */
+export const OTP_LIMITS = {
+  codeLength: 6,
+  ttlSeconds: 120,
+  resendCooldownSeconds: 60,
+  maxRequestsPerDay: 5,
+  maxAttemptsPerCode: 5,
+  ipRequestsPerHour: 20,
+  ipVerifyPerHour: 60, // verify attempts per IP bucket per hour, on top of the per-mobile budgets
+  failedVerifiesPerIpMobilePer24h: 10,
+} as const;
+
+const DEFAULT_TTL_SECONDS = OTP_LIMITS.ttlSeconds;
+const DEFAULT_COOLDOWN_SECONDS = OTP_LIMITS.resendCooldownSeconds;
+const MAX_ATTEMPTS = OTP_LIMITS.maxAttemptsPerCode;
+const DAILY_LIMIT = OTP_LIMITS.maxRequestsPerDay;
 const DAY_SECONDS = 86_400;
-const IP_LIMIT = 20;
-const VERIFY_IP_LIMIT = 60; // verify attempts per IP bucket per hour, on top of the per-mobile budgets
+const IP_LIMIT = OTP_LIMITS.ipRequestsPerHour;
+const VERIFY_IP_LIMIT = OTP_LIMITS.ipVerifyPerHour;
 const HOUR_SECONDS = 3_600;
-const FAIL_LIMIT = 10;
+const FAIL_LIMIT = OTP_LIMITS.failedVerifiesPerIpMobilePer24h;
 const FAIL_WINDOW_SECONDS = 86_400;
 const PURPOSES: readonly string[] = ['login', 'registration'];
 
@@ -163,7 +175,7 @@ export class OtpService {
     const day = await this.limiter.hit(`otp:day:${mobile}`, DAILY_LIMIT, DAY_SECONDS);
     if (!day.allowed) throw new AppError('OTP_DAILY_LIMIT', 429, { retryAfterSeconds: day.retryAfterSeconds });
 
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const code = String(randomInt(0, 10 ** OTP_LIMITS.codeLength)).padStart(OTP_LIMITS.codeLength, '0');
     const recordKey = this.recordKey(purpose, mobile);
     const cooldownKey = this.cooldownKey(purpose, mobile);
     let stored: [number, number];

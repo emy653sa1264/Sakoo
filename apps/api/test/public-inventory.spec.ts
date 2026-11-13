@@ -65,9 +65,9 @@ describe('route inventory', () => {
     expect(controllers).toBe(expectedControllers);
   });
 
-  it('only health, login, OTP request/verify and refresh bypass authentication; any new public route must be added here deliberately', () => {
+  it('only health, login, OTP request/verify, refresh, the public settings and the version policy bypass authentication; any new public route must be added here deliberately', () => {
     expect(routes.filter((r) => r.public).map((r) => r.id).sort()).toEqual(
-      ['GET /health', 'POST /auth/login', 'POST /auth/otp/request', 'POST /auth/otp/verify', 'POST /auth/refresh'].sort(),
+      ['GET /app/version-policy', 'GET /health', 'GET /settings/public', 'POST /auth/login', 'POST /auth/otp/request', 'POST /auth/otp/verify', 'POST /auth/refresh'].sort(),
     );
   });
 
