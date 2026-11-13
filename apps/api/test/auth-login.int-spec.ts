@@ -404,9 +404,11 @@ describe('Login, OTP login, lockout (real Mongo + Redis, full HTTP stack)', () =
       // Either the correct password takes the 10th reservation (allowed, then refunded) or it is refused as locked;
       // a refund may let later arrivals through, so the invariant is only the bound on concurrent verifications.
       const res = await Promise.all([login(u.nationalId, PASSWORD, ip), ...Array.from({ length: 9 }, () => login(u.nationalId, WRONG, ip))]);
-      expect(verify.mock.calls.length).toBeLessThanOrEqual(10);
+      expect(verify.mock.calls.length).toBeLessThanOrEqual(2);
       expect(res.filter((r) => r.status === 200).length).toBeLessThanOrEqual(1);
+      expect(res.filter((r) => r.status === 401).length).toBeLessThanOrEqual(1);
       expect(res.every((r) => [200, 401, 429].includes(r.status))).toBe(true);
+      expect(Number(await redis.get(ipKey(ip, u.nationalId)))).toBeLessThanOrEqual(10);
     });
 
     it('a successful login gives its reservation back: 3 failures + success leaves the counters at 3', async () => {

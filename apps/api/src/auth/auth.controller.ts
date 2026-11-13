@@ -45,6 +45,7 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'AUTH_INVALID_CREDENTIALS (unknown ID, wrong password and malformed input are indistinguishable)' })
   @ApiResponse({ status: 403, description: 'ACCOUNT_SUSPENDED | ACCOUNT_BLOCKED | ACCOUNT_UNVERIFIED (only after a correct password)' })
   @ApiResponse({ status: 429, description: 'LOGIN_LOCKED (Retry-After header); refused even with the correct password' })
+  @ApiResponse({ status: 403, description: 'CSRF_HEADER_REQUIRED (web client without x-requested-with: sakko-web)' })
   login(@Body() body: LoginRequest, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response): Promise<AuthResponse> {
     assertWebCsrf(req);
     return this.auth.login(req, res, body);
@@ -56,6 +57,7 @@ export class AuthController {
   @ApiOperation({ operationId: 'requestLoginOtp', summary: 'Ask for a login code by SMS' })
   @ApiResponse({ status: 202, type: OtpRequestResponseDto, description: 'Same answer for every well-formed mobile, registered or not' })
   @ApiResponse({ status: 429, description: 'OTP_TOO_SOON | OTP_DAILY_LIMIT | OTP_IP_LIMIT (Retry-After header)' })
+  @ApiResponse({ status: 403, description: 'CSRF_HEADER_REQUIRED (web client without x-requested-with: sakko-web)' })
   otpRequest(@Body() body: OtpRequestRequest, @Req() req: AuthedRequest): Promise<OtpRequestResponseDto> {
     assertWebCsrf(req);
     return this.auth.otpRequest(req, body.mobile);
@@ -69,6 +71,7 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'AUTH_INVALID_OTP (wrong, expired, used, unknown mobile: indistinguishable)' })
   @ApiResponse({ status: 403, description: 'ACCOUNT_SUSPENDED | ACCOUNT_BLOCKED | ACCOUNT_UNVERIFIED' })
   @ApiResponse({ status: 429, description: 'OTP_LOCKED | OTP_IP_LIMIT (Retry-After header)' })
+  @ApiResponse({ status: 403, description: 'CSRF_HEADER_REQUIRED (web client without x-requested-with: sakko-web)' })
   otpVerify(@Body() body: OtpVerifyRequest, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response): Promise<AuthResponse> {
     assertWebCsrf(req);
     return this.auth.otpVerify(req, res, body);

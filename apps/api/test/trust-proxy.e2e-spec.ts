@@ -49,6 +49,13 @@ describe('TRUST_PROXY_HOPS', () => {
   it('2 trusts two hops', async () => {
     expect(await ipFor('2', xff)).toBe('203.0.113.1');
   });
+  it('parses the env table: blank means the default 1, never 0', () => {
+    const hops = (v: string) => loadEnv({ ...base, TRUST_PROXY_HOPS: v }).TRUST_PROXY_HOPS;
+    expect(hops('')).toBe(1);
+    expect(hops('  ')).toBe(1);
+    expect(hops('0')).toBe(0);
+    expect(hops('3')).toBe(3);
+  });
   it('rejects out-of-range or non-integer values', () => {
     for (const bad of ['-1', '4', '1.5', 'abc']) expect(() => loadEnv({ ...base, TRUST_PROXY_HOPS: bad })).toThrow(/TRUST_PROXY_HOPS/);
   });

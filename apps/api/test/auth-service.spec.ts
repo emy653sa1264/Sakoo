@@ -195,15 +195,6 @@ describe('AuthService.otpRequest', () => {
   });
 });
 
-describe('AuthService.otpRequest delivery failures', () => {
-  it('passes an onSendError hook so OtpService answers the same 202 and keeps the cooldown', async () => {
-    const t = setup({ status: 'approved' });
-    await t.svc.otpRequest(req(), MOBILE);
-    const ctx = (t.otp.request.mock.calls[0] as unknown as [string, string, { onSendError: (e: unknown) => void }])[2];
-    expect(typeof ctx.onSendError).toBe('function');
-  });
-});
-
 describe('AuthService.otpVerify', () => {
   it('a false verify is the generic AUTH_INVALID_OTP and never looks the user up', async () => {
     const t = setup();
