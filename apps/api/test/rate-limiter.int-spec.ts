@@ -1,13 +1,9 @@
-import { resolve } from 'node:path';
 import type Redis from 'ioredis';
 import { createRedis } from '../src/redis';
 import { RateLimiter } from '../src/redis/rate-limiter';
+import { loadTestEnv, requireEnv } from './helpers/env';
 
-try {
-  process.loadEnvFile(resolve(__dirname, '../../../.env'));
-} catch {
-  // rely on process environment
-}
+loadTestEnv();
 
 describe('RateLimiter (real Redis)', () => {
   let redis: Redis;
@@ -15,7 +11,7 @@ describe('RateLimiter (real Redis)', () => {
   const prefix = `itest:rl:${process.pid}:${Date.now()}:`;
 
   beforeAll(async () => {
-    redis = createRedis(process.env.REDIS_URL ?? 'redis://localhost:6379');
+    redis = createRedis(requireEnv('REDIS_URL'));
     // the shared client has no offline queue, so wait until it is connected
     if (redis.status !== 'ready') await new Promise<void>((r) => redis.once('ready', () => r()));
     rl = new RateLimiter(redis);

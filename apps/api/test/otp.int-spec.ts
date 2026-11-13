@@ -1,14 +1,11 @@
-import { resolve } from 'node:path';
 import type Redis from 'ioredis';
 import { createRedis } from '../src/redis';
 import { RateLimiter } from '../src/redis/rate-limiter';
 import { OtpService, type OtpPurpose } from '../src/auth/otp.service';
+import { loadTestEnv, requireEnv } from './helpers/env';
+import { connectTestRedis, dropTestRedis } from './helpers/redis';
 
-try {
-  process.loadEnvFile(resolve(__dirname, '../../../.env'));
-} catch {
-  // rely on process environment
-}
+loadTestEnv();
 
 const ENV = { JWT_ACCESS_SECRET: 'int-test-access-secret-not-real' } as never;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -30,20 +27,12 @@ describe('OtpService (real Redis)', () => {
   const make = (opts = {}) => new OtpService(redis, limiter, ENV, sender, opts);
 
   beforeAll(async () => {
-    redis = createRedis(process.env.REDIS_URL ?? 'redis://localhost:6379');
-    if (redis.status !== 'ready') await new Promise<void>((r) => redis.once('ready', () => r()));
+    redis = await connectTestRedis(); // throwaway db, flushed
     limiter = new RateLimiter(redis);
   });
-  afterAll(async () => {
-    try {
-      for (const m of used) {
-        const keys = await redis.keys(`*${m}*`);
-        if (keys.length) await redis.del(...keys);
-      }
-    } finally {
-      redis.disconnect();
-    }
-  });
+  // requests without an ip share the 20/hour 'unknown' bucket; every test starts with it empty
+  beforeEach(async () => void (await redis.del('rl:otp:ip:unknown')));
+  afterAll(async () => dropTestRedis(redis));
 
   it('request then verify succeeds once; record has a real TTL', async () => {
     const svc = make();
@@ -171,7 +160,7 @@ describe('OtpService plaintext scan on a throwaway Redis db', () => {
   let redis: Redis;
 
   beforeAll(async () => {
-    const u = new URL(process.env.REDIS_URL ?? 'redis://localhost:6379');
+    const u = new URL(requireEnv('REDIS_URL'));
     u.pathname = `/${TEST_DB}`;
     redis = createRedis(u.toString());
     if (redis.status !== 'ready') await new Promise<void>((r) => redis.once('ready', () => r()));

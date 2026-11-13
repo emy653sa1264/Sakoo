@@ -1,4 +1,3 @@
-import { resolve } from 'node:path';
 import { Connection, Model } from 'mongoose';
 import { AppError } from '../src/common/errors';
 import { UsersService } from '../src/users/users.service';
@@ -6,12 +5,9 @@ import { User, UserSchema } from '../src/users/user.schema';
 import { AccountStatusHistory, AccountStatusHistorySchema } from '../src/users/account-status-history.schema';
 import { StudentProfile, StudentProfileSchema } from '../src/users/profiles/student-profile.schema';
 import { connectTestMongo, dropTestDb } from './helpers/mongo';
+import { loadTestEnv } from './helpers/env';
 
-try {
-  process.loadEnvFile(resolve(__dirname, '../../../.env'));
-} catch {
-  // rely on process environment
-}
+loadTestEnv();
 
 const base = (n: string, m: string) => ({
   nationalId: n,

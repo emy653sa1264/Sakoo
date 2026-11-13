@@ -1,15 +1,11 @@
-import { resolve } from 'node:path';
 import { Logger } from '@nestjs/common';
 import mongoose, { Connection } from 'mongoose';
 import { AuditService } from '../src/audit/audit.service';
 import { AuditLog, AuditLogSchema } from '../src/audit/audit-log.schema';
 import { connectTestMongo, dropTestDb } from './helpers/mongo';
+import { loadTestEnv } from './helpers/env';
 
-try {
-  process.loadEnvFile(resolve(__dirname, '../../../.env'));
-} catch {
-  // rely on process environment
-}
+loadTestEnv();
 
 describe('AuditService (real Mongo)', () => {
   let conn: Connection;

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import mongoose, { Connection } from 'mongoose';
+import { requireEnv } from './env';
 
 export const TEST_DB_PREFIX = 'itest_';
 
@@ -24,7 +25,7 @@ export function uniqueTestDbName(label: string): string {
 /** Connects to the dev replica set on a throwaway DB. The driver's dynamic import('os') breaks under Jest, hence runtimeAdapters. */
 export function connectTestMongo(label: string): Promise<Connection> {
   const dbName = uniqueTestDbName(label);
-  const uri = rewriteDbName(process.env.MONGO_URI ?? 'mongodb://localhost:27017/sakko', dbName);
+  const uri = rewriteDbName(requireEnv('MONGO_URI'), dbName);
   return mongoose
     .createConnection(uri, { serverSelectionTimeoutMS: 3000, runtimeAdapters: { os: require('node:os') } })
     .asPromise();
