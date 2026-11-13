@@ -326,6 +326,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a document row and a 5-minute presigned upload for it */
+        post: operations["createDocumentUploadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify the uploaded file (size and content sniff) and mark it uploaded; idempotent */
+        post: operations["completeDocumentUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My documents (no URLs, no storage keys) */
+        get: operations["listMyDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of my documents and its file (never an approved one) */
+        delete: operations["deleteMyDocument"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -459,6 +527,47 @@ export interface components {
         };
         VersionPolicyDto: {
             minSupportedBuild: number;
+        };
+        UploadUrlRequest: {
+            /** @enum {string} */
+            type: "profile_photo" | "national_card" | "coaching_certificate" | "education_certificate" | "club_license" | "club_stamp" | "establishment_notice" | "representative_letter" | "referee_certificate" | "other";
+            /** @description Display name only (sanitised and truncated to 120 characters); never part of the storage key. */
+            fileName: string;
+            /** @description Declared size in bytes; checked against the documents.limits setting and enforced by the upload policy. */
+            size: number;
+            /**
+             * @description Declared mime type; must be allowed for this document type by documents.limits.
+             * @example image/jpeg
+             */
+            mime: string;
+        };
+        PresignedUploadDto: {
+            /** @description Upload endpoint for a multipart/form-data POST. */
+            url: string;
+            /** @description Form fields to send first, in order, followed by the `file` part. Valid 5 minutes. */
+            fields: {
+                [key: string]: string;
+            };
+        };
+        UploadUrlResponseDto: {
+            documentId: string;
+            upload: components["schemas"]["PresignedUploadDto"];
+        };
+        DocumentCompletedDto: {
+            id: string;
+            /** @enum {string} */
+            type: "profile_photo" | "national_card" | "coaching_certificate" | "education_certificate" | "club_license" | "club_stamp" | "establishment_notice" | "representative_letter" | "referee_certificate" | "other";
+            /** @enum {string} */
+            status: "pending_upload" | "uploaded" | "rejected_content" | "approved" | "rejected" | "replaced";
+        };
+        DocumentSummaryDto: {
+            id: string;
+            /** @enum {string} */
+            type: "profile_photo" | "national_card" | "coaching_certificate" | "education_certificate" | "club_license" | "club_stamp" | "establishment_notice" | "representative_letter" | "referee_certificate" | "other";
+            /** @enum {string} */
+            status: "pending_upload" | "uploaded" | "rejected_content" | "approved" | "rejected" | "replaced";
+            /** @description Present only for a document rejected by staff. */
+            rejectReason?: string;
         };
     };
     responses: never;
@@ -1074,6 +1183,209 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VersionPolicyDto"];
                 };
+            };
+        };
+    };
+    createDocumentUploadUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadUrlRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadUrlResponseDto"];
+                };
+            };
+            /** @description UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_TYPE_NOT_ALLOWED (type not part of this role's document set) | DOCUMENT_LOCKED (an approved document of this type exists on an approved account) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_FORMAT_NOT_ALLOWED (mime not allowed for this type by documents.limits) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_TOO_LARGE (size above documents.limits for this type) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_UPLOAD_LIMIT: 30 requests per hour, or 30 uploads waiting (Retry-After header when time based) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    completeDocumentUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCompletedDto"];
+                };
+            };
+            /** @description UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_NOT_FOUND (unknown id or another user's document: indistinguishable) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_NOT_UPLOADED (no object in storage yet) | DOCUMENT_LOCKED (approved document on an approved account would be replaced, or the document was rejected by staff) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_CONTENT_INVALID (content does not match the declared type: the object is deleted) | DOCUMENT_TOO_LARGE (stored object above the limit or the declared size: deleted) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMyDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSummaryDto"][];
+                };
+            };
+            /** @description UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteMyDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_NOT_FOUND (unknown id or another user's document: indistinguishable) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DOCUMENT_LOCKED (approved documents cannot be deleted by the user) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -1,7 +1,9 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { ALLOW_UNAPPROVED } from '../src/auth/decorators/allow-unapproved.decorator';
 import { IS_PUBLIC } from '../src/auth/decorators/public.decorator';
+import { REGISTRATION_SCOPE } from '../src/auth/decorators/registration-scope.decorator';
 import { ROLES_KEY } from '../src/auth/decorators/roles.decorator';
 import { CAN_KEY } from '../src/rbac/can.decorator';
 
@@ -12,6 +14,9 @@ interface Route {
   id: string;
   public: boolean;
   guarded: boolean; // carries @Roles or @Can on the handler or its class
+  allowUnapproved: boolean; // @AllowUnapproved on the handler
+  classAllowUnapproved: boolean; // @AllowUnapproved on the class (must never happen)
+  registration?: string; // 'only' | 'either' from @RegistrationScope / @AcceptsRegistrationOrAccess (handler or class)
 }
 
 /** Every .ts file under src that declares a controller, found by content (not by file name). */
@@ -46,6 +51,9 @@ function scan(): { routes: Route[]; controllers: number; expectedControllers: nu
         routes.push({
           id: `${METHODS[method]} /${[prefix, path].join('/').split('/').filter(Boolean).join('/')}`,
           public: classPublic || Reflect.getMetadata(IS_PUBLIC, handler) === true,
+          allowUnapproved: Reflect.getMetadata(ALLOW_UNAPPROVED, handler) !== undefined,
+          classAllowUnapproved: Reflect.getMetadata(ALLOW_UNAPPROVED, exported) !== undefined,
+          registration: (Reflect.getMetadata(REGISTRATION_SCOPE, handler) ?? Reflect.getMetadata(REGISTRATION_SCOPE, exported)) as string | undefined,
           guarded: classGuarded || Reflect.getMetadata(ROLES_KEY, handler) !== undefined || Reflect.getMetadata(CAN_KEY, handler) !== undefined,
         });
       }
@@ -56,6 +64,11 @@ function scan(): { routes: Route[]; controllers: number; expectedControllers: nu
 
 /** Authenticated self-service routes that are intentionally open to every signed-in role (no @Roles/@Can). */
 const SELF_SERVICE_ALLOW_LIST = ['POST /auth/logout', 'POST /auth/logout-all', 'GET /auth/me'];
+
+/** The only routes that accept a registration-scope token (in addition to a normal access token): the user's own documents. */
+const REGISTRATION_ROUTES = ['DELETE /documents/:id', 'GET /documents', 'POST /documents/:id/complete', 'POST /documents/upload-url'];
+/** The only routes opted out of the approved-by-default StatusGuard with @AllowUnapproved. */
+const ALLOW_UNAPPROVED_ROUTES = ['GET /auth/me', 'GET /panel/dashboard', 'GET /profile', 'POST /auth/logout', 'POST /auth/logout-all'];
 
 describe('route inventory', () => {
   const { routes, controllers, expectedControllers } = scan();
@@ -71,8 +84,19 @@ describe('route inventory', () => {
     );
   });
 
-  it('every non-public handler carries @Roles or @Can, or is on the explicit self-service allow-list', () => {
-    const unguarded = routes.filter((r) => !r.public && !r.guarded).map((r) => r.id).sort();
+  it('every non-public handler carries @Roles or @Can, or is on the explicit self-service allow-list, or is a registration-scope route', () => {
+    const unguarded = routes.filter((r) => !r.public && !r.guarded && !r.registration).map((r) => r.id).sort();
     expect(unguarded).toEqual([...SELF_SERVICE_ALLOW_LIST].sort());
+  });
+
+  it('@AllowUnapproved is used by exactly five routes and never on a class', () => {
+    expect(routes.filter((r) => r.allowUnapproved).map((r) => r.id).sort()).toEqual(ALLOW_UNAPPROVED_ROUTES);
+    expect(routes.filter((r) => r.classAllowUnapproved)).toEqual([]);
+  });
+
+  it('only the four own-document routes accept a registration token, in "either" mode, with no @Roles/@Can and never public', () => {
+    const reg = routes.filter((r) => r.registration !== undefined);
+    expect(reg.map((r) => r.id).sort()).toEqual(REGISTRATION_ROUTES);
+    for (const r of reg) expect([r.id, r.registration, r.guarded, r.public]).toEqual([r.id, 'either', false, false]);
   });
 });

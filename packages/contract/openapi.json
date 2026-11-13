@@ -560,6 +560,171 @@
           "settings"
         ]
       }
+    },
+    "/api/documents/upload-url": {
+      "post": {
+        "operationId": "createDocumentUploadUrl",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadUrlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadUrlResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer."
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web)"
+          },
+          "409": {
+            "description": "DOCUMENT_TYPE_NOT_ALLOWED (type not part of this role's document set) | DOCUMENT_LOCKED (an approved document of this type exists on an approved account)"
+          },
+          "415": {
+            "description": "DOCUMENT_FORMAT_NOT_ALLOWED (mime not allowed for this type by documents.limits)"
+          },
+          "422": {
+            "description": "DOCUMENT_TOO_LARGE (size above documents.limits for this type)"
+          },
+          "429": {
+            "description": "DOCUMENT_UPLOAD_LIMIT: 30 requests per hour, or 30 uploads waiting (Retry-After header when time based)"
+          }
+        },
+        "summary": "Create a document row and a 5-minute presigned upload for it",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{id}/complete": {
+      "post": {
+        "operationId": "completeDocumentUpload",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Document id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentCompletedDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer."
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web)"
+          },
+          "404": {
+            "description": "DOCUMENT_NOT_FOUND (unknown id or another user's document: indistinguishable)"
+          },
+          "409": {
+            "description": "DOCUMENT_NOT_UPLOADED (no object in storage yet) | DOCUMENT_LOCKED (approved document on an approved account would be replaced, or the document was rejected by staff)"
+          },
+          "422": {
+            "description": "DOCUMENT_CONTENT_INVALID (content does not match the declared type: the object is deleted) | DOCUMENT_TOO_LARGE (stored object above the limit or the declared size: deleted)"
+          }
+        },
+        "summary": "Verify the uploaded file (size and content sniff) and mark it uploaded; idempotent",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents": {
+      "get": {
+        "operationId": "listMyDocuments",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer."
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web)"
+          }
+        },
+        "summary": "My documents (no URLs, no storage keys)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/documents/{id}": {
+      "delete": {
+        "operationId": "deleteMyDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Document id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "UNAUTHORIZED (no/invalid token, or a registration token that expired or whose account is no longer unverified) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account). Accepts a normal access token (any account status) OR a registration-scope token sent as Authorization: Bearer."
+          },
+          "403": {
+            "description": "FORBIDDEN_ROLE (staff accounts have no documents) | CSRF_HEADER_REQUIRED (cookie-authenticated web request without x-requested-with: sakko-web)"
+          },
+          "404": {
+            "description": "DOCUMENT_NOT_FOUND (unknown id or another user's document: indistinguishable)"
+          },
+          "409": {
+            "description": "DOCUMENT_LOCKED (approved documents cannot be deleted by the user)"
+          }
+        },
+        "summary": "Delete one of my documents and its file (never an approved one)",
+        "tags": [
+          "documents"
+        ]
+      }
     }
   },
   "info": {
@@ -946,6 +1111,162 @@
         },
         "required": [
           "minSupportedBuild"
+        ]
+      },
+      "UploadUrlRequest": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "profile_photo",
+              "national_card",
+              "coaching_certificate",
+              "education_certificate",
+              "club_license",
+              "club_stamp",
+              "establishment_notice",
+              "representative_letter",
+              "referee_certificate",
+              "other"
+            ]
+          },
+          "fileName": {
+            "type": "string",
+            "description": "Display name only (sanitised and truncated to 120 characters); never part of the storage key."
+          },
+          "size": {
+            "type": "number",
+            "description": "Declared size in bytes; checked against the documents.limits setting and enforced by the upload policy."
+          },
+          "mime": {
+            "type": "string",
+            "example": "image/jpeg",
+            "description": "Declared mime type; must be allowed for this document type by documents.limits."
+          }
+        },
+        "required": [
+          "type",
+          "fileName",
+          "size",
+          "mime"
+        ]
+      },
+      "PresignedUploadDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Upload endpoint for a multipart/form-data POST."
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Form fields to send first, in order, followed by the `file` part. Valid 5 minutes."
+          }
+        },
+        "required": [
+          "url",
+          "fields"
+        ]
+      },
+      "UploadUrlResponseDto": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string"
+          },
+          "upload": {
+            "$ref": "#/components/schemas/PresignedUploadDto"
+          }
+        },
+        "required": [
+          "documentId",
+          "upload"
+        ]
+      },
+      "DocumentCompletedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "profile_photo",
+              "national_card",
+              "coaching_certificate",
+              "education_certificate",
+              "club_license",
+              "club_stamp",
+              "establishment_notice",
+              "representative_letter",
+              "referee_certificate",
+              "other"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_upload",
+              "uploaded",
+              "rejected_content",
+              "approved",
+              "rejected",
+              "replaced"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status"
+        ]
+      },
+      "DocumentSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "profile_photo",
+              "national_card",
+              "coaching_certificate",
+              "education_certificate",
+              "club_license",
+              "club_stamp",
+              "establishment_notice",
+              "representative_letter",
+              "referee_certificate",
+              "other"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_upload",
+              "uploaded",
+              "rejected_content",
+              "approved",
+              "rejected",
+              "replaced"
+            ]
+          },
+          "rejectReason": {
+            "type": "string",
+            "description": "Present only for a document rejected by staff."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "status"
         ]
       }
     }
