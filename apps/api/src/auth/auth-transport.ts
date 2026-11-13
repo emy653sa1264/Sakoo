@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { ipBucket } from '../common/ip';
 import { ENV } from '../config/config.module';
 import type { Env } from '../config/env';
 import type { AccountStatus, Role } from '../users/account-status';
@@ -47,7 +48,7 @@ export class AuthTransport {
   /** Creates a brand-new session (login, OTP login) and delivers its tokens. */
   async issueSession(res: Response, req: Request, user: SessionUser): Promise<AuthResponse> {
     const ua = req.headers['user-agent'];
-    const { sid, jti } = await this.sessions.create(user.id, { ua: typeof ua === 'string' ? ua : undefined, ip: req.ip });
+    const { sid, jti } = await this.sessions.create(user.id, { ua: typeof ua === 'string' ? ua : undefined, ip: ipBucket(req.ip) });
     return this.deliver(res, req, user, sid, jti);
   }
 

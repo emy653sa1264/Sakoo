@@ -1,16 +1,23 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { ipBucket } from '../common/ip';
+import { RateLimiter } from '../redis/rate-limiter';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/errors';
 import { UsersService } from '../users/users.service';
-import { AuthResponseDto, RefreshRequest, SessionUserDto } from './auth.dto';
+import { AuthResponseDto, LoginRequest, OtpRequestRequest, OtpRequestResponseDto, OtpVerifyRequest, RefreshRequest, SessionUserDto } from './auth.dto';
+import { AuthService } from './auth.service';
 import { AuthTransport, type AuthResponse } from './auth-transport';
 import { REFRESH_COOKIE, hasCsrfHeader, isWebClient, type AuthedRequest, type AuthUser } from './auth.types';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import { SessionStore } from './session.store';
 import { TokenService } from './token.service';
+
+/** Refresh calls per normalised client IP per minute. */
+export const REFRESH_IP_LIMIT = 30;
+export const REFRESH_WINDOW_SECONDS = 60;
 
 @ApiTags('auth')
 @Controller('auth')
@@ -21,7 +28,43 @@ export class AuthController {
     private readonly transport: AuthTransport,
     private readonly users: UsersService,
     private readonly audit: AuditService,
+    private readonly auth: AuthService,
+    private readonly limiter: RateLimiter,
   ) {}
+
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'login', summary: 'Sign in with national ID and password' })
+  @ApiResponse({ status: 200, type: AuthResponseDto })
+  @ApiResponse({ status: 401, description: 'AUTH_INVALID_CREDENTIALS (unknown ID, wrong password and malformed input are indistinguishable)' })
+  @ApiResponse({ status: 403, description: 'ACCOUNT_SUSPENDED | ACCOUNT_BLOCKED | ACCOUNT_UNVERIFIED (only after a correct password)' })
+  @ApiResponse({ status: 429, description: 'LOGIN_LOCKED (Retry-After header); refused even with the correct password' })
+  login(@Body() body: LoginRequest, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response): Promise<AuthResponse> {
+    return this.auth.login(req, res, body);
+  }
+
+  @Public()
+  @Post('otp/request')
+  @HttpCode(202)
+  @ApiOperation({ operationId: 'requestLoginOtp', summary: 'Ask for a login code by SMS' })
+  @ApiResponse({ status: 202, type: OtpRequestResponseDto, description: 'Same answer for every well-formed mobile, registered or not' })
+  @ApiResponse({ status: 429, description: 'OTP_TOO_SOON | OTP_DAILY_LIMIT | OTP_IP_LIMIT (Retry-After header)' })
+  otpRequest(@Body() body: OtpRequestRequest, @Req() req: AuthedRequest): Promise<OtpRequestResponseDto> {
+    return this.auth.otpRequest(req, body.mobile);
+  }
+
+  @Public()
+  @Post('otp/verify')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'verifyLoginOtp', summary: 'Sign in with the SMS code' })
+  @ApiResponse({ status: 200, type: AuthResponseDto })
+  @ApiResponse({ status: 401, description: 'AUTH_INVALID_OTP (wrong, expired, used, unknown mobile: indistinguishable)' })
+  @ApiResponse({ status: 403, description: 'ACCOUNT_SUSPENDED | ACCOUNT_BLOCKED | ACCOUNT_UNVERIFIED' })
+  @ApiResponse({ status: 429, description: 'OTP_LOCKED | OTP_IP_LIMIT (Retry-After header)' })
+  otpVerify(@Body() body: OtpVerifyRequest, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response): Promise<AuthResponse> {
+    return this.auth.otpVerify(req, res, body);
+  }
 
   @Public()
   @Post('refresh')
@@ -30,11 +73,15 @@ export class AuthController {
   @ApiResponse({ status: 200, type: AuthResponseDto })
   @ApiResponse({ status: 401, description: 'UNAUTHORIZED | TOKEN_EXPIRED | SESSION_REVOKED | REFRESH_REUSED' })
   @ApiResponse({ status: 403, description: 'CSRF_HEADER_REQUIRED (cookie transport without x-requested-with: sakko-web)' })
+  @ApiResponse({ status: 429, description: 'RATE_LIMITED: 30 refreshes per minute per IP (Retry-After header)' })
   async refresh(
     @Body() body: RefreshRequest,
     @Req() req: AuthedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponse> {
+    // Per-IP budget BEFORE any token work, so garbage tokens cannot be used to burn CPU/Redis unmetered. Fails closed (503).
+    const hit = await this.limiter.hit(`refresh:ip:${ipBucket(req.ip)}`, REFRESH_IP_LIMIT, REFRESH_WINDOW_SECONDS);
+    if (!hit.allowed) throw new AppError('RATE_LIMITED', 429, { retryAfterSeconds: hit.retryAfterSeconds });
     const web = isWebClient(req);
     // The refresh cookie authenticates this unsafe request, so it needs the same CSRF header as any cookie-authenticated POST.
     if (web && !hasCsrfHeader(req)) throw new AppError('CSRF_HEADER_REQUIRED', 403);

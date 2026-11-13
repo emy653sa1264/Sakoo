@@ -25,7 +25,13 @@ export type ErrorCode =
   | 'SESSION_REVOKED'
   | 'REFRESH_REUSED'
   | 'FORBIDDEN_ROLE'
-  | 'ACCOUNT_NOT_APPROVED';
+  | 'ACCOUNT_NOT_APPROVED'
+  | 'AUTH_INVALID_CREDENTIALS'
+  | 'AUTH_INVALID_OTP'
+  | 'LOGIN_LOCKED'
+  | 'ACCOUNT_SUSPENDED'
+  | 'ACCOUNT_BLOCKED'
+  | 'ACCOUNT_UNVERIFIED';
 
 export const messages: Record<ErrorCode, string> = {
   SERVICE_UNAVAILABLE: 'سرویس موقتاً در دسترس نیست؛ لطفاً دقایقی دیگر دوباره تلاش کنید.',
@@ -54,4 +60,11 @@ export const messages: Record<ErrorCode, string> = {
   REFRESH_REUSED: 'نشست شما به‌دلایل امنیتی بسته شد؛ لطفاً دوباره وارد شوید.',
   FORBIDDEN_ROLE: 'نقش شما اجازه دسترسی به این بخش را ندارد.',
   ACCOUNT_NOT_APPROVED: 'حساب کاربری شما هنوز تأیید نشده است.',
+  // Login messages never say whether the account exists or which of the two inputs was wrong.
+  AUTH_INVALID_CREDENTIALS: 'کد ملی یا گذرواژه نادرست است.',
+  AUTH_INVALID_OTP: 'کد تأیید نادرست است یا منقضی شده است.',
+  LOGIN_LOCKED: 'تعداد تلاش‌های ناموفق ورود بیش از حد مجاز است؛ لطفاً پس از مدتی دوباره تلاش کنید.',
+  ACCOUNT_SUSPENDED: 'حساب کاربری شما موقتاً تعلیق شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.',
+  ACCOUNT_BLOCKED: 'حساب کاربری شما مسدود شده است؛ برای پیگیری با پشتیبانی تماس بگیرید.',
+  ACCOUNT_UNVERIFIED: 'شماره موبایل شما هنوز تأیید نشده است؛ لطفاً ثبت‌نام را تکمیل کنید.',
 };

@@ -55,6 +55,8 @@ export interface UserAuthView {
   role: Role;
   status: AccountStatus;
   passwordHash: string;
+  firstName?: string;
+  lastName?: string;
 }
 
 type Raw = Partial<User> & { _id: { toString(): string } };
@@ -198,7 +200,31 @@ export class UsersService {
         .select('+passwordHash')
         .lean<Raw>(),
     );
-    return u ? { id: u._id.toString(), role: u.role!, status: u.status!, passwordHash: u.passwordHash! } : null;
+    return u
+      ? { id: u._id.toString(), role: u.role!, status: u.status!, passwordHash: u.passwordHash!, firstName: u.firstName, lastName: u.lastName }
+      : null;
+  }
+
+  /** Best effort: a failure here must never fail a login that already succeeded. Returns whether it was written. */
+  async touchLastLogin(id: string): Promise<boolean> {
+    if (!isValidObjectId(id)) return false;
+    try {
+      const r = await guardedRead(this.users.updateOne({ _id: id }, { $set: { lastLoginAt: new Date() } }).exec());
+      return r.matchedCount === 1;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Replaces an outdated password hash, but only if the stored hash is still the one that was verified. */
+  async replacePasswordHash(id: string, oldHash: string, newHash: string): Promise<boolean> {
+    if (!isValidObjectId(id)) return false;
+    try {
+      const r = await guardedRead(this.users.updateOne({ _id: id, passwordHash: oldHash }, { $set: { passwordHash: newHash } }).exec());
+      return r.modifiedCount === 1;
+    } catch {
+      return false;
+    }
   }
 
   /** Role and status straight from the database: the auth guard calls this on every request (one indexed _id lookup). */

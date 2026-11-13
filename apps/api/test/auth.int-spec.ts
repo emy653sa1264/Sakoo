@@ -24,7 +24,7 @@ import { REDIS } from '../src/redis/redis.token';
 import type { Role } from '../src/users/account-status';
 import { UsersService } from '../src/users/users.service';
 import { connectTestMongo, dropTestDb } from './helpers/mongo';
-import { TEST_DBS, connectTestRedis, dropTestRedis, testRedisUrl } from './helpers/redis';
+import { TEST_DBS, cleanTestKeys, connectTestRedis, dropTestRedis, testRedisUrl } from './helpers/redis';
 import { loadTestEnv } from './helpers/env';
 
 loadTestEnv();
@@ -105,6 +105,8 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
     for (const r of [redis, prodApp.get<Redis>(REDIS)]) if (r.status !== 'ready') await new Promise<void>((ok) => r.once('ready', () => ok()));
     expect(redis.options.db).toBe(TEST_DBS.auth);
   });
+  // /auth/refresh is limited to 30/min per IP and every request here comes from the same address
+  beforeEach(async () => cleanTestKeys(adminRedis, ['rl:*']));
   afterAll(async () => {
     try {
       await app?.close();

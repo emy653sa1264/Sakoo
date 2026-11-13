@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
 import { AuthTransport } from './auth-transport';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
@@ -20,6 +21,7 @@ import { TokenService } from './token.service';
     TokenService,
     SessionStore,
     AuthTransport,
+    AuthService,
     PasswordService,
     OtpService,
     // No-op until the SMS provider lands (Task 16); a real sender must be bound before production use.
@@ -29,6 +31,7 @@ import { TokenService } from './token.service';
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: StatusGuard },
   ],
-  exports: [TokenService, SessionStore, AuthTransport, PasswordService, OtpService, UsersModule],
+  // Task 15 (registration) and 16 (SMS) bind OTP_SENDER / reuse OtpService, PasswordService and the token/session pieces.
+  exports: [TokenService, SessionStore, AuthTransport, AuthService, PasswordService, OtpService, OTP_SENDER, UsersModule],
 })
 export class AuthModule {}
