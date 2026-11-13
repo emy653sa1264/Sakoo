@@ -15,10 +15,11 @@ export interface AuditEntry {
 
 const SENSITIVE = [
   'password', 'otp', 'token', 'secret', 'nationalid', 'national_id', 'authorization', 'cookie',
-  'nationalcode', 'pwd', 'passwd', 'pin', 'cvv', 'jwt', 'apikey', 'api_key', 'sessionid',
+  'nationalcode', 'pwd', 'passwd', 'cvv', 'jwt', 'apikey', 'api_key', 'sessionid',
 ];
 const MAX_META_BYTES = 8 * 1024;
 const MAX_PAGE_SIZE = 100;
+const MAX_PAGE = 1_000_000;
 const MAX_DEPTH = 6;
 const MAX_KEYS = 50;
 const MAX_NODES = 2000;
@@ -30,7 +31,7 @@ class AuditTimeoutError extends Error {}
 
 function isSensitiveKey(k: string): boolean {
   const l = k.toLowerCase();
-  return SENSITIVE.some((s) => l.includes(s));
+  return l === 'pin' || SENSITIVE.some((s) => l.includes(s));
 }
 
 function redact(v: unknown, depth: number, path: WeakSet<object>, budget: { n: number }): unknown {
@@ -104,7 +105,7 @@ export class AuditService {
         actorRole: capOrNull(entry.actorRole),
         action: cap(String(entry.action)),
         targetType: cap(String(entry.targetType)),
-        targetId: entry.targetId === null ? null : TARGET_ID_RE.test(String(entry.targetId)) ? entry.targetId : '[invalid]',
+        targetId: entry.targetId === null ? null : TARGET_ID_RE.test(String(entry.targetId)) ? String(entry.targetId) : '[invalid]',
         ...(entry.meta ? { meta: sanitizeMeta(entry.meta) } : {}),
         ...(entry.ip !== undefined ? { ip: cap(String(entry.ip)) } : {}),
       };
@@ -133,7 +134,7 @@ export class AuditService {
     if (f.to instanceof Date && !Number.isNaN(f.to.getTime())) range.$lte = f.to;
     if (Object.keys(range).length) q.createdAt = range;
     const size = clampInt(page?.pageSize, 1, MAX_PAGE_SIZE, 20);
-    const n = clampInt(page?.page, 1, Number.MAX_SAFE_INTEGER, 1);
+    const n = clampInt(page?.page, 1, MAX_PAGE, 1);
     return this.model.find(q).sort({ createdAt: -1, _id: -1 }).skip((n - 1) * size).limit(size).lean() as never;
   }
 }

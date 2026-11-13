@@ -120,9 +120,37 @@ describe('AuditService', () => {
     expect(doc.meta).toEqual({ b: '[Buffer]', m: '[Map]', s: '[Set]', e: '[Error]', d: '1970-01-01T00:00:00.000Z', id: id.toString() });
   });
 
-  it('does not pollute Object.prototype via __proto__ key', async () => {
-    await metaOf(JSON.parse('{"__proto__":{"x":1}}'));
-    expect(({} as Record<string, unknown>).x).toBeUndefined();
+  it('keeps a __proto__ key as an own property without touching prototypes', async () => {
+    const meta = (await metaOf(JSON.parse('{"__proto__":{"x":1}}'))).meta as object;
+    expect(Object.getPrototypeOf(meta)).toBe(Object.prototype);
+    expect(Object.keys(meta)).toEqual(['__proto__']);
+    expect((Object.prototype as Record<string, unknown>).x).toBeUndefined();
+  });
+
+  it('redacts pin only as an exact key, not as a substring', async () => {
+    const doc = await metaOf({ PIN: '1', mapping: 'a', shipping: 'b', spinner: 'c' });
+    expect(doc.meta).toEqual({ PIN: '[REDACTED]', mapping: 'a', shipping: 'b', spinner: 'c' });
+  });
+
+  it('stores numeric targetId as string, rejects bad ones', async () => {
+    const m = fakeModel();
+    const svc = new AuditService(m as never);
+    await svc.record({ ...base, targetId: 12345 as never });
+    await svc.record({ ...base, targetId: {} as never });
+    expect(m.created[0].targetId).toBe('12345');
+    expect(m.created[1].targetId).toBe('[invalid]');
+  });
+
+  it('list caps page at 1,000,000', async () => {
+    const chain = { sort: jest.fn().mockReturnThis(), skip: jest.fn().mockReturnThis(), limit: jest.fn().mockReturnThis(), lean: jest.fn().mockResolvedValue([]) };
+    const m = fakeModel();
+    m.find.mockReturnValue(chain);
+    await new AuditService(m as never).list({}, { page: 1e12, pageSize: 10 });
+    expect(chain.skip).toHaveBeenCalledWith(999_999 * 10);
+  });
+
+  it('timestamps are createdAt only', () => {
+    expect(AuditLogSchema.get('timestamps')).toEqual({ createdAt: true, updatedAt: false });
   });
 
   it('caps keys and array length', async () => {

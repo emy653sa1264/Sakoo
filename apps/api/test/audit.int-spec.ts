@@ -39,11 +39,10 @@ describe('AuditService (real Mongo)', () => {
   });
 
   it('record() resolves quickly and logs only the class name when Mongo is down', async () => {
-    const down = await mongoose.createConnection('mongodb://localhost:1/x', {
+    const c = mongoose.createConnection('mongodb://localhost:1/x', {
       serverSelectionTimeoutMS: 500,
       runtimeAdapters: { os: require('node:os') },
-    }).asPromise().catch(() => null);
-    const c = down ?? mongoose.createConnection('mongodb://localhost:1/x', { serverSelectionTimeoutMS: 500, runtimeAdapters: { os: require('node:os') } });
+    });
     c.asPromise().catch(() => undefined);
     const err = jest.spyOn(Logger.prototype, 'error').mockImplementation();
     const t = Date.now();
