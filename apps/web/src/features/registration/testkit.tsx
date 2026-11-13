@@ -75,6 +75,7 @@ export class FakeXHR {
   method = '';
   url = '';
   withCredentials = false;
+  timeout = 0;
   headers: Record<string, string> = {};
   body: FormData | null = null;
   status = 0;

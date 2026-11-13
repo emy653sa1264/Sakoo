@@ -13,6 +13,7 @@ export interface PresignedTarget {
   fields: Record<string, string>;
 }
 
+export const UPLOAD_TIMEOUT_MS = 120_000;
 const MSG_UPLOAD_FAILED = 'بارگذاری فایل ناموفق بود؛ لطفاً دوباره تلاش کنید';
 
 /**
@@ -22,6 +23,7 @@ const MSG_UPLOAD_FAILED = 'بارگذاری فایل ناموفق بود؛ لط�
  */
 export function uploadToPresigned(target: PresignedTarget, file: File, onProgress: (percent: number) => void, signal?: AbortSignal): Promise<void> {
   return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(new UploadError('بارگذاری لغو شد'));
     const xhr = new XMLHttpRequest();
     const form = new FormData();
     for (const [k, v] of Object.entries(target.fields)) form.append(k, v);
@@ -29,6 +31,7 @@ export function uploadToPresigned(target: PresignedTarget, file: File, onProgres
 
     xhr.open('POST', target.url);
     xhr.withCredentials = false;
+    xhr.timeout = UPLOAD_TIMEOUT_MS;
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && e.total > 0) onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
     };

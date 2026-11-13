@@ -20,9 +20,20 @@ export const MSG_SESSION_EXPIRED = 'نشست ثبت‌نام منقضی شده �
 const StartSchema = z.object({ registrationToken: z.string().min(1), expiresInSeconds: z.number().positive() });
 const ResendSchema = z.object({ expiresInSeconds: z.number().positive(), resendAfterSeconds: z.number().nonnegative() });
 const VerifySchema = z.object({ verified: z.literal(true) });
+/** Presigned targets must be https; plain http only for localhost/127.0.0.1 or a dev build. */
+export function isAllowedUploadUrl(v: string): boolean {
+  try {
+    const u = new URL(v);
+    if (u.protocol === 'https:') return true;
+    return u.protocol === 'http:' && (import.meta.env.DEV || u.hostname === 'localhost' || u.hostname === '127.0.0.1');
+  } catch {
+    return false;
+  }
+}
+
 const UploadUrlSchema = z.object({
   documentId: z.string().min(1),
-  upload: z.object({ url: z.string().regex(/^https?:\/\/\S+$/i), fields: z.record(z.string(), z.string()) }),
+  upload: z.object({ url: z.string().refine(isAllowedUploadUrl), fields: z.record(z.string(), z.string()) }),
 });
 const CompleteSchema = z.object({ id: z.string().min(1), type: z.string(), status: z.string() });
 const DocumentsSchema = z.array(z.object({ id: z.string().min(1), type: z.string(), status: z.string(), rejectReason: z.string().nullish() }));

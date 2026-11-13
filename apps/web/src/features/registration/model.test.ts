@@ -92,9 +92,10 @@ describe('common validation', () => {
       dt.setUTCDate(dt.getUTCDate() + d);
       return dt.toISOString().slice(0, 10);
     };
-    expect(validateBirthDate(jal(shift(TODAY, -5)), TODAY).iso).toBe(shift(TODAY, -5));
+    expect(shift(TODAY, -5)).toBe('2021-11-13'); // the helper itself is pinned to literals
+    expect(validateBirthDate(jal('2021-11-13'), TODAY).iso).toBe('2021-11-13');
     expect(validateBirthDate(jal(shift(TODAY, -5, 1)), TODAY).error).toMatch(/حداقل ۵/);
-    expect(validateBirthDate(jal(shift(TODAY, -100)), TODAY).iso).toBe(shift(TODAY, -100));
+    expect(validateBirthDate(jal('1926-11-13'), TODAY).iso).toBe('1926-11-13');
     expect(validateBirthDate(jal(shift(TODAY, -100, -1)), TODAY).error).toMatch(/۱۰۰/);
   });
   it('birth date converts Jalali to Gregorian incl. the leap day, and rejects impossible dates', () => {

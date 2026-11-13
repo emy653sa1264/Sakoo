@@ -307,17 +307,20 @@ describe('otp, terms and submit', () => {
     expect(resend()).toBeDisabled();
   }, 40_000);
 
-  it('terms: submit is disabled until the box is checked; double-click sends ONE submit; success shows SLA and a login link, clears the draft', async () => {
+  it('terms step: no second checkbox; double-click sends ONE submit; success shows SLA and a login link, clears the draft', async () => {
     let release: (r: Response) => void = () => {};
     const gate = new Promise<Response>((r) => (release = r));
     const { api } = setup({ 'POST /api/registration/submit': () => gate });
     await toOtp('trainer');
     await toTerms();
     const submit = screen.getByRole('button', { name: 'ثبت نهایی' });
-    expect(submit).toBeDisabled();
-    expect(screen.getByRole('link', { name: 'قوانین و شرایط استفاده' })).toHaveAttribute('href', '/terms');
-    fireEvent.click(screen.getByRole('checkbox', { name: /می‌پذیرم/ }));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(submit).toBeEnabled();
+    const link = screen.getByRole('link', { name: 'قوانین و شرایط استفاده' });
+    expect(link).toHaveAttribute('href', '/terms');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByText(/متن قوانین توسط مدیر سامانه ارائه می‌شود/)).toBeInTheDocument();
     fireEvent.click(submit);
     fireEvent.click(submit);
     fireEvent.submit(submit.closest('form')!);
@@ -336,18 +339,15 @@ describe('otp, terms and submit', () => {
     setup({ 'POST /api/registration/submit': () => json(200, { status: 'approved' }) });
     await toOtp();
     await toTerms();
-    fireEvent.click(screen.getByRole('checkbox', { name: /می‌پذیرم/ }));
     fireEvent.click(screen.getByRole('button', { name: 'ثبت نهایی' }));
     expect(await screen.findByText(/حساب هنرجو شما فعال شد/)).toBeInTheDocument();
   }, 40_000);
 
-  it('DOCUMENTS_MISSING at submit names the missing documents and returns to the documents step', async () => {
+  it('DOCUMENTS_MISSING at submit names the missing documents on the submit step', async () => {
     setup({ 'POST /api/registration/submit': () => err(409, 'DOCUMENTS_MISSING', 'x', { missing: ['national_card', 'coaching_certificate'] }) });
     await toOtp('trainer');
     await toTerms();
-    fireEvent.click(screen.getByRole('checkbox', { name: /می‌پذیرم/ }));
     fireEvent.click(screen.getByRole('button', { name: 'ثبت نهایی' }));
-    await screen.findByRole('heading', { name: /^مدارک/ });
     const box = await screen.findByText('این مدارک الزامی هنوز ثبت نشده‌اند:');
     expect(box.parentElement).toHaveTextContent('کارت ملی');
     expect(box.parentElement).toHaveTextContent('حکم مربیگری');
@@ -357,7 +357,6 @@ describe('otp, terms and submit', () => {
     setup({ 'POST /api/registration/submit': () => err(409, 'MOBILE_NOT_VERIFIED', 'x') });
     await toOtp();
     await toTerms();
-    fireEvent.click(screen.getByRole('checkbox', { name: /می‌پذیرم/ }));
     fireEvent.click(screen.getByRole('button', { name: 'ثبت نهایی' }));
     await screen.findByRole('heading', { name: /^تأیید موبایل/ });
     expect(await screen.findByText('شمارهٔ موبایل هنوز تأیید نشده است')).toBeInTheDocument();
@@ -367,7 +366,6 @@ describe('otp, terms and submit', () => {
     const { api } = setup();
     await toOtp();
     await toTerms();
-    fireEvent.click(screen.getByRole('checkbox', { name: /می‌پذیرم/ }));
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     fireEvent.click(screen.getByRole('button', { name: 'ثبت نهایی' }));
     expect(await screen.findByText('اتصال اینترنت برقرار نیست')).toBeInTheDocument();
@@ -379,7 +377,6 @@ describe('otp, terms and submit', () => {
     setup({ 'POST /api/registration/submit': () => json(200, { status: 'weird' }) });
     await toOtp();
     await toTerms();
-    fireEvent.click(screen.getByRole('checkbox', { name: /می‌پذیرم/ }));
     fireEvent.click(screen.getByRole('button', { name: 'ثبت نهایی' }));
     expect(await screen.findByText(/پاسخ نامعتبر/)).toBeInTheDocument();
   }, 40_000);
@@ -388,7 +385,6 @@ describe('otp, terms and submit', () => {
     const { api } = setup();
     await toOtp();
     await toTerms();
-    fireEvent.click(screen.getByRole('checkbox', { name: /می‌پذیرم/ }));
     fireEvent.click(screen.getByRole('button', { name: 'ثبت نهایی' }));
     await screen.findByText(/حساب هنرجو شما فعال شد|مدارک شما در حال بررسی است/);
     const tokenRoute = (p: string) => /^\/api\/registration\/(resend-otp|verify-otp|submit)$/.test(p) || p.startsWith('/api/documents');
@@ -404,4 +400,45 @@ describe('otp, terms and submit', () => {
       expect(x.headers).toEqual({});
     }
   }, 40_000);
+});
+
+describe('client-side missing documents', () => {
+  it('a trainer with only the photo uploaded sees the Persian labels of the missing required types', async () => {
+    stubXhr();
+    setup();
+    await toDocuments('trainer', 'مربی');
+    await pickFile('عکس پروفایل', file('a.png', 'image/png'));
+    await waitFor(() => expect(status('profile_photo')).toHaveTextContent('بارگذاری شد'));
+    const text = screen.getByTestId('docs-missing').textContent ?? '';
+    expect(text).toContain('کارت ملی');
+    expect(text).toContain('حکم مربیگری');
+    expect(text).not.toContain('عکس پروفایل');
+    expect(text).not.toContain('مدرک تحصیلی'); // optional
+    expect(text).not.toMatch(/national_card|coaching_certificate/);
+  }, 30_000);
+});
+
+describe('presigned URL policy', () => {
+  it('accepts https and localhost http, rejects other plain http and non-http schemes', async () => {
+    const { isAllowedUploadUrl } = await import('./api');
+    expect(isAllowedUploadUrl('https://s.example.test/b')).toBe(true);
+    expect(isAllowedUploadUrl('http://localhost:19000/b')).toBe(true);
+    expect(isAllowedUploadUrl('http://127.0.0.1:9000/b')).toBe(true);
+    expect(isAllowedUploadUrl('http://s.example.test/b')).toBe(import.meta.env.DEV);
+    expect(isAllowedUploadUrl('javascript:alert(1)')).toBe(false);
+    expect(isAllowedUploadUrl('not a url')).toBe(false);
+  });
+  it('the upload sets a timeout and does not start when already aborted', async () => {
+    const { uploadToPresigned, UPLOAD_TIMEOUT_MS } = await import('./upload');
+    stubXhr('manual');
+    const ac = new AbortController();
+    void uploadToPresigned({ url: 'https://s.example.test/b', fields: {} }, file('a.png', 'image/png'), () => {}, ac.signal).catch(() => {});
+    expect(FakeXHR.instances[0].timeout).toBe(UPLOAD_TIMEOUT_MS);
+    ac.abort();
+    FakeXHR.reset('manual');
+    const ac2 = new AbortController();
+    ac2.abort();
+    await expect(uploadToPresigned({ url: 'https://s.example.test/b', fields: {} }, file('a.png', 'image/png'), () => {}, ac2.signal)).rejects.toThrow();
+    expect(FakeXHR.instances).toHaveLength(0);
+  });
 });

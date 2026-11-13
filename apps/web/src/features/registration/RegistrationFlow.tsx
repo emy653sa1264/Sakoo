@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { ApiError, MSG_OFFLINE, fromJalali, normalizeDigits, toPersianDigits } from '@sakko/web-common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -39,7 +40,6 @@ export default function RegistrationFlow() {
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [acceptStart, setAcceptStart] = useState(false);
-  const [acceptFinal, setAcceptFinal] = useState(false);
   const [commonErrors, setCommonErrors] = useState<Errors<CommonField>>({});
   const [roleErrors, setRoleErrors] = useState<Errors>({});
   const [acceptError, setAcceptError] = useState<string | undefined>();
@@ -70,7 +70,6 @@ export default function RegistrationFlow() {
     setPassword('');
     setPasswordConfirm('');
     setAcceptStart(false);
-    setAcceptFinal(false);
     setCommonErrors({});
     setRoleErrors({});
     setFlowError(null);
@@ -91,12 +90,12 @@ export default function RegistrationFlow() {
 
   // The token has a lifetime: when it ends mid-flow the session is over.
   useEffect(() => {
-    if (!token || draft.tokenExpiresAt === null) return;
+    if (!token || draft.tokenExpiresAt === null || done) return;
     const wait = draft.tokenExpiresAt - Date.now();
     if (wait <= 0) return expire();
     const id = setTimeout(expire, Math.min(wait, MAX_TIMEOUT));
     return () => clearTimeout(id);
-  }, [token, draft.tokenExpiresAt, expire]);
+  }, [token, draft.tokenExpiresAt, expire, done]);
 
   // Focus management: a step change moves focus to the new step's heading (or to a field queued by a failed server call).
   useEffect(() => {
@@ -231,7 +230,7 @@ export default function RegistrationFlow() {
 
   const submitAll = async () => {
     if (busy.current || !token || !role) return;
-    if (!acceptFinal || docs.missing.length > 0) return;
+    if (docs.missing.length > 0) return;
     if (isOffline()) return setFlowError({ message: MSG_OFFLINE });
     busy.current = true;
     setPending(true);
@@ -245,7 +244,6 @@ export default function RegistrationFlow() {
       else if (e instanceof ApiError && e.code === 'DOCUMENTS_MISSING') {
         setServerMissing(missingDocuments(e));
         void docs.hydrate();
-        goTo(3);
       } else if (e instanceof ApiError && e.code === 'MOBILE_NOT_VERIFIED') {
         patchDraft({ otpVerified: false });
         setOtpError(describeError(e));
@@ -355,7 +353,12 @@ export default function RegistrationFlow() {
                           }}
                           className={cn('mt-0.5 size-5 shrink-0', FOCUS_RING)}
                         />
-                        <span>قوانین و شرایط استفاده از سامانه را می‌پذیرم.</span>
+                        <span>
+                          <Link to="/terms" target="_blank" rel="noopener noreferrer" className={cn('font-medium text-primary underline', FOCUS_RING)}>
+                            قوانین و شرایط استفاده
+                          </Link>{' '}
+                          از سامانه را می‌پذیرم (در برگهٔ جدید باز می‌شود).
+                        </span>
                       </label>
                       {acceptError ? (
                         <p id="reg-acceptStart-error" role="alert" className="text-sm text-danger-soft-foreground">
@@ -398,7 +401,7 @@ export default function RegistrationFlow() {
 
               {step === 5 && token ? (
                 <>
-                  <TermsStep accepted={acceptFinal} onAccept={setAcceptFinal} docsReady={docs.missing.length === 0} pending={pending} onSubmit={() => void submitAll()} />
+                  <TermsStep missing={[...new Set([...docs.missing, ...serverMissing])]} pending={pending} onSubmit={() => void submitAll()} onBackToDocs={() => goTo(3)} />
                   <PrevButton onClick={() => goTo(draft.otpVerified ? 3 : 4)} />
                 </>
               ) : null}
