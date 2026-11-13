@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
 import type Redis from 'ioredis';
@@ -7,7 +7,7 @@ import type { HealthResponse } from './health.dto';
 export const REDIS = Symbol('REDIS');
 const TIMEOUT_MS = 2000;
 
-async function safe(probe: () => Promise<unknown>): Promise<boolean> {
+export async function safe(probe: () => Promise<unknown>): Promise<boolean> {
   let timer: NodeJS.Timeout | undefined;
   try {
     await Promise.race([
@@ -25,11 +25,15 @@ async function safe(probe: () => Promise<unknown>): Promise<boolean> {
 }
 
 @Injectable()
-export class HealthService {
+export class HealthService implements OnModuleDestroy {
   constructor(
     @InjectConnection() private readonly mongo: Connection,
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
+
+  onModuleDestroy(): void {
+    this.redis.disconnect();
+  }
 
   async check(): Promise<HealthResponse> {
     const [mongo, redis] = await Promise.all([
