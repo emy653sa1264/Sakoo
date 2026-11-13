@@ -10,6 +10,7 @@ import { AuthResponseDto, LoginRequest, OtpRequestRequest, OtpRequestResponseDto
 import { AuthService } from './auth.service';
 import { AuthTransport, type AuthResponse } from './auth-transport';
 import { REFRESH_COOKIE, hasCsrfHeader, isWebClient, type AuthedRequest, type AuthUser } from './auth.types';
+import { AllowUnapproved } from './decorators/allow-unapproved.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import { SessionStore } from './session.store';
@@ -132,6 +133,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @AllowUnapproved()
   @HttpCode(204)
   @ApiOperation({ operationId: 'logout', summary: 'Revoke the current session' })
   @ApiResponse({ status: 204 })
@@ -141,6 +143,7 @@ export class AuthController {
   }
 
   @Post('logout-all')
+  @AllowUnapproved()
   @HttpCode(204)
   @ApiOperation({ operationId: 'logoutAll', summary: 'Revoke every session of the current user' })
   @ApiResponse({ status: 204 })
@@ -150,6 +153,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @AllowUnapproved()
   @ApiOperation({ operationId: 'getMe', summary: 'The signed-in user' })
   @ApiResponse({ status: 200, type: SessionUserDto })
   async me(@CurrentUser() user: AuthUser): Promise<SessionUserDto> {

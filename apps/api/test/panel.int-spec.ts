@@ -264,6 +264,23 @@ describe('Panel homes, limited views and @Can (real Mongo + Redis, full HTTP sta
       expect((await get('/api/probe/vote', referee).expect(200)).body).toEqual({ scope: 'self' });
       expect((await get('/api/probe/vote', superAdmin).expect(403)).body.code).toBe('FORBIDDEN_POLICY');
     });
+    it('pending_review and rejected users are refused on @Can routes and on undecorated routes (approved-by-default)', async () => {
+      for (const status of ['pending_review', 'rejected'] as const) {
+        const t = (await token(await mk('student', status))).access;
+        expect((await get('/api/probe/students', t).expect(403)).body.code).toBe('ACCOUNT_NOT_APPROVED');
+        expect((await get('/api/probe/plain', t).expect(403)).body.code).toBe('ACCOUNT_NOT_APPROVED');
+      }
+      const ok = (await token(await mk('student'))).access;
+      await get('/api/probe/students', ok).expect(200);
+      await get('/api/probe/plain', ok).expect(200);
+    });
+    it('guard order: Roles before Status before Policy', async () => {
+      const pendingTrainer = (await token(await mk('trainer', 'pending_review'))).access;
+      expect((await get(HOMES.student.path, pendingTrainer).expect(403)).body.code).toBe('FORBIDDEN_ROLE');
+      expect((await get(HOMES.trainer.path, pendingTrainer).expect(403)).body.code).toBe('ACCOUNT_NOT_APPROVED');
+      const pendingReferee = (await token(await mk('referee', 'pending_review'))).access;
+      expect((await get('/api/probe/students', pendingReferee).expect(403)).body.code).toBe('ACCOUNT_NOT_APPROVED'); // status before policy
+    });
     it('anonymous callers stay 401 and routes without @Can are unaffected', async () => {
       await request(server()).get('/api/probe/settings').expect(401);
       const student = (await token(await mk('student'))).access;

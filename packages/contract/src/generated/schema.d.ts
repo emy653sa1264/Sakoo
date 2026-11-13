@@ -618,6 +618,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Student panel home: role, profile summary (no national ID, mobile or credentials) and the menu sections */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -626,7 +627,14 @@ export interface operations {
                     "application/json": components["schemas"]["PanelHomeDto"];
                 };
             };
-            /** @description FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected) */
+            /** @description UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (any other end-user role or staff) | ACCOUNT_NOT_APPROVED (not approved yet, rejected or unverified) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -644,6 +652,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Trainer panel home: role, profile summary (no national ID, mobile or credentials) and the menu sections */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -652,7 +661,14 @@ export interface operations {
                     "application/json": components["schemas"]["PanelHomeDto"];
                 };
             };
-            /** @description FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected) */
+            /** @description UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (any other end-user role or staff) | ACCOUNT_NOT_APPROVED (not approved yet, rejected or unverified) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -670,6 +686,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Club manager panel home: role, profile summary (no national ID, mobile or credentials) and the menu sections */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -678,7 +695,14 @@ export interface operations {
                     "application/json": components["schemas"]["PanelHomeDto"];
                 };
             };
-            /** @description FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected) */
+            /** @description UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (any other end-user role or staff) | ACCOUNT_NOT_APPROVED (not approved yet, rejected or unverified) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -696,6 +720,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Organization panel home: role, profile summary (no national ID, mobile or credentials) and the menu sections */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -704,7 +729,14 @@ export interface operations {
                     "application/json": components["schemas"]["PanelHomeDto"];
                 };
             };
-            /** @description FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected) */
+            /** @description UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (any other end-user role or staff) | ACCOUNT_NOT_APPROVED (not approved yet, rejected or unverified) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -722,6 +754,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Referee panel home: role, profile summary (no national ID, mobile or credentials) and the menu sections */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -730,7 +763,14 @@ export interface operations {
                     "application/json": components["schemas"]["PanelHomeDto"];
                 };
             };
-            /** @description FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected) */
+            /** @description UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (any other end-user role or staff) | ACCOUNT_NOT_APPROVED (not approved yet, rejected or unverified) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -748,6 +788,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Profile summary; limited=true while the account is pending_review or rejected */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -756,7 +797,14 @@ export interface operations {
                     "application/json": components["schemas"]["PanelDashboardDto"];
                 };
             };
-            /** @description FORBIDDEN_ROLE (staff roles) */
+            /** @description UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (staff roles) | ACCOUNT_NOT_APPROVED (unverified) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -774,6 +822,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Profile summary; limited=true while the account is pending_review or rejected */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -782,7 +831,14 @@ export interface operations {
                     "application/json": components["schemas"]["PanelDashboardDto"];
                 };
             };
-            /** @description FORBIDDEN_ROLE (staff roles) */
+            /** @description UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN_ROLE (staff roles) | ACCOUNT_NOT_APPROVED (unverified) */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -19,6 +19,10 @@ export interface PolicyTarget {
 
 const same = (a: string | undefined, b: string | undefined): boolean => a !== undefined && b !== undefined && a === b;
 
+/** Own properties only: an inherited field (prototype pollution) must never satisfy a relation check. */
+const rel = (target: PolicyTarget | undefined, key: keyof PolicyTarget): string | undefined =>
+  target !== undefined && Object.hasOwn(target, key) ? target[key] : undefined;
+
 /**
  * Pure authorization decision. A scope that needs a relation the caller did not supply (or the user lacks) is
  * denied: absence never matches absence. `with_admin_approval` is never a direct permission; the later delete-account
@@ -33,14 +37,14 @@ export function can(user: ActorContext, action: Action, target?: PolicyTarget): 
     case 'with_admin_approval':
       return false;
     case 'self':
-      return same(target?.ownerId, user.id);
+      return same(rel(target, 'ownerId'), user.id);
     case 'own_students':
-      return same(target?.coachId, user.id);
+      return same(rel(target, 'coachId'), user.id);
     case 'club':
-      return same(target?.clubId, user.clubId);
+      return same(rel(target, 'clubId'), user.clubId);
     case 'organization':
     case 'covered':
-      return same(target?.orgId, user.orgId);
+      return same(rel(target, 'orgId'), user.orgId);
     default: {
       const unreachable: never = scope;
       return unreachable;

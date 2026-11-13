@@ -112,6 +112,17 @@ const TABLE: Record<Role, Record<Action, Scope>> = {
   },
 };
 
+/**
+ * Phase-1 `manage_settings` / `manage_catalog` cover NON-financial settings only: document limits, OTP/SMS limits and
+ * templates, contact info, app version policy. Financial settings (fees, splits, commissions) will get their OWN action
+ * `manage_finance_settings` (finance_admin + super_admin) in Phase 4; do not route them through manage_settings.
+ *
+ * PII-masking rule: admin LISTS always mask the national ID; user DETAIL returns the full national ID and mobile ONLY
+ * for FULL_PII_ROLES (audited); every other staff role gets masked values.
+ * TODO(T13): enforce this in the admin users endpoints using FULL_PII_ROLES.
+ */
+export const FULL_PII_ROLES: readonly Role[] = ['super_admin', 'users_admin'];
+
 /** Role-level scope of an action. The only place permissions are decided; services refine it against a concrete target with can(). */
 export function grant(role: Role, action: Action): Scope {
   return TABLE[role][action];

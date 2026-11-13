@@ -187,3 +187,24 @@ describe('can()', () => {
     for (const role of ROLES) for (const a of ACTIONS) expect(needsAdminApproval(role, a)).toBe(grant(role, a) === 'with_admin_approval');
   });
 });
+
+describe('can() hardening and PII roles', () => {
+  it('ignores inherited relation fields (prototype pollution)', () => {
+    const proto = Object.prototype as Record<string, unknown>;
+    proto.ownerId = 'u1';
+    proto.coachId = 'u1';
+    try {
+      expect(can({ role: 'student', id: 'u1' }, 'view_student_profile', {})).toBe(false);
+      expect(can({ role: 'trainer', id: 'u1' }, 'log_training_session', {})).toBe(false);
+      expect(can({ role: 'student', id: 'u1' }, 'view_student_profile', { ownerId: 'u1' })).toBe(true);
+    } finally {
+      delete proto.ownerId;
+      delete proto.coachId;
+    }
+  });
+  it('FULL_PII_ROLES is exactly super_admin and users_admin', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { FULL_PII_ROLES } = require('../src/rbac/permissions') as { FULL_PII_ROLES: readonly Role[] };
+    expect([...FULL_PII_ROLES]).toEqual(['super_admin', 'users_admin']);
+  });
+});

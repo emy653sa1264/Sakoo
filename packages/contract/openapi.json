@@ -252,7 +252,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Student panel home: role, profile summary (no national ID, mobile or credentials) and the menu sections",
             "content": {
               "application/json": {
                 "schema": {
@@ -261,8 +261,11 @@
               }
             }
           },
+          "401": {
+            "description": "UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account)"
+          },
           "403": {
-            "description": "FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected)"
+            "description": "FORBIDDEN_ROLE (any other end-user role or staff) | ACCOUNT_NOT_APPROVED (not approved yet, rejected or unverified)"
           }
         },
         "summary": "Student panel home (approved students only)",
@@ -277,7 +280,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Trainer panel home: role, profile summary (no national ID, mobile or credentials) and the menu sections",
             "content": {
               "application/json": {
                 "schema": {
@@ -286,8 +289,11 @@
               }
             }
           },
+          "401": {
+            "description": "UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account)"
+          },
           "403": {
-            "description": "FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected)"
+            "description": "FORBIDDEN_ROLE (any other end-user role or staff) | ACCOUNT_NOT_APPROVED (not approved yet, rejected or unverified)"
           }
         },
         "summary": "Trainer panel home (approved trainers only)",
@@ -302,7 +308,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Club manager panel home: role, profile summary (no national ID, mobile or credentials) and the menu sections",
             "content": {
               "application/json": {
                 "schema": {
@@ -311,8 +317,11 @@
               }
             }
           },
+          "401": {
+            "description": "UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account)"
+          },
           "403": {
-            "description": "FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected)"
+            "description": "FORBIDDEN_ROLE (any other end-user role or staff) | ACCOUNT_NOT_APPROVED (not approved yet, rejected or unverified)"
           }
         },
         "summary": "Club manager panel home (approved club managers only)",
@@ -327,7 +336,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Organization panel home: role, profile summary (no national ID, mobile or credentials) and the menu sections",
             "content": {
               "application/json": {
                 "schema": {
@@ -336,8 +345,11 @@
               }
             }
           },
+          "401": {
+            "description": "UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account)"
+          },
           "403": {
-            "description": "FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected)"
+            "description": "FORBIDDEN_ROLE (any other end-user role or staff) | ACCOUNT_NOT_APPROVED (not approved yet, rejected or unverified)"
           }
         },
         "summary": "Organization panel home (approved organizations only)",
@@ -352,7 +364,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Referee panel home: role, profile summary (no national ID, mobile or credentials) and the menu sections",
             "content": {
               "application/json": {
                 "schema": {
@@ -361,8 +373,11 @@
               }
             }
           },
+          "401": {
+            "description": "UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account)"
+          },
           "403": {
-            "description": "FORBIDDEN_ROLE (other roles and staff) | ACCOUNT_NOT_APPROVED (pending_review, rejected)"
+            "description": "FORBIDDEN_ROLE (any other end-user role or staff) | ACCOUNT_NOT_APPROVED (not approved yet, rejected or unverified)"
           }
         },
         "summary": "Referee panel home (approved referees only)",
@@ -377,7 +392,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Profile summary; limited=true while the account is pending_review or rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -386,8 +401,11 @@
               }
             }
           },
+          "401": {
+            "description": "UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account)"
+          },
           "403": {
-            "description": "FORBIDDEN_ROLE (staff roles)"
+            "description": "FORBIDDEN_ROLE (staff roles) | ACCOUNT_NOT_APPROVED (unverified)"
           }
         },
         "summary": "Dashboard for any end-user role; limited while the account is pending_review or rejected",
@@ -402,7 +420,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "",
+            "description": "Profile summary; limited=true while the account is pending_review or rejected",
             "content": {
               "application/json": {
                 "schema": {
@@ -411,8 +429,11 @@
               }
             }
           },
+          "401": {
+            "description": "UNAUTHORIZED (no token) | TOKEN_EXPIRED | SESSION_REVOKED (revoked session, suspended or blocked account)"
+          },
           "403": {
-            "description": "FORBIDDEN_ROLE (staff roles)"
+            "description": "FORBIDDEN_ROLE (staff roles) | ACCOUNT_NOT_APPROVED (unverified)"
           }
         },
         "summary": "Own profile summary for any end-user role; limited while the account is pending_review or rejected",

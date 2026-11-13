@@ -12,7 +12,6 @@ import { AuditLog } from '../src/audit/audit-log.schema';
 import { AuthTransport } from '../src/auth/auth-transport';
 import { AuthModule } from '../src/auth/auth.module';
 import { Public } from '../src/auth/decorators/public.decorator';
-import { RequireApproved } from '../src/auth/decorators/require-approved.decorator';
 import { Roles } from '../src/auth/decorators/roles.decorator';
 import { SessionStore } from '../src/auth/session.store';
 import { TokenService } from '../src/auth/token.service';
@@ -43,7 +42,7 @@ class ProbeController {
   @Patch('write') patch() { return { ok: true }; }
   @Delete('write') del() { return { ok: true }; }
   @Roles('super_admin') @Get('admin') admin() { return { ok: true }; }
-  @RequireApproved() @Get('approved') approved() { return { ok: true }; }
+  @Get('approved') approved() { return { ok: true }; }
   @Public() @Roles('super_admin') @Get('public-admin') publicAdmin() { return { ok: true }; }
   @Public()
   @Post('issue/:id')
@@ -636,7 +635,7 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
       await request(server()).get('/api/probe/public-admin').expect(401);
     });
 
-    it('@RequireApproved gives 403 ACCOUNT_NOT_APPROVED for non-approved accounts', async () => {
+    it('routes are approved-by-default: 403 ACCOUNT_NOT_APPROVED for non-approved accounts', async () => {
       const pending = await mkUser('student', 'unverified');
       const s = await mkSession(pending);
       expect((await request(server()).get('/api/probe/approved').set(bearer(s.access)).expect(403)).body.code).toBe('ACCOUNT_NOT_APPROVED');

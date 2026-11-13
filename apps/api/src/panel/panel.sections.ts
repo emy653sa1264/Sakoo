@@ -65,10 +65,11 @@ const keys = (...k: Key[]): PanelSection[] => k.map((key) => ({ key, label: LABE
 
 export const SECTIONS: Record<EndUserRole, readonly PanelSection[]> = {
   student: keys('dashboard', 'profile', 'my_coach', 'training_history', 'certificate_request', 'my_certificates', 'my_orders', 'wallet', 'favorites', 'support', 'settings'),
+  // Trainer wording follows docs/04 section 17 (a hub for approving students' certificate requests; Phase 3 settles the flow).
   trainer: keys(
     'dashboard', 'profile', 'students', 'add_student', 'registration_requests', 'training_plan', 'daily_training_report', 'student_history',
     'certificate_request', 'clubs', 'issued_certificates', 'sales', 'income_commission', 'referral_share', 'financial_report', 'notifications', 'support',
-  ),
+  ).map((s) => (s.key === 'certificate_request' ? { ...s, label: 'درخواست صدور حکم' } : s)),
   club_manager: keys('dashboard', 'club_profile', 'club_students', 'club_coaches', 'classes_schedule', 'tuition_finance', 'documents', 'reports', 'settings'),
   organization: keys('dashboard', 'org_profile', 'introduction_letters', 'covered_coaches', 'covered_students', 'invoices_settlement', 'contracts', 'reports', 'settings'),
   referee: keys('dashboard', 'judging_queue', 'case_under_review', 'my_votes', 'conflict_of_interest', 'fees_settlement', 'settings'),
