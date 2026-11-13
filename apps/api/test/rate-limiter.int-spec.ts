@@ -51,20 +51,21 @@ describe('RateLimiter (real Redis)', () => {
     expect(results.filter((r) => r.allowed)).toHaveLength(10);
   });
 
-  it('denied hits keep the TTL and retryAfterSeconds never grows', async () => {
+  it('denied hits do not refresh the TTL and retryAfterSeconds decreases', async () => {
     const key = `${prefix}ttl`;
-    await rl.hit(key, 1, 3);
-    const ttl0 = await redis.ttl(`rl:${key}`);
-    let prev = Infinity;
-    for (let i = 0; i < 3; i++) {
-      const r = await rl.hit(key, 1, 3);
-      expect(r.allowed).toBe(false);
-      expect(r.retryAfterSeconds).toBeLessThanOrEqual(3);
-      expect(r.retryAfterSeconds).toBeLessThanOrEqual(prev);
-      prev = r.retryAfterSeconds;
-      expect(await redis.ttl(`rl:${key}`)).toBeLessThanOrEqual(ttl0);
-      await new Promise((res) => setTimeout(res, 300));
-    }
+    const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+    await rl.hit(key, 1, 5);
+    await sleep(1500);
+    const before = await redis.ttl(`rl:${key}`);
+    expect(before).toBeLessThanOrEqual(4);
+    const d1 = await rl.hit(key, 1, 5);
+    expect(d1.allowed).toBe(false);
+    expect(await redis.ttl(`rl:${key}`)).toBeLessThanOrEqual(before);
+    expect(d1.retryAfterSeconds).toBeLessThanOrEqual(before + 1);
+    await sleep(1100);
+    const d2 = await rl.hit(key, 1, 5);
+    expect(d2.allowed).toBe(false);
+    expect(d2.retryAfterSeconds).toBeLessThanOrEqual(d1.retryAfterSeconds - 1);
   });
 
   it('reset clears the counter', async () => {

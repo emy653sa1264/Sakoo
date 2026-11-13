@@ -1,5 +1,5 @@
 import type Redis from 'ioredis';
-import { Controller, Get, INestApplication } from '@nestjs/common';
+import { Controller, Get, INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppExceptionFilter } from '../src/common/http-exception.filter';
@@ -55,6 +55,26 @@ describe('RateLimiter (fake client)', () => {
 });
 
 describe('RateLimiter hardening', () => {
+  it('logs only the underlying error name, never its message', async () => {
+    const spy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      class FooError extends Error {}
+      const secret = 'redis://user:pw@host';
+      const rl = new RateLimiter({
+        eval: async () => {
+          throw new FooError(secret);
+        },
+      } as unknown as Redis);
+      await expect(rl.hit('k', 1, 60)).rejects.toBeInstanceOf(RateLimiterUnavailableError);
+      const text = spy.mock.calls.map((c) => String(c[0])).join(' ');
+      expect(text).toContain('Error');
+      expect(text).not.toContain(secret);
+      expect(text).not.toContain('pw');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   const failing = () =>
     new RateLimiter({
       eval: async () => {
