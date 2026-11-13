@@ -105,7 +105,7 @@ export const STATUS_ACTIONS: readonly StatusAction[] = [
   { key: 'suspend', label: 'تعلیق', to: 'suspended', from: ['pending_review', 'approved'], reasonRequired: true, roles: USERS_ADMINS, danger: true },
   { key: 'block', label: 'مسدودسازی', to: 'blocked', from: ['pending_review', 'rejected', 'approved', 'suspended'], reasonRequired: true, roles: USERS_ADMINS, danger: true },
   { key: 'reactivate', label: 'فعال‌سازی مجدد', to: 'approved', from: ['suspended'], reasonRequired: false, roles: USERS_ADMINS, danger: false },
-  { key: 'unblock', label: 'رفع مسدودیت', to: 'approved', from: ['blocked'], reasonRequired: false, roles: USERS_ADMINS, danger: false },
+  { key: 'unblock', label: 'رفع مسدودیت', to: 'approved', from: ['blocked'], reasonRequired: true, roles: USERS_ADMINS, danger: false },
 ];
 
 export function actionsFor(status: AccountStatus, role: string): StatusAction[] {
@@ -186,18 +186,22 @@ export function buildSearchBody(f: UserFilters, q: string): SearchBody {
   return body;
 }
 
-/**
- * React Query key for a search. The body may contain `q` (PII: a name, national ID or mobile fragment), so the
- * key holds only a 32-bit FNV-1a hash of the serialised body, never the text itself (keys show up in devtools
- * and error reports). A collision would at worst reuse another cached page for one render until refetch;
- * the cache is in-memory only and never persisted.
- */
-export function searchKey(body: SearchBody): readonly ['users', 'search', string] {
-  const s = JSON.stringify(body);
+/** 32-bit FNV-1a, hex. Not cryptographic: it only keeps PII text out of cache keys. */
+function hash32(s: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
     h = Math.imul(h, 0x01000193);
   }
-  return ['users', 'search', (h >>> 0).toString(16)];
+  return (h >>> 0).toString(16);
+}
+
+/**
+ * React Query key for a search: the NON-PII filter fields in clear plus a hash of `q` (a name, national ID or
+ * mobile fragment is PII and keys show up in devtools and error reports). A hash collision can therefore only
+ * confuse two searches with identical non-PII filters; the cache is in-memory only and never persisted.
+ */
+export function searchKey(body: SearchBody): readonly ['users', 'search', Omit<SearchBody, 'q'>, string] {
+  const { q, ...rest } = body;
+  return ['users', 'search', rest, q ? hash32(q) : ''];
 }

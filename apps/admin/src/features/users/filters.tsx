@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { toPersianDigits } from '@sakko/web-common';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
@@ -17,6 +19,8 @@ export function CheckboxGroup({
   disabled,
   hint,
   loading,
+  searchLabel,
+  noun,
 }: {
   legend: string;
   options: readonly NamedRef[];
@@ -25,14 +29,48 @@ export function CheckboxGroup({
   disabled?: boolean;
   hint?: string;
   loading?: boolean;
+  /** Adds an in-memory text filter over the loaded options plus a selected summary with removable chips. */
+  searchLabel?: string;
+  noun?: string;
 }) {
+  const [term, setTerm] = useState('');
+  const shown = searchLabel && term.trim() ? options.filter((o) => o.name.includes(term.trim())) : options;
+  const chips = options.filter((o) => selected.includes(o.id));
   return (
     <fieldset disabled={disabled} className={cn('flex min-w-0 flex-col gap-1', disabled && 'opacity-60')}>
       <legend className="mb-1 text-sm font-medium">{legend}</legend>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {loading ? <p className="text-xs text-muted-foreground">در حال بارگذاری…</p> : null}
+      {searchLabel ? (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${legend}-search`} className="text-xs">
+            {searchLabel}
+          </Label>
+          <Input id={`${legend}-search`} type="search" autoComplete="off" value={term} onChange={(e) => setTerm(e.target.value)} />
+          <p aria-live="polite" className="text-xs text-foreground-secondary">
+            {selected.length > 0 ? `${toPersianDigits(String(selected.length))} ${noun ?? ''} انتخاب شده` : ''}
+          </p>
+          {chips.length > 0 ? (
+            <ul className="flex flex-wrap gap-1">
+              {chips.map((o) => (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    aria-label={`حذف ${o.name}`}
+                    onClick={() => onChange(selected.filter((x) => x !== o.id))}
+                    className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs text-primary-soft-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    {o.name}
+                    <span aria-hidden="true">×</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex max-h-36 flex-col gap-1 overflow-y-auto rounded-md border border-border bg-surface p-2">
-        {options.map((o) => (
+        {shown.map((o) => (
           <label key={o.id} className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -111,6 +149,8 @@ export function UsersFilters({ filters, onProvinces, onChange, q, onQ, provinces
         disabled={noProvince}
         hint={noProvince ? 'ابتدا یک استان انتخاب کنید' : undefined}
         loading={citiesLoading}
+        searchLabel="جست‌وجوی شهر"
+        noun="شهر"
       />
       <CheckboxGroup legend="رشته" options={sports} selected={filters.sportIds} onChange={(ids) => onChange({ sportIds: ids, page: 1 })} />
     </form>

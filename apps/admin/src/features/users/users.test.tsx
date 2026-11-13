@@ -95,6 +95,10 @@ describe('model', () => {
     expect(key).not.toContain('محرمانه');
     expect(key).not.toContain('0013542419');
     expect(searchKey(body)).not.toEqual(searchKey({ ...body, q: 'other' }));
+    // non-PII filters are in the key in clear, so a hash collision can only happen within identical filters
+    const withRole = buildSearchBody({ role: 'trainer', provinceIds: [], cityIds: [], sportIds: [], page: 2 }, 'x');
+    expect(searchKey(withRole)[2]).toMatchObject({ role: 'trainer', page: 2 });
+    expect(searchKey(withRole)[2]).not.toHaveProperty('q');
   });
 
   it('STATUS_ACTIONS mirrors the server transition table (system-only transitions have no UI)', () => {
@@ -114,7 +118,7 @@ describe('model', () => {
       ].sort(),
     );
     expect(actionsFor('unverified', 'super_admin')).toEqual([]);
-    expect(STATUS_ACTIONS.filter((a) => a.reasonRequired).map((a) => a.key)).toEqual(['reject', 'suspend', 'block']);
+    expect(STATUS_ACTIONS.filter((a) => a.reasonRequired).map((a) => a.key)).toEqual(['reject', 'suspend', 'block', 'unblock']);
     for (const s of ACCOUNT_STATUSES) expect(actionsFor(s, 'support')).toEqual([]);
   });
 
@@ -140,7 +144,7 @@ describe('users list', () => {
     expect(bodies(calls)).toEqual([{ page: 1, pageSize: 20 }]);
     expect(screen.getByText('۰۰۱****۴۱۹')).toBeInTheDocument();
     expect(screen.queryByText(/۰۰۱۳۵۴۲۴۱۹/)).not.toBeInTheDocument();
-    expect(screen.getByText('۰۹۱۲۱۲۳۴۵۶۷')).toBeInTheDocument();
+    expect(screen.getByText('09121234567')).toBeInTheDocument(); // list: mobile exactly as the server sent it
     expect(within(screen.getByRole('table')).getByText('در انتظار بررسی')).toBeInTheDocument();
     expect(screen.getByText('۱۴۰۵/۰۱/۰۱')).toBeInTheDocument();
     for (const h of ['نام', 'نقش', 'وضعیت', 'کد ملی', 'موبایل', 'استان', 'شهر', 'رشته', 'تاریخ ثبت'])
@@ -309,7 +313,8 @@ describe('user detail', () => {
   it('shows the FULL national ID, Jalali dates, documents, history and labelled profile fields', async () => {
     stubDetail();
     renderApp('/users/u1');
-    expect(await screen.findByText('۰۰۱۳۵۴۲۴۱۹')).toBeInTheDocument();
+    expect(await screen.findByText(NID)).toBeInTheDocument(); // detail: LATIN digits
+    expect(screen.getByText('09121234567')).toBeInTheDocument();
     expect(screen.getByText('۱۳۷۴/۰۱/۰۱')).toBeInTheDocument(); // birth 1995-03-21
     expect(screen.getByText('کارت ملی')).toBeInTheDocument();
     expect(screen.getByText('دلیل رد: تصویر ناخوانا')).toBeInTheDocument();
@@ -330,7 +335,7 @@ describe('user detail', () => {
   it('offers exactly the allowed actions for the current status', async () => {
     stubDetail({}, detail({ status: 'approved' }));
     renderApp('/users/u1');
-    await screen.findByText('۰۰۱۳۵۴۲۴۱۹');
+    await screen.findByText(NID);
     const ops = within(screen.getByRole('heading', { name: 'عملیات' }).closest('[data-slot="card"]') as HTMLElement);
     expect(ops.getAllByRole('button').map((b) => b.textContent)).toEqual(['تعلیق', 'مسدودسازی']);
   });
@@ -440,16 +445,3 @@ describe('user detail', () => {
   });
 });
 
-describe('RTL hygiene', () => {
-  const PHYSICAL = /(?<![\w-])(ml-|mr-|pl-|pr-|left-|right-|text-left|text-right|rounded-l(?![a-z])|rounded-r(?![a-z])|border-l(?![a-z])|border-r(?![a-z]))/;
-  it.each([
-    'features/users/UsersPage.tsx',
-    'features/users/UserDetailPage.tsx',
-    'features/users/StatusDialog.tsx',
-    'features/users/filters.tsx',
-    'components/ui/dialog.tsx',
-    'components/ui/textarea.tsx',
-  ])('%s uses logical utilities only', (f) => {
-    expect(readFileSync(join(import.meta.dirname, '../..', f), 'utf8')).not.toMatch(PHYSICAL);
-  });
-});

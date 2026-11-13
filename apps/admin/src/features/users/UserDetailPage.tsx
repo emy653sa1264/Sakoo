@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { EmptyState, ErrorState, toJalali } from '@sakko/web-common';
+import { EmptyState, ErrorState, Forbidden, toJalali } from '@sakko/web-common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Ltr } from '@/components/ltr';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ApiError } from '@/api/errors';
 import type { UserDetail } from '@/api/schemas';
@@ -20,10 +21,41 @@ import {
   roleLabel,
   type StatusAction,
 } from './model';
-import { Ltr } from './UsersPage';
 import { useUserDetail } from './useUsers';
 
 const date = (iso: string) => <bdi dir="ltr">{toJalali(new Date(iso))}</bdi>;
+
+/** Copies the exact (Latin) string; announces the result for screen readers. */
+function CopyButton({ label, value }: { label: string; value: string }) {
+  const [state, setState] = useState<'' | 'ok' | 'fail'>('');
+  const copy = async () => {
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value);
+      else {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand?.('copy');
+        ta.remove();
+        if (!ok) throw new Error('copy failed');
+      }
+      setState('ok');
+    } catch {
+      setState('fail');
+    }
+  };
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Button variant="ghost" size="sm" aria-label={`کپی ${label}`} onClick={() => void copy()}>
+        کپی
+      </Button>
+      <span role="status" className="text-xs text-foreground-secondary">
+        {state === 'ok' ? 'کپی شد' : state === 'fail' ? 'کپی نشد' : ''}
+      </span>
+    </span>
+  );
+}
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -55,14 +87,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Detail({ u }: { u: UserDetail }) {
   const { user } = useAuth();
-  const [action, setAction] = useState<StatusAction | null>(null);
+  const [action, setAction] = useState<{ action: StatusAction; opener: HTMLElement } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const actions = user ? actionsFor(u.status, user.role) : [];
   const profileEntries = Object.entries(u.profile);
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-bold">
+        <h2 ref={heading} tabIndex={-1} className="text-xl font-bold">
           {u.firstName} {u.lastName}
         </h2>
         <Badge variant={STATUS_VARIANT[u.status]}>{STATUS_LABELS[u.status]}</Badge>
@@ -73,10 +106,10 @@ function Detail({ u }: { u: UserDetail }) {
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="نقش">{roleLabel(u.role)}</Field>
           <Field label="کد ملی">
-            <Ltr>{u.nationalId}</Ltr>
+            <Ltr latin>{u.nationalId}</Ltr> <CopyButton label="کد ملی" value={u.nationalId} />
           </Field>
           <Field label="موبایل">
-            <Ltr>{u.mobile}</Ltr>
+            <Ltr latin>{u.mobile}</Ltr> <CopyButton label="موبایل" value={u.mobile} />
           </Field>
           <Field label="تاریخ تولد">{date(u.birthDate)}</Field>
           <Field label="جنسیت">{GENDER_LABELS[u.gender] ?? u.gender}</Field>
@@ -132,7 +165,7 @@ function Detail({ u }: { u: UserDetail }) {
                   <Badge variant={STATUS_VARIANT[h.to]}>{STATUS_LABELS[h.to]}</Badge>
                   {date(h.createdAt)}
                 </div>
-                {h.actorName ? <span className="text-foreground-secondary">توسط: {h.actorName}</span> : null}
+                <span className="text-foreground-secondary">توسط: {h.actorName ?? 'سامانه'}</span>
                 {h.reason ? <span className="text-foreground-secondary">دلیل: {h.reason}</span> : null}
               </li>
             ))}
@@ -144,7 +177,7 @@ function Detail({ u }: { u: UserDetail }) {
         <Section title="عملیات">
           <div className="flex flex-wrap gap-2">
             {actions.map((a) => (
-              <Button key={a.key} variant={a.danger ? 'outline' : 'default'} onClick={() => setAction(a)}>
+              <Button key={a.key} variant={a.danger ? 'outline' : 'default'} onClick={(e) => setAction({ action: a, opener: e.currentTarget })}>
                 {a.label}
               </Button>
             ))}
@@ -152,7 +185,15 @@ function Detail({ u }: { u: UserDetail }) {
         </Section>
       ) : null}
 
-      {action ? <StatusDialog action={action} userId={u.id} onClose={() => setAction(null)} /> : null}
+      {action ? (
+        <StatusDialog
+          action={action.action}
+          opener={action.opener}
+          userId={u.id}
+          onClose={() => setAction(null)}
+          afterSuccess={() => heading.current?.focus()}
+        />
+      ) : null}
     </div>
   );
 }
@@ -173,7 +214,9 @@ export default function UserDetailPage() {
           در حال بارگذاری…
         </p>
       ) : q.isError ? (
-        q.error instanceof ApiError && q.error.status === 404 ? (
+        q.error instanceof ApiError && q.error.status === 403 ? (
+          <Forbidden />
+        ) : q.error instanceof ApiError && q.error.status === 404 ? (
           <EmptyState title="کاربر یافت نشد" />
         ) : (
           <ErrorState onRetry={() => void q.refetch()} />

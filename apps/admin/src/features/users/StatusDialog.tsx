@@ -3,16 +3,31 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { messageOf } from '@/api/errors';
+import { ApiError, messageOf } from '@/api/errors';
 import { MAX_REASON, reasonError, type StatusAction } from './model';
 import { useStatusChange } from './useUsers';
 
 /** Confirmation + reason dialog for one status action. Closes only on success; submits at most once per attempt. */
-export function StatusDialog({ action, userId, onClose }: { action: StatusAction; userId: string; onClose: () => void }) {
+export const MSG_FORBIDDEN = 'شما مجوز انجام این عملیات را ندارید';
+
+export function StatusDialog({
+  action,
+  userId,
+  opener,
+  onClose,
+  afterSuccess,
+}: {
+  action: StatusAction;
+  userId: string;
+  /** The button that opened the dialog (from its click event); focus returns here on cancel/Esc. */
+  opener: HTMLElement | null;
+  onClose: () => void;
+  /** After success the opener may be gone (the status changed): move focus somewhere stable. */
+  afterSuccess: () => void;
+}) {
   const [reason, setReason] = useState('');
   const mutation = useStatusChange(userId);
-  // Radix restores focus to its Trigger only; this dialog is opened from a button state, so remember the opener ourselves.
-  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+  const succeeded = useRef(false);
   const busy = useRef(false); // synchronous guard: a double click must not post twice
   const err = reasonError(reason, action.reasonRequired);
   const trimmed = reason.trim();
@@ -22,6 +37,7 @@ export function StatusDialog({ action, userId, onClose }: { action: StatusAction
     busy.current = true;
     try {
       await mutation.mutateAsync({ to: action.to, ...(trimmed ? { reason: trimmed } : {}) });
+      succeeded.current = true;
       onClose();
     } catch {
       // surfaced below through mutation.error
@@ -35,7 +51,8 @@ export function StatusDialog({ action, userId, onClose }: { action: StatusAction
       <DialogContent
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          opener?.focus();
+          if (succeeded.current) afterSuccess();
+          else opener?.focus();
         }}
       >
         <DialogTitle>{action.label}</DialogTitle>
@@ -65,7 +82,7 @@ export function StatusDialog({ action, userId, onClose }: { action: StatusAction
           </div>
           {mutation.isError ? (
             <p role="alert" className="text-sm text-danger">
-              {messageOf(mutation.error)}
+              {mutation.error instanceof ApiError && mutation.error.status === 403 ? MSG_FORBIDDEN : messageOf(mutation.error)}
             </p>
           ) : null}
           <div className="flex justify-end gap-2">

@@ -10,6 +10,8 @@ const StatusSchema = z.enum(ACCOUNT_STATUSES);
 
 const IsoDate = z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'invalid date');
 const Id = z.string().min(1);
+/** Optional on the wire may be absent OR null (the server stores nulls); normalised to undefined here. */
+const opt = <T extends z.ZodType>(t: T) => t.nullish().transform((v) => v ?? undefined);
 const NamedRef = z.object({ id: Id, name: z.string() });
 
 export const RefListSchema = z.array(NamedRef);
@@ -41,7 +43,7 @@ export const UserDetailSchema = z.object({
   id: Id,
   role: z.string().min(1),
   status: StatusSchema,
-  statusReason: z.string().optional(),
+  statusReason: opt(z.string()),
   firstName: z.string(),
   lastName: z.string(),
   nationalId: z.string(),
@@ -53,19 +55,19 @@ export const UserDetailSchema = z.object({
   sport: NamedRef,
   profile: z.record(z.string(), z.unknown()),
   documents: z.array(
-    z.object({ id: Id, type: z.string(), status: z.string(), rejectReason: z.string().optional() }),
+    z.object({ id: Id, type: z.string(), status: z.string(), rejectReason: opt(z.string()) }),
   ),
   statusHistory: z.array(
     z.object({
       from: StatusSchema,
       to: StatusSchema,
-      reason: z.string().optional(),
-      actorName: z.string().optional(),
+      reason: opt(z.string()),
+      actorName: opt(z.string()),
       createdAt: IsoDate,
     }),
   ),
   createdAt: IsoDate,
-  lastLoginAt: IsoDate.optional(),
+  lastLoginAt: opt(IsoDate),
 });
 export type UserDetail = z.infer<typeof UserDetailSchema>;
 

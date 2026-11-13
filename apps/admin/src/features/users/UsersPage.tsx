@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { toJalali, toPersianDigits } from '@sakko/web-common';
+import { toJalali } from '@sakko/web-common';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Ltr } from '@/components/ltr';
 import { DataTable, type Column } from '@/components/data-table';
 import type { UserListItem } from '@/api/schemas';
 import { UsersFilters } from './filters';
@@ -20,9 +21,6 @@ import {
 import { useCities, useProvinces, useSports, useUsersSearch } from './useUsers';
 
 export const SEARCH_DEBOUNCE_MS = 300;
-
-/** Latin LTR token (digits, masked ID) inside RTL text, shown with Persian digits. */
-export const Ltr = ({ children }: { children: string }) => <bdi dir="ltr">{toPersianDigits(children)}</bdi>;
 
 const COLUMNS: readonly Column<UserListItem>[] = [
   {
@@ -44,7 +42,7 @@ const COLUMNS: readonly Column<UserListItem>[] = [
     cell: (u) => <Badge variant={STATUS_VARIANT[u.status]}>{STATUS_LABELS[u.status]}</Badge>,
   },
   { key: 'nid', header: 'کد ملی', cell: (u) => <Ltr>{u.maskedNationalId}</Ltr> },
-  { key: 'mobile', header: 'موبایل', cell: (u) => <Ltr>{u.mobile}</Ltr> },
+  { key: 'mobile', header: 'موبایل', cell: (u) => <Ltr latin>{u.mobile}</Ltr> },
   { key: 'province', header: 'استان', cell: (u) => u.province },
   { key: 'city', header: 'شهر', cell: (u) => u.city },
   { key: 'sport', header: 'رشته', cell: (u) => u.sport },
@@ -56,7 +54,8 @@ export default function UsersPage() {
   const filters = useMemo(() => filtersFromParams(sp), [sp]);
   // Search text is PII: component state + POST body only. Never in the URL, document title or query key text.
   const [q, setQ] = useState('');
-  const [debouncedQ, setDebouncedQ] = useState('');
+  // Applied (debounced) search text. `reset` forces page 1 in the SAME state update, so no {q, page:3} request is sent.
+  const [applied, setApplied] = useState({ q: '', reset: false });
 
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
@@ -73,11 +72,16 @@ export default function UsersPage() {
       const next = q.trim();
       if (next === appliedQ.current) return;
       appliedQ.current = next;
-      setDebouncedQ(next);
-      if (filtersRef.current.page > 1) setFilters({ ...filtersRef.current, page: 1 }, true);
+      const reset = filtersRef.current.page > 1;
+      setApplied({ q: next, reset });
+      if (reset) setFilters({ ...filtersRef.current, page: 1 }, true);
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [q, setFilters]);
+
+  useEffect(() => {
+    if (applied.reset && filters.page === 1) setApplied((a) => ({ ...a, reset: false }));
+  }, [applied.reset, filters.page]);
 
   const provinces = useProvinces();
   const sports = useSports();
@@ -100,13 +104,25 @@ export default function UsersPage() {
     setFilters({ ...filters, provinceIds: ids, cityIds, page: 1 });
   };
 
-  const body = useMemo(() => buildSearchBody(filters, debouncedQ), [filters, debouncedQ]);
+  // A city from the URL that belongs to none of the selected provinces is dropped once all their cities are loaded.
+  const allCitiesLoaded = filters.provinceIds.length > 0 && filters.provinceIds.every((p) => cities.byProvince.has(p));
+  useEffect(() => {
+    if (!allCitiesLoaded) return;
+    const valid = new Set(cityOptions.map((c) => c.id));
+    const kept = filters.cityIds.filter((c) => valid.has(c));
+    if (kept.length !== filters.cityIds.length) setFilters({ ...filters, cityIds: kept }, true);
+  }, [allCitiesLoaded, cityOptions, filters, setFilters]);
+
+  const body = useMemo(
+    () => buildSearchBody({ ...filters, page: applied.reset ? 1 : filters.page }, applied.q),
+    [filters, applied],
+  );
   const query = useUsersSearch(body);
 
   const clearAll = () => {
     setQ('');
     appliedQ.current = '';
-    setDebouncedQ('');
+    setApplied({ q: '', reset: false });
     setFilters(EMPTY_FILTERS);
   };
 
