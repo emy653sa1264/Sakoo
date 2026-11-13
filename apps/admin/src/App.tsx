@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 
 type HealthState = 'loading' | 'ok' | 'degraded' | 'error';
 
-const api = createClient({ baseUrl: import.meta.env.VITE_API_URL ?? '/api' });
+const api = createClient({ baseUrl: import.meta.env.VITE_API_URL ?? '' });
 
 const LABEL: Record<HealthState, string> = {
   loading: 'در حال بررسی…',

@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { resolve } from 'node:path';
 import { NestFactory } from '@nestjs/core';
-import type { Request, Response } from 'express';
 
 async function bootstrap() {
   try {
@@ -10,16 +9,13 @@ async function bootstrap() {
     // no .env file; rely on the process environment
   }
   const { AppModule } = await import('./app.module');
-  const { createOpenApiDocument } = await import('./openapi');
+  const { configureApp } = await import('./configure-app');
   const { loadEnv } = await import('./config/env');
   const env = loadEnv(process.env);
 
   const app = await NestFactory.create(AppModule);
   app.enableShutdownHooks();
-  const doc = createOpenApiDocument(app);
-  app
-    .getHttpAdapter()
-    .get('/openapi.json', (_req: Request, res: Response) => res.json(doc));
+  configureApp(app, env);
   await app.listen(env.PORT);
 }
 

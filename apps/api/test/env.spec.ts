@@ -21,4 +21,34 @@ describe('loadEnv', () => {
     expect(env.MONGO_URI).toBe(complete.MONGO_URI);
     expect(env.PORT).toBe(3000);
   });
+
+  it('defaults the new fields', () => {
+    const env = loadEnv(complete);
+    expect(env.NODE_ENV).toBe('development');
+    expect(env.S3_BUCKET).toBe('sakko-private');
+    expect(env.S3_REGION).toBe('us-east-1');
+    expect(env.S3_FORCE_PATH_STYLE).toBe(true);
+    expect(env.SMS_PROVIDER).toBe('fake');
+    expect(env.INITIAL_ADMIN_MOBILE).toBeUndefined();
+  });
+  it('rejects placeholder JWT secrets in production', () => {
+    expect(() => loadEnv({ ...complete, NODE_ENV: 'production', JWT_ACCESS_SECRET: 'change-me-access' })).toThrow(
+      /JWT_ACCESS_SECRET/,
+    );
+  });
+  it('rejects short JWT secrets in production', () => {
+    expect(() => loadEnv({ ...complete, NODE_ENV: 'production' })).toThrow(/JWT_ACCESS_SECRET/);
+  });
+  it('accepts strong JWT secrets in production', () => {
+    const strong = {
+      ...complete,
+      NODE_ENV: 'production',
+      JWT_ACCESS_SECRET: 'q7Gx2mZp9LwK4vRt8NsB1cYd6HjF3aUe',
+      JWT_REFRESH_SECRET: 'Z5nVb0XcM8rTq2LkW9yHp4JdS7gFa1Eu',
+    };
+    expect(loadEnv(strong).NODE_ENV).toBe('production');
+  });
+  it('accepts change-me secrets in development', () => {
+    expect(loadEnv({ ...complete, JWT_ACCESS_SECRET: 'change-me-access' }).JWT_ACCESS_SECRET).toBe('change-me-access');
+  });
 });

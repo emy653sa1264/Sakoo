@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-const schema = z.object({
+const schema = z
+  .object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
   MONGO_URI: z.string().min(1),
   REDIS_URL: z.string().min(1),
@@ -11,7 +13,26 @@ const schema = z.object({
   JWT_REFRESH_SECRET: z.string().min(1),
   ZIBAL_MERCHANT: z.string().min(1),
   KAVENEGAR_API_KEY: z.string().min(1),
-});
+  S3_BUCKET: z.string().min(1).default('sakko-private'),
+  S3_REGION: z.string().min(1).default('us-east-1'),
+  S3_FORCE_PATH_STYLE: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  SMS_PROVIDER: z.enum(['fake', 'kavenegar']).default('fake'),
+  INITIAL_ADMIN_NATIONAL_ID: z.string().min(1).optional(),
+  INITIAL_ADMIN_MOBILE: z.string().min(1).optional(),
+  INITIAL_ADMIN_PASSWORD: z.string().min(1).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.NODE_ENV !== 'production') return;
+    for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const) {
+      const val = v[key];
+      if (val.length < 32 || /^(change-me|dummy)/i.test(val)) {
+        ctx.addIssue({ code: 'custom', path: [key], message: 'weak secret' });
+      }
+    }
+  });
 
 export type Env = z.infer<typeof schema>;
 

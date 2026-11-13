@@ -11,9 +11,9 @@ export function createClient(options: ClientOptions) {
     health: {
       /** Returns the health body for both 200 and 503 (degraded) responses. */
       async getHealth(): Promise<HealthResponse> {
-        const { data, error } = await http.GET('/health');
+        const { data, error } = await http.GET('/api/health');
         const body = data ?? error;
-        if (!body) throw new Error('GET /health returned no body');
+        if (!body) throw new Error('GET /api/health returned no body');
         return body;
       },
     },

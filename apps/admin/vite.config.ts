@@ -9,11 +9,10 @@ export default defineConfig({
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
   server: {
     proxy: {
-      // API serves /health at its root and has no CORS: strip the /api prefix.
+      // The API serves everything under /api (same origin, no CORS): proxy without rewrite.
       '/api': {
         target: 'http://localhost:3000',
         changeOrigin: true,
-        rewrite: (p) => p.replace(/^\/api/, ''),
       },
     },
   },

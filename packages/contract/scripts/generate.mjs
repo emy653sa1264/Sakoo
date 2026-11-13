@@ -30,10 +30,13 @@ const require = createRequire(import.meta.url);
 require(resolve(api, 'node_modules/reflect-metadata'));
 const { NestFactory } = require(resolve(api, 'node_modules/@nestjs/core'));
 const { AppModule } = require(resolve(api, 'dist/app.module.js'));
+const { configureApp } = require(resolve(api, 'dist/configure-app.js'));
+const { loadEnv } = require(resolve(api, 'dist/config/env.js'));
 const { createOpenApiDocument } = require(resolve(api, 'dist/openapi.js'));
 
 const app = await NestFactory.create(AppModule, { logger: false });
 try {
+  configureApp(app, loadEnv(process.env));
   const doc = createOpenApiDocument(app);
   writeFileSync(resolve(pkg, 'openapi.json'), JSON.stringify(doc, null, 2) + '\n');
 } finally {
