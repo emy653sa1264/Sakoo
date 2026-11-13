@@ -26,6 +26,11 @@ export interface AuthResponse {
 const ACCESS_COOKIE_PATH = '/api';
 const REFRESH_COOKIE_PATH = '/api/auth';
 
+/**
+ * Both cookies live as long as the refresh token. The 15 min JWT `exp` alone governs access-token validity: an
+ * expired-but-present cookie must reach the server so it answers TOKEN_EXPIRED and the client refreshes (a cookie
+ * that vanishes at 15 min would give an indistinguishable UNAUTHORIZED).
+ */
 /** Decides how tokens reach the client: cookies for `x-sakko-client: web`, JSON body for everyone else. */
 @Injectable()
 export class AuthTransport {
@@ -56,7 +61,7 @@ export class AuthTransport {
       user: { id: user.id, role: user.role, status: user.status, firstName: user.firstName, lastName: user.lastName },
     };
     if (isWebClient(req)) {
-      res.cookie(ACCESS_COOKIE, accessToken, this.cookieOptions(ACCESS_COOKIE_PATH, TokenService.ACCESS_TTL_SECONDS));
+      res.cookie(ACCESS_COOKIE, accessToken, this.cookieOptions(ACCESS_COOKIE_PATH, REFRESH_TTL_SECONDS));
       res.cookie(REFRESH_COOKIE, refreshToken, this.cookieOptions(REFRESH_COOKIE_PATH, REFRESH_TTL_SECONDS));
     } else {
       body.accessToken = accessToken;

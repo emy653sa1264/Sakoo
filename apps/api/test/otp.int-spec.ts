@@ -1,9 +1,8 @@
 import type Redis from 'ioredis';
-import { createRedis } from '../src/redis';
 import { RateLimiter } from '../src/redis/rate-limiter';
 import { OtpService, type OtpPurpose } from '../src/auth/otp.service';
-import { loadTestEnv, requireEnv } from './helpers/env';
-import { connectTestRedis, dropTestRedis } from './helpers/redis';
+import { loadTestEnv } from './helpers/env';
+import { TEST_DBS, connectTestRedis, dropTestRedis, scanKeys } from './helpers/redis';
 
 loadTestEnv();
 
@@ -27,7 +26,7 @@ describe('OtpService (real Redis)', () => {
   const make = (opts = {}) => new OtpService(redis, limiter, ENV, sender, opts);
 
   beforeAll(async () => {
-    redis = await connectTestRedis(); // throwaway db, flushed
+    redis = await connectTestRedis(TEST_DBS.otp);
     limiter = new RateLimiter(redis);
   });
   // requests without an ip share the 20/hour 'unknown' bucket; every test starts with it empty
@@ -112,8 +111,8 @@ describe('OtpService (real Redis)', () => {
     const m = mobile();
     await svc.request(m, 'login', { ip: '198.51.100.77' });
     const code = lastCode(m);
-    const keys = await redis.keys(`*${m}*`);
-    keys.push(...(await redis.keys('rl:otp:ip:198.51.100.77')));
+    const keys = await scanKeys(redis, `*${m}*`);
+    keys.push(...(await scanKeys(redis, 'rl:otp:ip:198.51.100.77')));
     expect(keys.length).toBeGreaterThanOrEqual(3);
     // Token match (not substring): digits inside the 64-hex HMAC, the mobile or a timestamp are coincidence, not a leak.
     const token = new RegExp(`(^|[^0-9])${code}([^0-9]|$)`);
@@ -156,26 +155,14 @@ describe('OtpService (real Redis)', () => {
 });
 
 describe('OtpService plaintext scan on a throwaway Redis db', () => {
-  const TEST_DB = 14;
   let redis: Redis;
 
   beforeAll(async () => {
-    const u = new URL(requireEnv('REDIS_URL'));
-    u.pathname = `/${TEST_DB}`;
-    redis = createRedis(u.toString());
-    if (redis.status !== 'ready') await new Promise<void>((r) => redis.once('ready', () => r()));
-    expect(redis.options.db).toBe(TEST_DB);
-    await redis.flushdb(); // dedicated throwaway Redis db, asserted above
+    redis = await connectTestRedis(TEST_DBS.otpScan);
   });
-  afterAll(async () => {
-    try {
-      if (redis.options.db === TEST_DB) await redis.flushdb();
-    } finally {
-      redis.disconnect();
-    }
-  });
+  afterAll(async () => dropTestRedis(redis));
 
-  it('the code appears in no key NAME and no value (KEYS * across the whole db)', async () => {
+  it('the code appears in no key NAME and no value (SCAN of every key in the db)', async () => {
     const sent: string[] = [];
     const svc = new OtpService(redis, new RateLimiter(redis), ENV, { send: async (_m, c) => void sent.push(c) });
     const m = '09901234599';
@@ -184,7 +171,7 @@ describe('OtpService plaintext scan on a throwaway Redis db', () => {
     await svc.verify(m, 'login', sent[0]);
     const code = sent[0];
     const token = new RegExp(`(^|[^0-9])${code}([^0-9]|$)`);
-    const keys = await redis.keys('*');
+    const keys = await scanKeys(redis, '*');
     expect(keys.length).toBeGreaterThanOrEqual(4);
     for (const key of keys) {
       expect(key).not.toMatch(token);

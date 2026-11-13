@@ -33,3 +33,28 @@ describe('unsafe database access', () => {
     expect(bad).toEqual([]);
   });
 });
+
+/** Whole-db Redis commands are banned everywhere; helpers use SCAN + UNLINK on owned, prefixed keys. */
+const UNSAFE_REDIS: RegExp[] = [
+  /flush(db|all)/i,
+  /\b\w*(redis|client|conn|admin)\w*\s*\.\s*keys\s*\(/i,
+  /\.\s*(call|send_command|sendCommand)\s*\(\s*['"`]keys['"`]/i,
+  /redis\.call\(\s*['"`]keys['"`]/i,
+];
+export const unsafeRedisHits = (text: string): string[] => UNSAFE_REDIS.filter((r) => r.test(text)).map(String);
+
+describe('unsafe redis access', () => {
+  it('the detector flags the dangerous spellings and leaves benign ones alone', () => {
+    for (const bad of ['await redis.flushdb()', 'r.FLUSHALL()', 'await redis.keys("*")', 'adminRedis.keys(`x*`)', "client.call('KEYS', '*')", 'this.redis.flushDb()']) {
+      expect(unsafeRedisHits(bad)).not.toEqual([]);
+    }
+    for (const ok of ['Object.keys(x)', 'map.keys()', 'limiter.counts.keys()', 'await redis.scan(cursor)', 'await redis.unlink(k)']) {
+      expect(unsafeRedisHits(ok)).toEqual([]);
+    }
+  });
+
+  it('no FLUSHDB / FLUSHALL / KEYS anywhere in test/ or src/', () => {
+    const bad = files.filter((f) => f.rel !== SELF && unsafeRedisHits(f.text).length > 0).map((f) => f.rel);
+    expect(bad).toEqual([]);
+  });
+});

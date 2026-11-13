@@ -41,6 +41,14 @@ export class AuthController {
     const presented: unknown = web ? (req.cookies as Record<string, unknown> | undefined)?.[REFRESH_COOKIE] : body?.refreshToken;
     const claims = this.tokens.verifyRefresh(presented);
 
+    // Check the account BEFORE rotating, so a Mongo failure cannot strand a committed rotation.
+    const user = await this.users.findById(claims.sub);
+    if (!user || user.status === 'suspended' || user.status === 'blocked') {
+      await this.sessions.revoke(claims.sid);
+      this.transport.clearSession(res);
+      throw new AppError('SESSION_REVOKED', 401);
+    }
+
     const rotated = await this.sessions.rotate(claims.sid, claims.jti);
     if (rotated === 'MISSING') {
       this.transport.clearSession(res);
@@ -61,12 +69,7 @@ export class AuthController {
       throw new AppError('REFRESH_REUSED', 401);
     }
 
-    const user = await this.users.findById(claims.sub);
-    if (!user || user.status === 'suspended' || user.status === 'blocked') {
-      await this.sessions.revoke(claims.sid);
-      this.transport.clearSession(res);
-      throw new AppError('SESSION_REVOKED', 401);
-    }
+    // Grace (lost response / concurrent refresh): rotated.newJti is the CURRENT jti, signed again without rotating.
     return this.transport.deliver(res, req, user, claims.sid, rotated.newJti);
   }
 

@@ -90,6 +90,37 @@ function validationFields(err: unknown): string[] | null {
   return e?.name === 'ValidationError' ? Object.keys(e.errors ?? {}) : null;
 }
 
+const OUTAGE_ERRORS = new Set([
+  'MongooseServerSelectionError',
+  'MongoServerSelectionError',
+  'MongoNetworkError',
+  'MongoNetworkTimeoutError',
+  'MongoNotConnectedError',
+]);
+const READ_TIMEOUT_MS = 2000;
+
+function isOutage(err: unknown): boolean {
+  const e = err as { name?: string; message?: string } | null;
+  if (!e || typeof e.name !== 'string') return false;
+  return OUTAGE_ERRORS.has(e.name) || (e.name === 'MongooseError' && /buffering timed out/i.test(String(e.message)));
+}
+
+/** Time-boxed (~2 s) read that turns "database unreachable" into a fast 503 instead of a 10 s buffered hang / 500. */
+async function guardedRead<T>(read: PromiseLike<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new AppError('SERVICE_UNAVAILABLE', 503)), READ_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([Promise.resolve(read), timeout]);
+  } catch (err) {
+    if (isOutage(err)) throw new AppError('SERVICE_UNAVAILABLE', 503);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -145,7 +176,7 @@ export class UsersService {
 
   async findById(id: string): Promise<UserView | null> {
     if (!isValidObjectId(id)) return null;
-    const u = await this.users.findById(id).lean<Raw>();
+    const u = await guardedRead(this.users.findById(id).lean<Raw>());
     return u ? toView(u) : null;
   }
 
@@ -171,7 +202,7 @@ export class UsersService {
   /** Role and status straight from the database: the auth guard calls this on every request (one indexed _id lookup). */
   async getAuthState(id: string): Promise<{ role: Role; status: AccountStatus } | null> {
     if (!isValidObjectId(id)) return null;
-    const u = await this.users.findById(id).select('role status').lean<Raw>();
+    const u = await guardedRead(this.users.findById(id).select('role status').lean<Raw>());
     return u ? { role: u.role!, status: u.status! } : null;
   }
 

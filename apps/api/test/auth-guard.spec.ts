@@ -122,7 +122,7 @@ describe('AuthTransport cookies (fakes)', () => {
   it('web: HttpOnly SameSite=Strict cookies with exact Path/Max-Age, tokens absent from the body', async () => {
     const r = await request(appFor('test')).post('/deliver').set('x-sakko-client', 'web').expect(200);
     const [at, rt] = [cookies(r).find((c) => c.startsWith('sakko_at='))!, cookies(r).find((c) => c.startsWith('sakko_rt='))!];
-    expect(attrs(at)).toEqual(expect.arrayContaining(['Path=/api', 'Max-Age=900', 'HttpOnly', 'SameSite=Strict']));
+    expect(attrs(at)).toEqual(expect.arrayContaining(['Path=/api', 'Max-Age=2592000', 'HttpOnly', 'SameSite=Strict']));
     expect(attrs(rt)).toEqual(expect.arrayContaining(['Path=/api/auth', 'Max-Age=2592000', 'HttpOnly', 'SameSite=Strict']));
     expect(attrs(at)).not.toContain('Secure');
     expect(r.body).not.toHaveProperty('accessToken');

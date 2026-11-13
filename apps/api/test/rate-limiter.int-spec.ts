@@ -1,7 +1,7 @@
 import type Redis from 'ioredis';
-import { createRedis } from '../src/redis';
 import { RateLimiter } from '../src/redis/rate-limiter';
-import { loadTestEnv, requireEnv } from './helpers/env';
+import { loadTestEnv } from './helpers/env';
+import { TEST_DBS, connectTestRedis, dropTestRedis } from './helpers/redis';
 
 loadTestEnv();
 
@@ -11,19 +11,10 @@ describe('RateLimiter (real Redis)', () => {
   const prefix = `itest:rl:${process.pid}:${Date.now()}:`;
 
   beforeAll(async () => {
-    redis = createRedis(requireEnv('REDIS_URL'));
-    // the shared client has no offline queue, so wait until it is connected
-    if (redis.status !== 'ready') await new Promise<void>((r) => redis.once('ready', () => r()));
+    redis = await connectTestRedis(TEST_DBS.rateLimiter);
     rl = new RateLimiter(redis);
   });
-  afterAll(async () => {
-    try {
-      const keys = await redis.keys(`rl:${prefix}*`);
-      if (keys.length) await redis.del(...keys);
-    } finally {
-      redis.disconnect();
-    }
-  });
+  afterAll(async () => dropTestRedis(redis));
 
   it('allows 5 hits then denies the 6th; keys are independent', async () => {
     for (let i = 0; i < 5; i++) expect((await rl.hit(`${prefix}a`, 5, 60)).allowed).toBe(true);

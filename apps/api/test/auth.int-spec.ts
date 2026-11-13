@@ -24,11 +24,11 @@ import { REDIS } from '../src/redis/redis.token';
 import type { Role } from '../src/users/account-status';
 import { UsersService } from '../src/users/users.service';
 import { connectTestMongo, dropTestDb } from './helpers/mongo';
-import { TEST_REDIS_DB, testRedisUrl } from './helpers/redis';
+import { TEST_DBS, connectTestRedis, dropTestRedis, testRedisUrl } from './helpers/redis';
 import { loadTestEnv } from './helpers/env';
 
 loadTestEnv();
-process.env.REDIS_URL = testRedisUrl();
+process.env.REDIS_URL = testRedisUrl(TEST_DBS.auth);
 
 @Controller('probe')
 class ProbeController {
@@ -71,6 +71,7 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
   let sessions: SessionStore;
   let tokens: TokenService;
   let redis: Redis;
+  let adminRedis: Redis;
   const raw = new JwtService();
   const env = (): Env => loadEnv(process.env);
 
@@ -93,6 +94,7 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
   }
 
   beforeAll(async () => {
+    adminRedis = await connectTestRedis(TEST_DBS.auth); // claims the db (sentinel) before the apps write to it
     conn = await connectTestMongo('auth');
     app = await boot('test');
     prodApp = await boot('production');
@@ -101,20 +103,14 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
     tokens = app.get(TokenService);
     redis = app.get<Redis>(REDIS);
     for (const r of [redis, prodApp.get<Redis>(REDIS)]) if (r.status !== 'ready') await new Promise<void>((ok) => r.once('ready', () => ok()));
-    expect(redis.options.db).toBe(TEST_REDIS_DB);
-    await redis.flushdb();
+    expect(redis.options.db).toBe(TEST_DBS.auth);
   });
   afterAll(async () => {
     try {
       await app?.close();
       await prodApp?.close();
     } finally {
-      const r = new (await import('ioredis')).default(testRedisUrl());
-      try {
-        if (r.options.db === TEST_REDIS_DB) await r.flushdb();
-      } finally {
-        r.disconnect();
-      }
+      await dropTestRedis(adminRedis);
       await dropTestDb(conn);
     }
   });
@@ -284,6 +280,14 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
       await request(server()).get('/api/auth/me').set(bearer(o.access)).expect(200);
     });
 
+    it('logout with an already-dead session is 401 SESSION_REVOKED (documented, not idempotent 204)', async () => {
+      const u = await mkUser();
+      const s = await mkSession(u);
+      await request(server()).post('/api/auth/logout').set(bearer(s.access)).expect(204);
+      const again = await request(server()).post('/api/auth/logout').set(bearer(s.access)).expect(401);
+      expect(again.body.code).toBe('SESSION_REVOKED');
+    });
+
     it('logout/logout-all/me require authentication', async () => {
       await request(server()).post('/api/auth/logout').expect(401);
       await request(server()).post('/api/auth/logout-all').expect(401);
@@ -292,7 +296,7 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
   });
 
   describe('refresh rotation', () => {
-    it('returns a new pair; the old refresh token then fails with REFRESH_REUSED, the session dies and an audit row is written', async () => {
+    it('returns a new pair; a token two rotations old is REFRESH_REUSED, the whole family dies and one audit row is written', async () => {
       const u = await mkUser();
       const s = await mkSession(u);
       const ok = await request(server()).post('/api/auth/refresh').send({ refreshToken: s.refresh }).expect(200);
@@ -303,15 +307,16 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
       expect(tokens.verifyRefresh(ok.body.refreshToken).jti).not.toBe(s.jti);
       await request(server()).get('/api/auth/me').set(bearer(ok.body.accessToken)).expect(200);
 
-      // replay of the OLD refresh token = theft signal
+      // second rotation; now the ORIGINAL token is two generations old (grace only covers the previous one)
+      const ok2 = await request(server()).post('/api/auth/refresh').send({ refreshToken: ok.body.refreshToken }).expect(200);
       const reuse = await request(server()).post('/api/auth/refresh').send({ refreshToken: s.refresh }).expect(401);
       expect(reuse.body.code).toBe('REFRESH_REUSED');
-      noTokensIn(reuse, s.refresh, ok.body.refreshToken);
+      noTokensIn(reuse, s.refresh, ok.body.refreshToken, ok2.body.refreshToken);
 
-      // the whole family is revoked: new refresh token, new access token, old access token
-      const second = await request(server()).post('/api/auth/refresh').send({ refreshToken: ok.body.refreshToken }).expect(401);
+      // the whole family is revoked: newest refresh token, access tokens
+      const second = await request(server()).post('/api/auth/refresh').send({ refreshToken: ok2.body.refreshToken }).expect(401);
       expect(second.body.code).toBe('SESSION_REVOKED');
-      for (const t of [ok.body.accessToken, s.access]) {
+      for (const t of [ok.body.accessToken, ok2.body.accessToken, s.access]) {
         const res = await request(server()).get('/api/auth/me').set(bearer(t)).expect(401);
         expect(res.body.code).toBe('SESSION_REVOKED');
       }
@@ -320,7 +325,53 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ targetType: 'session', targetId: s.sid, meta: { sid: s.sid } });
       const dump = JSON.stringify(rows[0]);
-      for (const t of [s.refresh, ok.body.refreshToken, s.access]) expect(dump).not.toContain(t);
+      for (const t of [s.refresh, ok.body.refreshToken, ok2.body.refreshToken, s.access]) expect(dump).not.toContain(t);
+    });
+
+    it('GRACE: replaying the previous refresh token right after rotation (lost response) gets a valid pair for the current jti, no theft audit, session intact', async () => {
+      const u = await mkUser();
+      const s = await mkSession(u);
+      const first = await request(server()).post('/api/auth/refresh').send({ refreshToken: s.refresh }).expect(200);
+      const currentJti = tokens.verifyRefresh(first.body.refreshToken).jti;
+      for (let i = 0; i < 2; i++) {
+        const retry = await request(server()).post('/api/auth/refresh').send({ refreshToken: s.refresh }).expect(200);
+        expect(tokens.verifyRefresh(retry.body.refreshToken)).toMatchObject({ sid: s.sid, jti: currentJti }); // same jti: no extra rotation
+        await request(server()).get('/api/auth/me').set(bearer(retry.body.accessToken)).expect(200);
+      }
+      expect(await redis.hget(`sess:${s.sid}`, 'jti')).toBe(currentJti);
+      // the client's own (newest) token keeps working and rotates normally
+      await request(server()).post('/api/auth/refresh').send({ refreshToken: first.body.refreshToken }).expect(200);
+      expect(await conn.model<AuditLog>(AuditLog.name).countDocuments({ action: 'auth.refresh_reuse', actorId: u.id })).toBe(0);
+    });
+
+    it('after the 10 s window the previous token is REFRESH_REUSED: session destroyed, audit written', async () => {
+      const u = await mkUser();
+      const s = await mkSession(u);
+      await request(server()).post('/api/auth/refresh').send({ refreshToken: s.refresh }).expect(200);
+      await adminRedis.hset(`sess:${s.sid}`, 'rotatedAt', String(Date.now() - 11_000));
+      const res = await request(server()).post('/api/auth/refresh').send({ refreshToken: s.refresh }).expect(401);
+      expect(res.body.code).toBe('REFRESH_REUSED');
+      expect(await sessions.isActive(s.sid)).toBe(false);
+      expect(await conn.model<AuditLog>(AuditLog.name).countDocuments({ action: 'auth.refresh_reuse', actorId: u.id })).toBe(1);
+    });
+
+    it('the user is checked BEFORE rotation: a Mongo failure leaves the session and the presented token untouched', async () => {
+      const u = await mkUser();
+      const s = await mkSession(u);
+      const spy = jest.spyOn(users, 'findById').mockRejectedValueOnce(new AppError('SERVICE_UNAVAILABLE', 503));
+      await request(server()).post('/api/auth/refresh').send({ refreshToken: s.refresh }).expect(503);
+      spy.mockRestore();
+      expect(await redis.hget(`sess:${s.sid}`, 'jti')).toBe(s.jti); // nothing rotated
+      await request(server()).post('/api/auth/refresh').send({ refreshToken: s.refresh }).expect(200);
+    });
+
+    it('non-web refresh reads only the body: a valid sakko_rt cookie alone is ignored, and a garbage cookie does not break a valid body', async () => {
+      const u = await mkUser();
+      const s = await mkSession(u);
+      const a = await request(server()).post('/api/auth/refresh').set('Cookie', `sakko_rt=${s.refresh}`).send({}).expect(401);
+      expect(a.body.code).toBe('UNAUTHORIZED');
+      expect(await redis.hget(`sess:${s.sid}`, 'jti')).toBe(s.jti);
+      await request(server()).post('/api/auth/refresh').set('Cookie', 'sakko_rt=garbage').send({ refreshToken: s.refresh }).expect(200);
     });
 
     it('the chain can be rotated repeatedly while each token is used once', async () => {
@@ -332,19 +383,19 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
       }
     });
 
-    it('two parallel refreshes with the same token: one wins, one gets REFRESH_REUSED, the session is gone', async () => {
+    it('two parallel refreshes with the same token: both succeed (one rotation, one grace), the session survives, no theft audit', async () => {
       const u = await mkUser();
       const s = await mkSession(u);
-      const [a, b] = await Promise.all([
+      const [x, y] = await Promise.all([
         request(server()).post('/api/auth/refresh').send({ refreshToken: s.refresh }),
         request(server()).post('/api/auth/refresh').send({ refreshToken: s.refresh }),
       ]);
-      expect([a.status, b.status].sort()).toEqual([200, 401]);
-      const loser = a.status === 401 ? a : b;
-      const winner = a.status === 200 ? a : b;
-      expect(loser.body.code).toBe('REFRESH_REUSED');
-      expect(await sessions.isActive(s.sid)).toBe(false);
-      await request(server()).get('/api/auth/me').set(bearer(winner.body.accessToken)).expect(401);
+      expect([x.status, y.status]).toEqual([200, 200]);
+      expect(tokens.verifyRefresh(x.body.refreshToken).jti).toBe(tokens.verifyRefresh(y.body.refreshToken).jti);
+      expect(await sessions.isActive(s.sid)).toBe(true);
+      await request(server()).get('/api/auth/me').set(bearer(x.body.accessToken)).expect(200);
+      await request(server()).post('/api/auth/refresh').send({ refreshToken: y.body.refreshToken }).expect(200);
+      expect(await conn.model<AuditLog>(AuditLog.name).countDocuments({ action: 'auth.refresh_reuse', actorId: u.id })).toBe(0);
     });
 
     it('an access token (or garbage / missing / unknown-session token) cannot be used to refresh', async () => {
@@ -411,7 +462,7 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
       expect(res.body).toEqual({ expiresIn: 900, user: { id: u.id, role: 'student', status: 'approved', firstName: 'Ali', lastName: 'Rezaei' } });
       const at = findCookie(res, 'sakko_at')!;
       const rt = findCookie(res, 'sakko_rt')!;
-      expect(attrs(at)).toEqual(expect.arrayContaining(['Path=/api', 'Max-Age=900', 'HttpOnly', 'SameSite=Strict']));
+      expect(attrs(at)).toEqual(expect.arrayContaining(['Path=/api', 'Max-Age=2592000', 'HttpOnly', 'SameSite=Strict']));
       expect(attrs(rt)).toEqual(expect.arrayContaining(['Path=/api/auth', 'Max-Age=2592000', 'HttpOnly', 'SameSite=Strict']));
       expect(attrs(at)).not.toContain('Secure'); // only in production
       expect(attrs(rt)).not.toContain('Secure');
@@ -420,6 +471,19 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
       // the cookie value is a real access token that works
       const accessValue = at.split(';')[0].slice('sakko_at='.length);
       await request(server()).get('/api/auth/me').set('Cookie', `sakko_at=${accessValue}`).expect(200);
+    });
+
+    it('both cookies live 30 days, so an expired-but-present access token yields TOKEN_EXPIRED (client refreshes), never a vanished-cookie UNAUTHORIZED', async () => {
+      const u = await mkUser();
+      const s = await mkSession(u);
+      const web = await request(server()).post(`/api/probe/issue/${u.id}`).set(WEB).expect(201);
+      for (const c of web.headers['set-cookie'] as unknown as string[]) expect(c).toContain('Max-Age=2592000');
+      const expired = raw.sign(
+        { sub: u.id, sid: s.sid, role: 'student', typ: 'access', iat: Math.floor(Date.now() / 1000) - 2000, exp: Math.floor(Date.now() / 1000) - 1000 },
+        { secret: env().JWT_ACCESS_SECRET, issuer: 'sakko-api', audience: 'sakko' },
+      );
+      const res = await request(server()).get('/api/auth/me').set('Cookie', `sakko_at=${expired}`).expect(401);
+      expect(res.body.code).toBe('TOKEN_EXPIRED');
     });
 
     it('in production both cookies are also Secure', async () => {
@@ -478,7 +542,9 @@ describe('Auth core (real Mongo + Redis, full HTTP stack)', () => {
     it('a reuse detection in web mode also clears the cookies', async () => {
       const u = await mkUser();
       const s = await mkSession(u);
-      await request(server()).post('/api/auth/refresh').set({ ...WEB, ...CSRF }).set('Cookie', `sakko_rt=${s.refresh}`).expect(200);
+      const r1 = await request(server()).post('/api/auth/refresh').set({ ...WEB, ...CSRF }).set('Cookie', `sakko_rt=${s.refresh}`).expect(200);
+      const rt1 = (r1.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('sakko_rt='))!.split(';')[0].slice('sakko_rt='.length);
+      await request(server()).post('/api/auth/refresh').set({ ...WEB, ...CSRF }).set('Cookie', `sakko_rt=${rt1}`).expect(200);
       const res = await request(server()).post('/api/auth/refresh').set({ ...WEB, ...CSRF }).set('Cookie', `sakko_rt=${s.refresh}`).expect(401);
       expect(res.body.code).toBe('REFRESH_REUSED');
       expect(findCookie(res, 'sakko_at')).toMatch(/1970/);

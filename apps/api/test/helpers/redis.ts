@@ -1,28 +1,97 @@
+import { randomUUID } from 'node:crypto';
 import type Redis from 'ioredis';
 import { createRedis } from '../../src/redis';
-import { requireEnv } from './env';
+import { repoEnvValue, requireEnv } from './env';
 
-/** Redis db index reserved for throwaway integration data (flushed freely). */
-export const TEST_REDIS_DB = 13;
+/**
+ * Safe Redis access for integration specs. There is deliberately NO flush and NO `KEYS` here or anywhere
+ * else in test/ or src/ (guarded by no-unsafe-db-drop.spec.ts); bulk deletes use SCAN + UNLINK only.
+ *
+ * Safety model:
+ *  - the connection must point at the SAME host:port as the repo .env (never a shell/default port that
+ *    may belong to another project);
+ *  - each spec uses its own dedicated db index; before the first write we claim it with a sentinel
+ *    `sakko:itest:owner` (SET NX). A db that already holds keys but has no sentinel is refused;
+ *  - cleanTestKeys() refuses to run without our sentinel and only touches the app prefixes below.
+ */
+export const SENTINEL = 'sakko:itest:owner';
+export const APP_PREFIXES = ['sess:', 'user_sessions:', 'rl:', 'otp:'] as const;
+const SENTINEL_VALUE_PREFIX = 'sakko-itest:';
 
-/** REDIS_URL pointing at the throwaway db. */
-export function testRedisUrl(): string {
+/** Dedicated db index per spec file. */
+export const TEST_DBS = { sessionStore: 11, auth: 12, otp: 13, otpScan: 14, rateLimiter: 10 } as const;
+
+const owners = new WeakMap<Redis, string>();
+
+/** REDIS_URL (from .env) pointing at the given db index. */
+export function testRedisUrl(db: number): string {
   const u = new URL(requireEnv('REDIS_URL'));
-  u.pathname = `/${TEST_REDIS_DB}`;
+  const repo = repoEnvValue('REDIS_URL');
+  if (!repo) throw new Error('repo .env must define REDIS_URL');
+  if (new URL(repo).host !== u.host) throw new Error('REDIS_URL host:port differs from the repo .env; refusing');
+  u.pathname = `/${db}`;
   return u.toString();
 }
 
-export async function connectTestRedis(): Promise<Redis> {
-  const redis = createRedis(testRedisUrl());
+export async function connectTestRedis(db: number): Promise<Redis> {
+  if (!Number.isInteger(db) || db < 1 || db > 15) throw new Error('test redis db must be 1..15');
+  const redis = createRedis(testRedisUrl(db));
   if (redis.status !== 'ready') await new Promise<void>((r) => redis.once('ready', () => r()));
-  if (redis.options.db !== TEST_REDIS_DB) throw new Error('refusing to use a non-throwaway redis db');
-  await redis.flushdb();
+  if (redis.options.db !== db) throw new Error('unexpected redis db');
+  const owner = `${SENTINEL_VALUE_PREFIX}${randomUUID()}`;
+  const claimed = await redis.set(SENTINEL, owner, 'NX');
+  if (claimed === 'OK') {
+    // freshly claimed: only fine if the db was empty (the sentinel itself is the one key)
+    if ((await redis.dbsize()) !== 1) {
+      await redis.unlink(SENTINEL);
+      redis.disconnect();
+      throw new Error(`redis db ${db} holds keys but no test sentinel; refusing to use it`);
+    }
+    owners.set(redis, owner);
+  } else {
+    // left behind by a crashed earlier run of this project's tests: adopt it, never a foreign value
+    const existing = await redis.get(SENTINEL);
+    if (!existing?.startsWith(SENTINEL_VALUE_PREFIX)) {
+      redis.disconnect();
+      throw new Error(`redis db ${db} has a foreign sentinel; refusing`);
+    }
+    owners.set(redis, existing);
+  }
   return redis;
 }
 
+async function assertOwned(redis: Redis): Promise<void> {
+  const owner = owners.get(redis);
+  if (!owner || (await redis.get(SENTINEL)) !== owner) throw new Error('refusing to touch a redis db this run does not own');
+}
+
+/** Read-only listing via SCAN (never KEYS). The sentinel is excluded. */
+export async function scanKeys(redis: Redis, pattern: string): Promise<string[]> {
+  const found: string[] = [];
+  let cursor = '0';
+  do {
+    const [next, batch] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 500);
+    cursor = next;
+    found.push(...batch);
+  } while (cursor !== '0');
+  return [...new Set(found)].filter((k) => k !== SENTINEL);
+}
+
+/** SCAN + UNLINK, only for the known app prefixes, only in a db whose sentinel is ours. */
+export async function cleanTestKeys(redis: Redis, patterns: readonly string[] = APP_PREFIXES.map((p) => `${p}*`)): Promise<void> {
+  await assertOwned(redis);
+  for (const pattern of patterns) {
+    if (!APP_PREFIXES.some((p) => pattern.startsWith(p))) throw new Error(`pattern outside the app prefixes: ${pattern}`);
+    const keys = await scanKeys(redis, pattern);
+    if (keys.length) await redis.unlink(...keys);
+  }
+}
+
+/** Cleans our keys, releases the sentinel and disconnects. */
 export async function dropTestRedis(redis: Redis): Promise<void> {
   try {
-    if (redis.options.db === TEST_REDIS_DB) await redis.flushdb();
+    await cleanTestKeys(redis);
+    await redis.unlink(SENTINEL);
   } finally {
     redis.disconnect();
   }

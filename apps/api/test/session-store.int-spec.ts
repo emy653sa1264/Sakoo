@@ -3,7 +3,7 @@ import type Redis from 'ioredis';
 import { AppError } from '../src/common/errors';
 import { createRedis } from '../src/redis';
 import { SessionStore } from '../src/auth/session.store';
-import { connectTestRedis, dropTestRedis } from './helpers/redis';
+import { TEST_DBS, cleanTestKeys, connectTestRedis, dropTestRedis } from './helpers/redis';
 import { loadTestEnv } from './helpers/env';
 
 loadTestEnv();
@@ -13,13 +13,18 @@ const DAY = 86_400;
 describe('SessionStore (real Redis)', () => {
   let redis: Redis;
   let store: SessionStore;
+  let clock = Date.now();
+  const GRACE_MS = 10_000;
 
   beforeAll(async () => {
-    redis = await connectTestRedis();
-    store = new SessionStore(redis);
+    redis = await connectTestRedis(TEST_DBS.sessionStore);
+    store = new SessionStore(redis, { now: () => clock });
   });
   afterAll(async () => dropTestRedis(redis));
-  beforeEach(async () => void (await redis.flushdb()));
+  beforeEach(async () => {
+    clock = Date.now();
+    await cleanTestKeys(redis);
+  });
 
   it('create stores the hash and the user set, both with a 30 day TTL', async () => {
     const { sid, jti } = await store.create('u1', { ua: 'jest-agent', ip: '203.0.113.5' });
@@ -65,16 +70,53 @@ describe('SessionStore (real Redis)', () => {
     expect(await store.rotate(sid, newJti)).toEqual({ newJti: expect.any(String) }); // chain continues
   });
 
-  it('reuse of an already-rotated jti is REUSED and destroys the whole session (hash and set entry)', async () => {
+  it('rotate records prev jti and rotatedAt (ms) on every successful rotation', async () => {
+    const { sid, jti } = await store.create('u1');
+    const { newJti } = (await store.rotate(sid, jti)) as { newJti: string };
+    expect(await redis.hmget(`sess:${sid}`, 'jti', 'prev', 'rotatedAt')).toEqual([newJti, jti, String(clock)]);
+  });
+
+  it('GRACE: the previous jti presented within 10 s gets the CURRENT jti back, nothing rotates, and it is repeatable', async () => {
+    const { sid, jti } = await store.create('u1');
+    const { newJti } = (await store.rotate(sid, jti)) as { newJti: string };
+    clock += GRACE_MS - 1;
+    for (let i = 0; i < 3; i++) expect(await store.rotate(sid, jti)).toEqual({ newJti, grace: true });
+    expect(await redis.hget(`sess:${sid}`, 'jti')).toBe(newJti);
+    expect(await store.isActive(sid)).toBe(true);
+    expect(await store.rotate(sid, newJti)).toEqual({ newJti: expect.any(String) }); // the real chain still works
+  });
+
+  it('reuse of the previous jti AFTER the 10 s window is REUSED and destroys the whole session (hash and set entry)', async () => {
     const { sid, jti } = await store.create('u1');
     const keep = await store.create('u1'); // a different session of the same user must survive
     const { newJti } = (await store.rotate(sid, jti)) as { newJti: string };
+    clock += GRACE_MS + 1;
     expect(await store.rotate(sid, jti)).toBe('REUSED');
     expect(await store.isActive(sid)).toBe(false);
     expect(await redis.exists(`sess:${sid}`)).toBe(0);
     expect(await redis.sismember('user_sessions:u1', sid)).toBe(0);
     expect(await store.rotate(sid, newJti)).toBe('MISSING'); // the new token died with the family
     expect(await store.isActive(keep.sid)).toBe(true);
+  });
+
+  it('a token two rotations old is REUSED even inside the window', async () => {
+    const { sid, jti } = await store.create('u1');
+    const r1 = (await store.rotate(sid, jti)) as { newJti: string };
+    await store.rotate(sid, r1.newJti);
+    expect(await store.rotate(sid, jti)).toBe('REUSED');
+    expect(await store.isActive(sid)).toBe(false);
+  });
+
+  it('an unrelated or forged jti is REUSED immediately (no grace for strangers)', async () => {
+    const { sid, jti } = await store.create('u1');
+    await store.rotate(sid, jti);
+    expect(await store.rotate(sid, 'x'.repeat(24))).toBe('REUSED');
+    expect(await store.isActive(sid)).toBe(false);
+  });
+
+  it('a session that never rotated has no prev: nothing but its own jti is accepted', async () => {
+    const { sid } = await store.create('u1');
+    expect(await store.rotate(sid, 'x'.repeat(24))).toBe('REUSED');
   });
 
   it('MISSING for unknown, malformed or empty input', async () => {
@@ -86,27 +128,27 @@ describe('SessionStore (real Redis)', () => {
     expect(await store.isActive(sid)).toBe(true); // an empty jti must not destroy anything
   });
 
-  it('two parallel rotations with the same jti: exactly one wins, the other is REUSED, the session is gone', async () => {
+  it('two parallel rotations with the same jti: one rotates, the other gets GRACE, the session survives', async () => {
     for (let round = 0; round < 25; round++) {
       const { sid, jti } = await store.create('u1');
       const results = await Promise.all([store.rotate(sid, jti), store.rotate(sid, jti)]);
-      const wins = results.filter((r) => typeof r === 'object');
-      expect(wins).toHaveLength(1);
-      expect(results.filter((r) => r === 'REUSED')).toHaveLength(1);
-      expect(await store.isActive(sid)).toBe(false);
-      expect(await redis.sismember('user_sessions:u1', sid)).toBe(0);
-      // the winner's fresh jti is useless now
-      expect(await store.rotate(sid, (wins[0] as { newJti: string }).newJti)).toBe('MISSING');
+      const rotated = results.filter((r) => typeof r === 'object' && !('grace' in r));
+      const grace = results.filter((r) => typeof r === 'object' && 'grace' in r);
+      expect(rotated).toHaveLength(1);
+      expect(grace).toHaveLength(1);
+      // both callers end up holding the same, current jti
+      expect((grace[0] as { newJti: string }).newJti).toBe((rotated[0] as { newJti: string }).newJti);
+      expect(await store.isActive(sid)).toBe(true);
+      expect(await redis.hget(`sess:${sid}`, 'jti')).toBe((rotated[0] as { newJti: string }).newJti);
     }
   });
 
-  it('many parallel rotations still produce exactly one winner and one REUSED', async () => {
+  it('many parallel rotations with the same jti: exactly one rotation, the rest GRACE, session intact', async () => {
     const { sid, jti } = await store.create('u1');
     const results = await Promise.all(Array.from({ length: 12 }, () => store.rotate(sid, jti)));
-    expect(results.filter((r) => typeof r === 'object')).toHaveLength(1);
-    expect(results.filter((r) => r === 'REUSED')).toHaveLength(1);
-    expect(results.filter((r) => r === 'MISSING')).toHaveLength(10);
-    expect(await store.isActive(sid)).toBe(false);
+    expect(results.filter((r) => typeof r === 'object' && !('grace' in r))).toHaveLength(1);
+    expect(results.filter((r) => typeof r === 'object' && 'grace' in r)).toHaveLength(11);
+    expect(await store.isActive(sid)).toBe(true);
   });
 
   it('revoke removes one session (idempotent) and leaves the others', async () => {
