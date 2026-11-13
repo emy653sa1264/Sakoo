@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { Logger } from '@nestjs/common';
 import mongoose, { Connection } from 'mongoose';
 import { AuditService } from '../src/audit/audit.service';
 import { AuditLog, AuditLogSchema } from '../src/audit/audit-log.schema';
@@ -35,5 +36,22 @@ describe('AuditService (real Mongo)', () => {
     expect(rows[0]).toMatchObject({ action: 'u.update', meta: { password: '[REDACTED]', k: 1 }, ip: '::1' });
     expect(rows[0].createdAt).toBeInstanceOf(Date);
     expect(conn.model(AuditLog.name).collection.collectionName).toBe('audit_logs');
+  });
+
+  it('record() resolves quickly and logs only the class name when Mongo is down', async () => {
+    const down = await mongoose.createConnection('mongodb://localhost:1/x', {
+      serverSelectionTimeoutMS: 500,
+      runtimeAdapters: { os: require('node:os') },
+    }).asPromise().catch(() => null);
+    const c = down ?? mongoose.createConnection('mongodb://localhost:1/x', { serverSelectionTimeoutMS: 500, runtimeAdapters: { os: require('node:os') } });
+    c.asPromise().catch(() => undefined);
+    const err = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const t = Date.now();
+    await expect(new AuditService(c.model(AuditLog.name, AuditLogSchema) as never).record({ actorId: 'a', actorRole: null, action: 'x', targetType: 'user', targetId: 'u' })).resolves.toBeUndefined();
+    expect(Date.now() - t).toBeLessThan(3000);
+    expect(err).toHaveBeenCalledTimes(1);
+    expect(String(err.mock.calls[0][0])).toMatch(/^audit write failed: \w+Error$/);
+    err.mockRestore();
+    await c.close().catch(() => undefined);
   });
 });
