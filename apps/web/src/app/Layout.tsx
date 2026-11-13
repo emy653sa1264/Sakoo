@@ -20,7 +20,7 @@ export default function Layout() {
       </a>
       <OnlineBanner />
       <Header />
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+      <main id="main" tabIndex={-1} className={cn('mx-auto w-full max-w-6xl flex-1 px-4 py-8', FOCUS_RING)}>
         <Outlet />
       </main>
       {/* Slogan placement 2 of 3 (v1.1 07 section 1-1): directly above the footer. */}

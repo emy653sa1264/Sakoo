@@ -45,7 +45,7 @@ export function HealthBadge() {
 
 /** Protected shell: start-side sidebar (right in RTL) filtered by role. The server stays authoritative. */
 export default function Layout() {
-  const { user, logout, logoutError } = useAuth();
+  const { user, logout, logoutLocally, logoutError } = useAuth();
   const items = user ? navFor(user.role) : [];
   return (
     <div className="flex min-h-screen">
@@ -80,8 +80,11 @@ export default function Layout() {
               خروج
             </Button>
             {logoutError ? (
-              <span role="alert" className="text-danger">
-                {logoutError}
+              <span role="alert" className="flex flex-wrap items-center gap-2 text-danger">
+                {logoutError} نشست روی سرور تا انقضا معتبر می‌ماند.
+                <Button variant="outline" size="sm" onClick={logoutLocally}>
+                  خروج فقط از این دستگاه
+                </Button>
               </span>
             ) : null}
           </div>

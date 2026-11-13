@@ -5,9 +5,12 @@ import { cn } from '@/lib/utils';
 import { FOCUS_RING } from '@/lib/ui';
 import { isStaffRole } from './nav';
 
+/** The trigger/items unmount when the menu closes: hand focus to the page content instead of letting it fall to <body>. */
+const focusMain = () => document.getElementById('main')?.focus();
+
 /** Avatar + first name button with a real ARIA menu: roving tabindex, arrows/Home/End, Esc, Tab, outside click. */
 export function UserMenu() {
-  const { user, logout, logoutError } = useAuth();
+  const { user, logout, logoutLocally, logoutError } = useAuth();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const wrap = useRef<HTMLDivElement>(null);
@@ -115,10 +118,18 @@ export function UserMenu() {
         <div role="menu" aria-label="منوی کاربر" onKeyDown={onMenuKeyDown} className="absolute end-0 top-full z-10 mt-1 w-48 rounded-md border border-border bg-surface p-1 shadow-md">
           {staff ? null : (
             <>
-              <Link {...itemProps(0)} to="/panel" onClick={() => setOpen(false)}>
+              <Link {...itemProps(0)} to="/panel" onClick={() => {
+                  setOpen(false);
+                  focusMain();
+                }}
+              >
                 پنل من
               </Link>
-              <Link {...itemProps(1)} to="/profile" onClick={() => setOpen(false)}>
+              <Link {...itemProps(1)} to="/profile" onClick={() => {
+                  setOpen(false);
+                  focusMain();
+                }}
+              >
                 پروفایل
               </Link>
             </>
@@ -128,7 +139,8 @@ export function UserMenu() {
             type="button"
             onClick={() => {
               setOpen(false);
-              void logout();
+              focusMain();
+              void logout().then(focusMain);
             }}
           >
             خروج
@@ -136,9 +148,13 @@ export function UserMenu() {
         </div>
       ) : null}
       {logoutError ? (
-        <p role="alert" className="absolute end-0 top-full mt-1 w-56 rounded-md bg-danger-soft p-2 text-sm text-danger-soft-foreground">
-          {logoutError}
-        </p>
+        <div role="alert" className="absolute end-0 top-full z-10 mt-1 flex w-64 flex-col gap-2 rounded-md bg-danger-soft p-2 text-sm text-danger-soft-foreground">
+          <p>{logoutError}</p>
+          <p>نشست روی سرور تا انقضا معتبر می‌ماند.</p>
+          <button type="button" onClick={() => { logoutLocally(); focusMain(); }} className={cn('min-h-11 rounded-md border border-border bg-surface px-3 font-medium text-foreground', FOCUS_RING)}>
+            خروج فقط از این دستگاه
+          </button>
+        </div>
       ) : null}
     </div>
   );

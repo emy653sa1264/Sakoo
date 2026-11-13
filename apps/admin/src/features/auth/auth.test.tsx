@@ -151,6 +151,19 @@ describe('session', () => {
     expect(screen.queryByLabelText('کد ملی')).not.toBeInTheDocument();
   });
 
+  it('a 5xx logout offers a local-only logout that clears the session', async () => {
+    stubApi({ ...HEALTH, ...meAs(ADMIN), 'POST /api/auth/logout': () => json(500, { code: 'INTERNAL', message: 'خطای سرور' }) });
+    renderApp('/');
+    const u = userEvent.setup();
+    await u.click(await screen.findByRole('button', { name: 'خروج' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('خطای سرور');
+    expect(alert).toHaveTextContent('نشست روی سرور تا انقضا معتبر می‌ماند');
+    await u.click(screen.getByRole('button', { name: 'خروج فقط از این دستگاه' }));
+    expect(await screen.findByLabelText('کد ملی')).toBeInTheDocument();
+    expect(screen.getByTestId('loc')).toHaveTextContent('/login');
+  });
+
   it('logout answered 401 clears the local session', async () => {
     stubApi({ ...HEALTH, ...meAs(ADMIN), 'POST /api/auth/logout': () => json(401, { code: 'UNAUTHENTICATED', message: 'x' }) });
     renderApp('/');

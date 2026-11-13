@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AUTH_PATHS, ApiError, LoginSchema, MSG_OFFLINE, MeSchema, normalizeDigits } from '@sakko/web-common';
 import { apiClient, setSessionExpiredHandler } from '@/api/client';
@@ -11,6 +11,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const qc = useQueryClient();
   const gen = useRef(0); // bumped by login/logout/expiry: a late /me answer must not overwrite newer state
 
@@ -52,6 +53,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setSessionExpiredHandler(null);
   }, [qc]);
 
+  // A logout error is about the previous screen: dismiss it when the user navigates.
+  useEffect(() => {
+    setLogoutError(null);
+  }, [pathname]);
+
   const login = useCallback(async (nationalId: string, password: string) => {
     const res = await apiClient.request('POST', AUTH_PATHS.login, {
       nationalId: normalizeDigits(nationalId),
@@ -83,8 +89,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     navigate('/login', { replace: true });
   }, [navigate, qc]);
 
+  /** Escape hatch when the server cannot be reached: drops ONLY local state (the server session lives until it expires). */
+  const logoutLocally = useCallback(() => {
+    setLogoutError(null);
+    gen.current++;
+    setUser(null);
+    qc.clear();
+    navigate('/login', { replace: true });
+  }, [navigate, qc]);
+
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-  const value = useMemo<AuthContextValue>(() => ({ user, status, login, logout, logoutError, retry }), [user, status, login, logout, logoutError, retry]);
+  const value = useMemo<AuthContextValue>(() => ({ user, status, login, logout, logoutLocally, logoutError, retry }), [user, status, login, logout, logoutLocally, logoutError, retry]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

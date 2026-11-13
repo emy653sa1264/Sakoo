@@ -14,7 +14,7 @@ export interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined>;
 }
 
-/** Auth endpoints. TODO(Task 7): check these against the generated contract paths (see the it.todo in client.test.ts). */
+/** Auth endpoints; checked against the generated contract paths in test/client.test.ts. */
 export const AUTH_PATHS = {
   login: '/api/auth/login',
   refresh: '/api/auth/refresh',

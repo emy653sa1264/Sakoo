@@ -404,6 +404,47 @@ describe('User menu keyboard behaviour', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('اتصال اینترنت برقرار نیست');
     expect(screen.getByRole('button', { name: /علی/ })).toBeInTheDocument();
   });
+
+  const failingLogout = { 'POST /api/auth/logout': () => json(500, { code: 'INTERNAL', message: 'خطای سرور' }) };
+
+  it('a 5xx logout keeps the user, shows the server message and offers a local-only logout', async () => {
+    stubApi({ ...meAs(userOf('student')), ...settingsWith({}), ...failingLogout });
+    renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /علی/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'خروج' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('خطای سرور');
+    expect(alert).toHaveTextContent('نشست روی سرور تا انقضا معتبر می‌ماند');
+    expect(screen.getByRole('button', { name: /علی/ })).toBeInTheDocument();
+    await user.click(within(alert).getByRole('button', { name: 'خروج فقط از این دستگاه' }));
+    expect((await screen.findAllByRole('link', { name: 'ورود' }))[0]).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('dismisses the logout error on navigation', async () => {
+    stubApi({ ...meAs(userOf('student')), ...settingsWith({}), ...failingLogout });
+    renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /علی/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'خروج' }));
+    await screen.findByRole('alert');
+    await user.click(within(desktopNav()).getAllByRole('link').find((l) => l.getAttribute('href') === '/about')!);
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
+  it('moves focus to the main content (not body) after choosing an item or logging out', async () => {
+    stubApi({ ...meAs(userOf('student')), ...settingsWith({}), 'POST /api/auth/logout': () => new Response(null, { status: 204 }) });
+    renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /علی/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'پروفایل' }));
+    expect(document.getElementById('main')).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: /علی/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'خروج' }));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'ورود' })[0]).toBeInTheDocument());
+    expect(document.getElementById('main')).toHaveFocus();
+  });
 });
 
 describe('Footer contact data hardening', () => {

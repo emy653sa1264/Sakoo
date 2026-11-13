@@ -1,5 +1,6 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { ErrorState, safeNext } from '@sakko/web-common';
+import LoginPage from '@/features/auth/LoginPage';
 import { useAuth } from '@/features/auth/useAuth';
 import Layout from './Layout';
 import { ComingSoon, Home, NotFound, StaffNotice } from './pages';
@@ -25,8 +26,8 @@ const SOON: { path: string; feature: string; phase: number }[] = [
   { path: 'shop', feature: 'فروشگاه', phase: 4 },
   { path: 'about', feature: 'دربارهٔ ما', phase: 1 },
   { path: 'contact', feature: 'ارتباط با ما', phase: 5 },
-  { path: 'login', feature: 'ورود', phase: 1 },
   { path: 'register', feature: 'ثبت‌نام', phase: 1 },
+  { path: 'status', feature: 'وضعیت حساب', phase: 1 },
   { path: 'rules', feature: 'قوانین و مقررات', phase: 1 },
   { path: 'privacy', feature: 'حریم خصوصی', phase: 1 },
   { path: 'terms', feature: 'شرایط استفاده', phase: 1 },
@@ -42,6 +43,7 @@ export function AppRoutes() {
         {SOON.map((s) => (
           <Route key={s.path} path={s.path} element={<ComingSoon feature={s.feature} phase={s.phase} />} />
         ))}
+        <Route path="login" element={<LoginPage />} />
         <Route path="staff-notice" element={<StaffNotice />} />
         <Route element={<RequireEndUser />}>
           <Route path="panel" element={<ComingSoon feature="پنل من" phase={2} />} />

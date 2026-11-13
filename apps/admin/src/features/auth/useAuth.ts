@@ -10,6 +10,8 @@ export interface AuthContextValue {
   status: AuthStatus;
   login(nationalId: string, password: string): Promise<AuthUser>;
   logout(): Promise<void>;
+  /** Drops the local session without calling the server (used when logout failed). */
+  logoutLocally(): void;
   /** Set when logout could not reach the server (the session is then kept). */
   logoutError: string | null;
   retry(): void;

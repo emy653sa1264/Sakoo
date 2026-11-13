@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { paths } from '@sakko/contract';
 import { AUTH_PATHS, ApiError, createApiClient } from '../src/api';
 import { createApiClientForTest } from '../src/api/client';
 import * as publicApi from '../src/api';
@@ -48,8 +51,13 @@ const expireOnce = (refreshRes: () => Response | Promise<Response>) => (c: Call,
 describe('AUTH_PATHS', () => {
   it('has all entries', () =>
     expect(Object.keys(AUTH_PATHS).sort()).toEqual(['login', 'logout', 'me', 'otpRequest', 'otpVerify', 'refresh']));
-  // Enable when Task 7's auth routes land in the generated contract (then import `paths` from @sakko/contract).
-  it.todo('every AUTH_PATHS entry is a key of the generated contract paths');
+  it('every AUTH_PATHS entry is a key of the generated contract paths', () => {
+    // Compile time: every value must be a key of the generated `paths` type.
+    const typed: (keyof paths)[] = Object.values(AUTH_PATHS);
+    // Runtime: the same check against the committed OpenAPI document the types are generated from.
+    const doc = JSON.parse(readFileSync(resolve(process.cwd(), '../contract/openapi.json'), 'utf8')) as { paths: object };
+    for (const p of typed) expect(Object.keys(doc.paths)).toContain(p);
+  });
 });
 
 describe('headers', () => {

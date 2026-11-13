@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AUTH_PATHS, ApiError, LoginSchema, MSG_OFFLINE, MeSchema, normalizeDigits } from '@sakko/web-common';
 import { apiClient, setSessionExpiredHandler } from '@/api/client';
@@ -11,6 +11,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const qc = useQueryClient();
   const gen = useRef(0); // bumped by login/logout/expiry: a late /me answer must not overwrite newer state
 
@@ -52,18 +53,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setSessionExpiredHandler(null);
   }, [qc]);
 
-  const login = useCallback(async (nationalId: string, password: string) => {
-    const res = await apiClient.request('POST', AUTH_PATHS.login, {
-      nationalId: normalizeDigits(nationalId),
-      password,
-    });
-    const parsed = LoginSchema.safeParse(res);
-    if (!parsed.success) throw new Error('unexpected login response');
-    gen.current++;
-    setUser(parsed.data.user);
-    setStatus('ready');
-    return parsed.data.user;
-  }, []);
+  // A logout error is about the previous screen: dismiss it when the user navigates.
+  useEffect(() => {
+    setLogoutError(null);
+  }, [pathname]);
+
+  /** Both login routes answer { user } (tokens travel in HttpOnly cookies only). Strict parse, then adopt the user. */
+  const adoptLogin = useCallback(
+    (res: unknown) => {
+      const parsed = LoginSchema.safeParse(res);
+      if (!parsed.success) throw new Error('unexpected login response');
+      gen.current++;
+      qc.clear(); // nothing from a previous identity may survive
+      setUser(parsed.data.user);
+      setStatus('ready');
+      return parsed.data.user;
+    },
+    [qc],
+  );
+
+  const login = useCallback(
+    async (nationalId: string, password: string) =>
+      adoptLogin(await apiClient.request('POST', AUTH_PATHS.login, { nationalId: normalizeDigits(nationalId), password })),
+    [adoptLogin],
+  );
+
+  const loginWithOtp = useCallback(
+    async (mobile: string, code: string) =>
+      adoptLogin(await apiClient.request('POST', AUTH_PATHS.otpVerify, { mobile: normalizeDigits(mobile), purpose: 'login', code: normalizeDigits(code) })),
+    [adoptLogin],
+  );
 
   const logout = useCallback(async () => {
     setLogoutError(null);
@@ -83,8 +102,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     navigate('/', { replace: true });
   }, [navigate, qc]);
 
+  /** Escape hatch when the server cannot be reached: drops ONLY local state (the server session lives until it expires). */
+  const logoutLocally = useCallback(() => {
+    setLogoutError(null);
+    gen.current++;
+    setUser(null);
+    qc.clear();
+    navigate('/', { replace: true });
+  }, [navigate, qc]);
+
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
 
-  const value = useMemo<AuthContextValue>(() => ({ user, status, login, logout, logoutError, refresh }), [user, status, login, logout, logoutError, refresh]);
+  const value = useMemo<AuthContextValue>(() => ({ user, status, login, loginWithOtp, logout, logoutLocally, logoutError, refresh }), [user, status, login, loginWithOtp, logout, logoutLocally, logoutError, refresh]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

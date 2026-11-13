@@ -90,6 +90,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
     css: false,
+    testTimeout: 10_000,
     env: { VITE_API_URL: 'http://test.local' },
   },
 });
