@@ -39,6 +39,14 @@ describe('loadEnv', () => {
   it('rejects short JWT secrets in production', () => {
     expect(() => loadEnv({ ...complete, NODE_ENV: 'production' })).toThrow(/JWT_ACCESS_SECRET/);
   });
+  it('rejects change-me and Dummy-prefixed secrets even at 32+ chars, and a weak refresh secret alone', () => {
+    const strong = 'q7Gx2mZp9LwK4vRt8NsB1cYd6HjF3aUe';
+    const prod = { ...complete, NODE_ENV: 'production', JWT_ACCESS_SECRET: strong, JWT_REFRESH_SECRET: strong };
+    expect(() => loadEnv({ ...prod, JWT_ACCESS_SECRET: 'change-me-' + 'x'.repeat(30) })).toThrow(/JWT_ACCESS_SECRET/);
+    expect(() => loadEnv({ ...prod, JWT_ACCESS_SECRET: 'Dummy' + 'x'.repeat(30) })).toThrow(/JWT_ACCESS_SECRET/);
+    expect(() => loadEnv({ ...prod, JWT_REFRESH_SECRET: 'short' })).toThrow(/JWT_REFRESH_SECRET/);
+    expect(() => loadEnv({ ...prod, JWT_REFRESH_SECRET: 'Dummy' + 'x'.repeat(30) })).toThrow(/JWT_REFRESH_SECRET/);
+  });
   it('accepts strong JWT secrets in production', () => {
     const strong = {
       ...complete,

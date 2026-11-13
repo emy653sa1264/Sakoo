@@ -5,7 +5,13 @@ export type ErrorCode =
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
   | 'INTERNAL_ERROR'
-  | 'CSRF_HEADER_REQUIRED';
+  | 'CSRF_HEADER_REQUIRED'
+  | 'BAD_REQUEST'
+  | 'RATE_LIMITED'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'UNSUPPORTED_MEDIA_TYPE'
+  | 'METHOD_NOT_ALLOWED'
+  | 'CONFLICT';
 
 export const messages: Record<ErrorCode, string> = {
   NOT_FOUND: 'مورد درخواستی یافت نشد.',
@@ -14,4 +20,10 @@ export const messages: Record<ErrorCode, string> = {
   FORBIDDEN: 'شما اجازه انجام این کار را ندارید.',
   INTERNAL_ERROR: 'خطای داخلی سرور رخ داد. لطفاً دوباره تلاش کنید.',
   CSRF_HEADER_REQUIRED: 'سرایند امنیتی درخواست وجود ندارد.',
+  BAD_REQUEST: 'درخواست نامعتبر است.',
+  RATE_LIMITED: 'تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.',
+  PAYLOAD_TOO_LARGE: 'حجم درخواست بیش از حد مجاز است.',
+  UNSUPPORTED_MEDIA_TYPE: 'نوع محتوای درخواست پشتیبانی نمی‌شود.',
+  METHOD_NOT_ALLOWED: 'این روش درخواست برای این مسیر مجاز نیست.',
+  CONFLICT: 'درخواست با وضعیت فعلی تداخل دارد.',
 };

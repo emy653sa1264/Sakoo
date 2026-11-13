@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const pkg = resolve(root, 'packages/contract');
 const api = resolve(root, 'apps/api');
+process.env.NODE_ENV = 'development'; // build and OpenAPI export must not depend on the caller's shell
 const shell = process.platform === 'win32';
 
 execFileSync('pnpm', ['--filter', 'api', 'build'], { cwd: root, stdio: 'inherit', shell });
