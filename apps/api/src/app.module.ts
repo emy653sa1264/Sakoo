@@ -7,6 +7,7 @@ import type { Env } from './config/env';
 import { HealthController } from './health/health.controller';
 import { RedisModule } from './redis/redis.module';
 import { AuditModule } from './audit/audit.module';
+import { StorageModule } from './storage/storage.module';
 import { AuthModule } from './auth/auth.module';
 import { PanelModule } from './panel/panel.module';
 import { UsersModule } from './users/users.module';
@@ -17,6 +18,7 @@ import { HealthService } from './health/health.service';
     ConfigModule,
     RedisModule,
     AuditModule,
+    StorageModule,
     UsersModule,
     AuthModule,
     PanelModule,
