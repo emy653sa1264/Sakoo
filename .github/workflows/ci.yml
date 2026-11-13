@@ -28,6 +28,53 @@ jobs:
       - run: pnpm --filter api test:e2e
       - run: pnpm --filter api build
 
+  api-int:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      # pnpm version comes from the root package.json packageManager field.
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Service containers cannot take command arguments, so Mongo (replica set rs0, as in docker-compose.yml)
+      # and MinIO (same pinned image as docker-compose.yml) are started with docker run.
+      - name: Start MongoDB replica set
+        run: |
+          docker run -d --name mongo -p 127.0.0.1:27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --eval "db.runCommand({ping:1}).ok" 2>/dev/null | grep -qx 1 && break
+            sleep 2
+          done
+          docker exec mongo mongosh --quiet --eval "rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]}).ok"
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --eval "db.hello().isWritablePrimary" 2>/dev/null | grep -qx true && exit 0
+            sleep 2
+          done
+          echo "Mongo primary did not come up"; exit 1
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 127.0.0.1:9000:9000             -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=change-me-minio-secret             minio/minio:RELEASE.2025-09-07T16-13-09Z server /data
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:9000/minio/health/live && exit 0
+            sleep 2
+          done
+          echo "MinIO did not come up"; exit 1
+      # .env.example already points at localhost:27017 / 6379 / 9000 with the credentials used above.
+      - run: cp .env.example .env
+      - run: pnpm --filter api test:int
+        env:
+          REQUIRE_MINIO: '1'
+
   admin:
     runs-on: ubuntu-latest
     steps:

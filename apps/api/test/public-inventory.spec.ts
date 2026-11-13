@@ -80,9 +80,9 @@ describe('route inventory', () => {
     expect(controllers).toBe(expectedControllers);
   });
 
-  it('only health, login, OTP request/verify, refresh, the public settings, the version policy and the geo/sports catalog reads and registration start bypass authentication; any new public route must be added here deliberately', () => {
+  it('only health, login, OTP request/verify, refresh, the public settings, the version policy and the geo/sports catalog reads, registration start and the dev-only fake-SMS read (registered only in development with the fake provider) bypass authentication; any new public route must be added here deliberately', () => {
     expect(routes.filter((r) => r.public).map((r) => r.id).sort()).toEqual(
-      ['GET /app/version-policy', 'GET /geo/provinces', 'GET /geo/provinces/:id/cities', 'GET /health', 'GET /settings/public', 'GET /sports', 'POST /auth/login', 'POST /auth/otp/request', 'POST /auth/otp/verify', 'POST /auth/refresh', 'POST /registration/start'].sort(),
+      ['GET /app/version-policy', 'GET /dev/last-sms', 'GET /geo/provinces', 'GET /geo/provinces/:id/cities', 'GET /health', 'GET /settings/public', 'GET /sports', 'POST /auth/login', 'POST /auth/otp/request', 'POST /auth/otp/verify', 'POST /auth/refresh', 'POST /registration/start'].sort(),
     );
   });
 
