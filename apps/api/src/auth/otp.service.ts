@@ -45,7 +45,7 @@ export class OtpService {
     const key = `otp:${purpose}:${mobile}`;
     const attKey = `otp:att:${purpose}:${mobile}`;
     // Count the attempt atomically *before* comparing, so parallel guesses cannot exceed the limit.
-    const [[, attempts]] = (await this.redis.multi().incr(attKey).expire(attKey, OTP_TTL_SECONDS).exec()) as [[null, number], unknown];
+    const [[, attempts]] = (await this.redis.multi().incr(attKey).expire(attKey, OTP_TTL_SECONDS, 'NX').exec()) as [[null, number], unknown];
     if (attempts > OTP_MAX_ATTEMPTS) {
       throw new AppException('OTP_LOCKED', 'تعداد تلاش‌ها بیش از حد بود. کد جدید بگیرید.', 429);
     }

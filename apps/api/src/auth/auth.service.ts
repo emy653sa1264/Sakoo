@@ -32,7 +32,7 @@ export class AuthService {
   async loginWithPassword(mobile: string, password: string): Promise<Tokens> {
     const failKey = `login:fail:${mobile}`;
     // Reserve an attempt atomically before verifying; refunded on success.
-    const [[, attempts]] = (await this.redis.multi().incr(failKey).expire(failKey, LOGIN_LOCK_SECONDS).exec()) as [[null, number], unknown];
+    const [[, attempts]] = (await this.redis.multi().incr(failKey).expire(failKey, LOGIN_LOCK_SECONDS, 'NX').exec()) as [[null, number], unknown];
     if (attempts > LOGIN_MAX_FAILURES) {
       throw new AppException('LOGIN_LOCKED', 'به دلیل تلاش‌های ناموفق، ورود با رمز تا ۱۵ دقیقه بسته است. با رمز یکبار مصرف وارد شوید.', 429);
     }

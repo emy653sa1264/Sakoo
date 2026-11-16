@@ -76,6 +76,14 @@ describe('auth', () => {
     expect(results.filter((r) => r.status === 401).length).toBeLessThanOrEqual(10);
   });
 
+  it('further attempts do not extend an existing lock window', async () => {
+    await createUser(t, '09124567890');
+    await t.http().post('/api/v1/auth/login').send({ mobile: '09124567890', password: 'wrong-pass' }).expect(401);
+    await t.redis.expire('login:fail:09124567890', 5);
+    await t.http().post('/api/v1/auth/login').send({ mobile: '09124567890', password: 'wrong-pass' }).expect(401);
+    expect(await t.redis.ttl('login:fail:09124567890')).toBeLessThanOrEqual(5);
+  });
+
   it('a successful login clears the failure counter', async () => {
     await createUser(t, '09124567890');
     for (let i = 0; i < 9; i++) {
