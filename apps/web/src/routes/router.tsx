@@ -8,11 +8,14 @@ import { homePathFor, NAV, NAV_FOOTER, ROLE_BASE } from '@/lib/nav';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { LandingPage } from '@/pages/public/LandingPage';
 import { ADMIN_PAGES } from '@/pages/admin/pages';
+import { COACH_PAGES } from '@/pages/coach/pages';
+import { NOTIFICATIONS_ELEMENT } from '@/features/notifications/route';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { FullPageLoader, RedirectIfAuthed, RequireAuth, RequireRole } from './guards';
 
 // Admin code is split into its own chunk so regular users never download it.
 const AdminShell = lazy(() => import('@/pages/admin/AdminShell'));
+const CoachShell = lazy(() => import('@/pages/coach/CoachShell'));
 
 /**
  * Real pages per role area, keyed by path relative to the role base ('' = home).
@@ -20,6 +23,9 @@ const AdminShell = lazy(() => import('@/pages/admin/AdminShell'));
  */
 export const ROLE_PAGES: Partial<Record<Role, Record<string, RouteObject['element']>>> = {};
 ROLE_PAGES.super_admin = ADMIN_PAGES;
+ROLE_PAGES.coach = COACH_PAGES;
+// Notification centre for every role area (role pages may override it).
+for (const role of Object.keys(ROLE_BASE) as Role[]) ROLE_PAGES[role] = { notifications: NOTIFICATIONS_ELEMENT, ...ROLE_PAGES[role] };
 
 /** Child routes for a role area: every NAV item under the base gets a route (real page or placeholder). */
 function roleChildren(role: Role): RouteObject[] {
@@ -105,7 +111,19 @@ export const routes: RouteObject[] = [
         (role): RouteObject => ({
           path: ROLE_BASE[role],
           element: <RequireRole role={role} />,
-          children: [{ element: <DashboardLayout role={role} />, children: roleChildren(role) }],
+          children: [
+            {
+              element:
+                role === 'coach' ? (
+                  <Suspense fallback={<FullPageLoader />}>
+                    <CoachShell />
+                  </Suspense>
+                ) : (
+                  <DashboardLayout role={role} />
+                ),
+              children: roleChildren(role),
+            },
+          ],
         }),
       ),
       {

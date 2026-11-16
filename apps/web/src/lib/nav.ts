@@ -143,7 +143,10 @@ export const NAV: Record<Role, NavItem[]> = {
 
 /** Items pinned to the bottom of the sidebar. */
 export const NAV_FOOTER: Partial<Record<Role, NavItem[]>> = {
-  super_admin: [{ to: '/admin/settings', label: 'تنظیمات', icon: Settings }],
+  super_admin: [
+    { to: '/admin/notifications', label: 'اعلان‌ها', icon: Bell },
+    { to: '/admin/settings', label: 'تنظیمات', icon: Settings },
+  ],
 };
 
 const more: TabItem = { to: '#more', label: 'بیشتر', icon: Menu, more: true };
