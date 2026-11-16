@@ -14,10 +14,10 @@ const ProgramsPage = lazy(() => import('./programs/ProgramsPage'));
 const ProgramNewPage = lazy(() => import('./programs/ProgramNewPage'));
 const ProgramDetailPage = lazy(() => import('./programs/ProgramDetailPage'));
 const InvitesPage = lazy(() => import('./invites/InvitesPage'));
+const FinancePage = lazy(() => import('./finance/FinancePage'));
 
 /**
- * Real coach pages keyed by path under /coach. `finance` and `wallet` (and the platform links) stay
- * «به‌زودی» placeholders until the finance/wallet web track lands.
+ * Real coach pages keyed by path under /coach (`wallet` and the platform links come from the shared role pages).
  */
 export const COACH_PAGES: Record<string, ReactNode> = {
   '': <CoachDashboardPage />,
@@ -34,4 +34,5 @@ export const COACH_PAGES: Record<string, ReactNode> = {
   'programs/new': <ProgramNewPage />,
   'programs/:id': <ProgramDetailPage />,
   invites: <InvitesPage />,
+  finance: <FinancePage />,
 };

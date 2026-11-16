@@ -50,6 +50,35 @@ describe('CoachDashboardPage (board 04)', () => {
     expect(within(card).getByText('۳ هنرجو بدهکار')).toBeInTheDocument();
   });
 
+  it('sends a payment reminder to every overdue fee from the overdue tuition card', async () => {
+    const base = dashboardFixture();
+    const fetch = setup({ stats: { ...base.stats, overdueTuition: { estimated: false, students: 3, toman: 1_350_000 } } });
+    fetch.mockClear();
+    const routes = fetch.getMockImplementation()!;
+    fetch.mockImplementation(async (input, init) =>
+      String(input).includes('/coach/finance/reminders')
+        ? new Response(JSON.stringify({ sent: 2, skipped: 1 }), { status: 201, headers: { 'Content-Type': 'application/json' } })
+        : routes(input, init),
+    );
+    renderPage(<CoachDashboardPage />, { path: '/coach', auth });
+    const kpis = await screen.findByRole('region', { name: 'شاخص‌های کلیدی' });
+    await userEvent.click(within(kpis).getByRole('button', { name: 'ارسال یادآور پرداخت' }));
+    await waitFor(() => {
+      const call = fetch.mock.calls.find(([u]) => String(u).includes('/coach/finance/reminders'));
+      expect(call![1]!.method).toBe('POST');
+      expect(JSON.parse(String(call![1]!.body))).toEqual({ all: true });
+    });
+    expect(await within(kpis).findByText('یادآور برای ۲ مورد ارسال شد')).toBeInTheDocument();
+  });
+
+  it('has no reminder button when nobody owes tuition', async () => {
+    const base = dashboardFixture();
+    setup({ stats: { ...base.stats, overdueTuition: { estimated: false, students: 0, toman: 0 } } });
+    renderPage(<CoachDashboardPage />, { path: '/coach', auth });
+    const kpis = await screen.findByRole('region', { name: 'شاخص‌های کلیدی' });
+    expect(within(kpis).queryByRole('button', { name: 'ارسال یادآور پرداخت' })).not.toBeInTheDocument();
+  });
+
   it('labels revenue as received tuition once it is no longer an estimate', async () => {
     const base = dashboardFixture();
     setup({ stats: { ...base.stats, revenue: { estimated: false, toman: 2_000_000, deltaPercent: null } } });

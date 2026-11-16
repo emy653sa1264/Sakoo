@@ -7,7 +7,6 @@ describe('resolveNotificationLink', () => {
     expect(resolveNotificationLink('/wallet', '/parent')).toBe('/parent/wallet');
     expect(resolveNotificationLink('/wallet', '/club')).toBe('/club/wallet');
     expect(resolveNotificationLink('/coach/club-invites', '/coach')).toBe('/coach/invites');
-    expect(resolveNotificationLink('/coach/finance', '/coach')).toBe('/coach/wallet');
     expect(resolveNotificationLink('/admin/clubs?membership=abc123', '/admin')).toBe('/admin/clubs/abc123');
   });
 
@@ -28,6 +27,16 @@ describe('resolveNotificationLink', () => {
     expect(resolveNotificationLink('/student/attendance', '/parent', data)).toBe('/parent/attendance?child=s1');
     expect(resolveNotificationLink('/student/badges', '/parent', data)).toBe('/parent?child=s1');
     expect(resolveNotificationLink('/student/badges', '/parent')).toBe('/parent');
+  });
+
+  it('sends tuition reminders to the payments page of the role (parents: that child)', () => {
+    expect(resolveNotificationLink('/payments', '/student', { studentId: 's1' })).toBe('/student/payments');
+    expect(resolveNotificationLink('/payments', '/parent', { studentId: 's1' })).toBe('/parent/payments?child=s1');
+    expect(resolveNotificationLink('/payments', '/parent')).toBe('/parent/payments');
+  });
+
+  it('opens the coach finance page for tuition notifications', () => {
+    expect(resolveNotificationLink('/coach/finance', '/coach')).toBe('/coach/finance');
   });
 
   it('refuses external or empty links', () => {
