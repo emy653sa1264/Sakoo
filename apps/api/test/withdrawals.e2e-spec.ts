@@ -156,49 +156,14 @@ describe('wallet: withdrawals, tuition, super admin views', () => {
     });
   });
 
-  describe('tuition payment from wallet', () => {
-    let coachId: Types.ObjectId;
-    beforeEach(async () => {
-      coachId = (await createUser(t, '09120000303'))._id;
+  describe('old free-amount tuition transfer', () => {
+    it('POST /wallet/tuition is gone (tuition is paid through POST /tuition/pay at the real fee)', async () => {
+      const coachId = (await createUser(t, '09120000303'))._id;
       await grantRole(t, coachId, 'coach');
       await grantRole(t, userId, 'student');
       await fund(userId, 500_000);
-    });
-    const pay = (body: Record<string, unknown>, key?: string, token = user) => {
-      const r = t.http().post('/api/v1/wallet/tuition').set(auth(token));
-      if (key) r.set('Idempotency-Key', key);
-      return r.send(body);
-    };
-
-    it('moves tuition from the student to the coach wallet', async () => {
-      const res = await pay({ payeeId: String(coachId), amount: 490_000, description: 'شهریه آبان' }).expect(201);
-      expect(res.body).toMatchObject({ balance: 10_000, entry: { kind: 'tuition_payment', amount: -490_000 } });
-      const coach = (await login(t, '09120000303')).token;
-      expect(await balance(coach)).toBe(490_000);
-      const tx = await t.http().get('/api/v1/wallet/transactions').set(auth(coach)).expect(200);
-      expect(tx.body.items[0]).toMatchObject({ kind: 'tuition_income', amount: 490_000 });
-    });
-
-    it('the same Idempotency-Key pays once', async () => {
-      await Promise.all([1, 2, 3].map(() => pay({ payeeId: String(coachId), amount: 100_000 }, 'inv-42')));
-      expect(await balance(user)).toBe(400_000);
-    });
-
-    it('insufficient balance → 402 and the coach gets nothing', async () => {
-      expect((await pay({ payeeId: String(coachId), amount: 600_000 }).expect(402)).body.code).toBe('INSUFFICIENT_BALANCE');
-      expect(await t.app.get(WalletService).balance(coachId)).toBe(0);
-    });
-
-    it('payee must be an approved coach or club manager; payer must be a student or parent', async () => {
-      const plain = await createUser(t, '09120000304');
-      expect((await pay({ payeeId: String(plain._id), amount: 1_000 }).expect(400)).body.code).toBe('INVALID_PAYEE');
-      expect((await pay({ payeeId: 'nope', amount: 1_000 }).expect(400)).body.code).toBe('INVALID_PAYEE');
-      const club = await createUser(t, '09120000305');
-      await grantRole(t, club._id, 'club_manager');
-      await pay({ payeeId: String(club._id), amount: 1_000 }).expect(201);
-      const stranger = (await login(t, '09120000304')).token;
-      await pay({ payeeId: String(coachId), amount: 1_000 }, undefined, stranger).expect(403);
-      await t.http().post('/api/v1/wallet/tuition').send({ payeeId: String(coachId), amount: 1_000 }).expect(401);
+      await t.http().post('/api/v1/wallet/tuition').set(auth(user)).send({ payeeId: String(coachId), amount: 1 }).expect(404);
+      expect(await balance(user)).toBe(500_000);
     });
   });
 });
