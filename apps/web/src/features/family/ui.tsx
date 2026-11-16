@@ -170,7 +170,7 @@ export function AttendanceSummaryTiles({ present, late, absent, rate }: { presen
     { label: 'غایب', value: faNum(absent), cls: 'text-danger' },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2">
       {tiles.map((t) => (
         <div key={t.label} className="rounded-control bg-surface p-3 text-center">
           <div className={cn('text-[22px] font-black leading-tight', t.cls)}>{t.value}</div>
@@ -213,13 +213,13 @@ const KIND_TONE: Record<string, string> = {
   manual: 'bg-saffron-50 text-saffron',
 };
 
-export function BadgeGrid({ badges, limit }: { badges: BadgesDto; limit?: number }) {
+export function BadgeGrid({ badges, limit, compact }: { badges: BadgesDto; limit?: number; compact?: boolean }) {
   const earned = limit ? badges.earned.slice(0, limit) : badges.earned;
   const locked = limit ? badges.locked.slice(0, Math.max(0, limit - earned.length)) : badges.locked;
   if (!earned.length && !locked.length)
     return <EmptyState icon={Award} title="هنوز نشانی نیست" description="با تمرین منظم، اولین نشان مهارت را بگیرید." />;
   return (
-    <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
+    <ul className={cn("grid grid-cols-3 gap-2.5", !compact && "sm:grid-cols-4 lg:grid-cols-6")}>
       {earned.map((b) => {
         const Icon = KIND_ICON[b.kind] ?? TrendingUp;
         return (

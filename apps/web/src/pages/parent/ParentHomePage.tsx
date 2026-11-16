@@ -127,7 +127,7 @@ function ChildOverview({ child }: { child: ChildSummary }) {
                 <EmptyState icon={TrendingUp} title="هنوز مهارتی ثبت نشده" />
               ) : null}
             </Panel>
-            <Panel title="نشان‌ها">{badges.data && <BadgeGrid badges={badges.data} limit={6} />}</Panel>
+            <Panel title="نشان‌ها">{badges.data && <BadgeGrid badges={badges.data} limit={6} compact />}</Panel>
           </div>
 
           {program.data?.length ? (

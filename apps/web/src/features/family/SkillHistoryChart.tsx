@@ -33,7 +33,7 @@ export function SkillHistoryChart({ skill }: { skill: SkillProgressDto }) {
           </span>
         )}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 h-auto w-full" role="img" aria-label={summary}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto mt-3 h-auto w-full max-w-[520px]" role="img" aria-label={summary}>
         <line x1={0} x2={W} y1={y(100)} y2={y(100)} stroke="#E8A317" strokeDasharray="4 4" strokeWidth={1.5} />
         <line x1={0} x2={W} y1={y(50)} y2={y(50)} stroke="#E3E6EF" strokeWidth={1} />
         <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="#E3E6EF" strokeWidth={1} />

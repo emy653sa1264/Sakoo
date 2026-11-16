@@ -120,7 +120,7 @@ export default function StudentDashboardPage() {
             </Panel>
 
             <Panel title="آخرین نشان‌ها" subtitle={`${faNum(d.badgeCount)} نشان`} action={<MoreLink to="/student/badges">همه</MoreLink>}>
-              {badges.data && <BadgeGrid badges={badges.data} limit={3} />}
+              {badges.data && <BadgeGrid badges={badges.data} limit={3} compact />}
             </Panel>
           </div>
 
