@@ -1,0 +1,221 @@
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Model, Types, isValidObjectId } from 'mongoose';
+import { randomInt } from 'node:crypto';
+import {
+  ApplicationItemKey,
+  ItemFileField,
+  RoleApplicationInput,
+  normalizePersianText,
+  RegistrationStatus,
+} from '@seko/shared';
+import {
+  Application,
+  ApplicationDocument,
+  ApplicationEvents,
+  ApplicationItem,
+  ApplicationStatusChangedEvent,
+} from './application.schema.js';
+import { User, UserDocument } from '../users/user.schema.js';
+import { UsersService } from '../users/users.service.js';
+import { FilesService } from '../files/files.service.js';
+import { ReferenceService } from '../reference/reference.service.js';
+import { AppException } from '../common/errors.js';
+
+export const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const OPEN_STATUSES: RegistrationStatus[] = ['pending', 'correction_required'];
+
+/** Item keys an application of this data carries (personal is always present). */
+export function itemKeysFor(data: Record<string, unknown>): ApplicationItemKey[] {
+  const keys: ApplicationItemKey[] = ['personal'];
+  for (const [key, field] of Object.entries(ItemFileField) as [ApplicationItemKey, string][]) {
+    if (data[field]) keys.push(key);
+  }
+  return keys;
+}
+
+export function fileIdsOf(data: Record<string, unknown>): string[] {
+  return Object.values(ItemFileField)
+    .map((f) => data[f as string])
+    .filter((v): v is string => typeof v === 'string');
+}
+
+export interface CoachSearchQuery {
+  q?: string;
+  disciplineId?: string;
+  provinceId?: string;
+  cityId?: string;
+}
+
+@Injectable()
+export class RegistrationsService {
+  constructor(
+    @InjectModel(Application.name) readonly applications: Model<Application>,
+    @InjectModel(User.name) private readonly userModel: Model<User>,
+    private readonly users: UsersService,
+    private readonly files: FilesService,
+    private readonly ref: ReferenceService,
+    private readonly events: EventEmitter2,
+  ) {}
+
+  async submit(user: UserDocument, input: RoleApplicationInput): Promise<ApplicationDocument> {
+    const entry = user.roles.find((r) => r.role === input.role);
+    if (entry?.status === 'approved') {
+      throw new AppException('ROLE_ALREADY_APPROVED', 'این نقش قبلاً برای شما تأیید شده است.', 409);
+    }
+    if (await this.applications.exists({ userId: user._id, role: input.role, status: { $in: OPEN_STATUSES } })) {
+      throw new AppException('APPLICATION_EXISTS', 'درخواست شما برای این نقش در حال بررسی است.', 409);
+    }
+    const { role, ...data } = input;
+    const extra = await this.validateData(user, input);
+    const now = new Date();
+    const app = await this.createWithUniqueTracking({
+      userId: user._id,
+      role,
+      status: 'pending',
+      data: { ...data, ...extra },
+      searchName: normalizePersianText(`${data.firstName} ${data.lastName}`),
+      items: itemKeysFor(data).map((key) => ({ key, status: 'pending' as const })),
+      history: [{ status: 'pending', at: now }],
+      submittedAt: now,
+    });
+    await this.users.addOrUpdateRole(
+      user._id,
+      { role, status: 'pending', applicationId: app._id },
+      { firstName: data.firstName, lastName: data.lastName },
+    );
+    this.emit(app);
+    return app;
+  }
+
+  /** Owner fixes an application that needs correction; it goes back to the review queue. */
+  async resubmit(user: UserDocument, id: string, patch: Record<string, unknown>): Promise<ApplicationDocument> {
+    const app = await this.findOwned(user, id);
+    if (app.status !== 'correction_required') {
+      throw new AppException('NOT_EDITABLE', 'این درخواست فعلاً قابل ویرایش نیست.', 409);
+    }
+    const { role: _ignored, ...rest } = patch;
+    const parsed = RoleApplicationInput.safeParse({ ...app.data, ...rest, role: app.role, termsAccepted: true });
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      throw new AppException('VALIDATION_ERROR', `${issue.path.join('.')}: ${issue.message}`, 400);
+    }
+    const { role, ...data } = parsed.data;
+    const extra = await this.validateData(user, parsed.data);
+    const keys = itemKeysFor(data);
+    app.data = { ...data, ...extra };
+    app.searchName = normalizePersianText(`${data.firstName} ${data.lastName}`);
+    app.items = keys.map((key) => {
+      const prev = app.items.find((i) => i.key === key);
+      return { key, status: prev?.status === 'ok' ? 'ok' : 'pending' } as ApplicationItem;
+    });
+    app.status = 'pending';
+    app.adminMessage = undefined;
+    app.submittedAt = new Date();
+    app.history.push({ status: 'pending', at: new Date(), note: 'ارسال دوباره پس از اصلاح' });
+    await app.save();
+    await this.users.addOrUpdateRole(
+      user._id,
+      { role, status: 'pending', applicationId: app._id },
+      { firstName: data.firstName, lastName: data.lastName },
+    );
+    this.emit(app);
+    return app;
+  }
+
+  mine(user: UserDocument): Promise<ApplicationDocument[]> {
+    return this.applications.find({ userId: user._id }).sort({ submittedAt: -1 }).exec();
+  }
+
+  async findOwned(user: UserDocument, id: string): Promise<ApplicationDocument> {
+    const app = isValidObjectId(id) ? await this.applications.findById(id) : null;
+    if (!app || !app.userId.equals(user._id)) throw new AppException('APPLICATION_NOT_FOUND', 'درخواست یافت نشد.', 404);
+    return app;
+  }
+
+  async searchCoaches(query: CoachSearchQuery) {
+    const filter: Record<string, unknown> = { role: 'coach', status: 'approved' };
+    if (query.q?.trim()) filter.searchName = { $regex: escapeRegex(normalizePersianText(query.q)) };
+    if (query.disciplineId) filter['data.disciplines'] = query.disciplineId;
+    if (query.provinceId) filter['data.provinceId'] = query.provinceId;
+    if (query.cityId) filter['data.cityId'] = query.cityId;
+    const apps = await this.applications.find(filter).sort({ searchName: 1 }).limit(20).exec();
+    const owners = await this.userModel.find({ _id: { $in: apps.map((a) => a.userId) } }).exec();
+    const codeOf = new Map(owners.map((u) => [u.id, u.roles.find((r) => r.role === 'coach' && r.status === 'approved')?.coachCode]));
+    return apps
+      .filter((a) => codeOf.get(String(a.userId)))
+      .map((a) => {
+        const d = a.data as Record<string, any>;
+        return {
+          userId: String(a.userId),
+          name: a.searchName,
+          coachCode: codeOf.get(String(a.userId))!,
+          disciplines: (d.disciplines as string[]).map((id) => this.ref.disciplineName(id) ?? id),
+          city: this.ref.cityName(d.cityId) ?? '',
+          photoFileId: d.photoFileId as string,
+          verified: true,
+        };
+      });
+  }
+
+  /** Cross-field validation shared by submit and resubmit. Returns extra fields to store (e.g. coachUserId). */
+  private async validateData(user: UserDocument, input: RoleApplicationInput): Promise<Record<string, unknown>> {
+    const d = input as Record<string, any>;
+    if (d.provinceId !== undefined && !this.ref.isValidCity(d.provinceId, d.cityId)) {
+      throw new AppException('INVALID_LOCATION', 'شهر انتخاب‌شده با استان مطابقت ندارد.', 422);
+    }
+    const disciplines: string[] = input.role === 'coach' ? input.disciplines : input.role === 'parent' ? [input.disciplineId] : [];
+    if (!disciplines.every((id) => this.ref.isValidDiscipline(id))) {
+      throw new AppException('INVALID_DISCIPLINE', 'رشتهٔ ورزشی انتخاب‌شده معتبر نیست.', 422);
+    }
+    await this.files.assertOwned(fileIdsOf(d), user._id);
+    if (input.role === 'student') {
+      const coach = await this.userModel.findOne({
+        roles: { $elemMatch: { role: 'coach', status: 'approved', coachCode: input.coachCode } },
+      });
+      if (!coach) throw new AppException('COACH_NOT_FOUND', 'مربی با این کد پیدا نشد. با نام جست‌وجو کنید.', 422);
+      return { coachUserId: coach._id };
+    }
+    return {};
+  }
+
+  private async createWithUniqueTracking(doc: Partial<Application>): Promise<ApplicationDocument> {
+    for (let i = 0; i < 10; i++) {
+      try {
+        return await this.applications.create({ ...doc, trackingCode: String(randomInt(10000, 100000)) });
+      } catch (e: any) {
+        if (e?.code !== 11000 || !e?.keyPattern?.trackingCode) throw e;
+      }
+    }
+    throw new AppException('INTERNAL_ERROR', 'ثبت درخواست ممکن نشد. دوباره تلاش کنید.', 500);
+  }
+
+  emit(app: ApplicationDocument) {
+    const event: ApplicationStatusChangedEvent = {
+      applicationId: app.id,
+      userId: String(app.userId),
+      role: app.role,
+      status: app.status,
+    };
+    this.events.emit(ApplicationEvents.StatusChanged, event);
+  }
+}
+
+export function toApplicationDto(a: ApplicationDocument) {
+  return {
+    id: a.id,
+    role: a.role,
+    status: a.status,
+    trackingCode: a.trackingCode,
+    data: a.data,
+    items: a.items,
+    adminMessage: a.adminMessage,
+    history: a.history,
+    submittedAt: a.submittedAt,
+    decidedAt: a.decidedAt,
+  };
+}
+
+export type { Types };

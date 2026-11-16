@@ -10,6 +10,7 @@ import { AdminPingController } from './admin/admin-ping.controller.js';
 import { SmsModule } from './sms/sms.provider.js';
 import { ReferenceModule } from './reference/reference.controller.js';
 import { FilesModule } from './files/files.controller.js';
+import { RegistrationsModule } from './registrations/registrations.module.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { FilesModule } from './files/files.controller.js';
     SmsModule,
     ReferenceModule,
     FilesModule,
+    RegistrationsModule,
     UsersModule,
     AuthModule,
   ],
