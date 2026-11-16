@@ -68,8 +68,6 @@ function HomeRedirect() {
   return <Navigate to={homePathFor(user)} replace />;
 }
 
-const publicPage = (path: string, title: string): RouteObject => ({ path, element: <PlaceholderPage title={title} inPublic /> });
-
 export const routes: RouteObject[] = [
   {
     path: '/design',
@@ -82,10 +80,10 @@ export const routes: RouteObject[] = [
       { path: '/', element: <LandingPage /> },
       ...clubPublicRoutes,
       ...commercePublicRoutes,
-      publicPage('/terms', 'قوانین سایت'),
-      publicPage('/privacy', 'حریم خصوصی'),
-      publicPage('/faq', 'سؤالات متداول'),
-      publicPage('/about', 'درباره ما'),
+      { path: '/terms', lazy: async () => ({ Component: (await import('@/pages/content/TermsPage')).default }), HydrateFallback: FullPageLoader },
+      { path: '/privacy', lazy: async () => ({ Component: (await import('@/pages/content/PrivacyPage')).default }), HydrateFallback: FullPageLoader },
+      { path: '/faq', lazy: async () => ({ Component: (await import('@/pages/content/FaqPage')).default }), HydrateFallback: FullPageLoader },
+      { path: '/about', lazy: async () => ({ Component: (await import('@/pages/content/AboutPage')).default }), HydrateFallback: FullPageLoader },
     ],
   },
   // Login and registration use the standalone AuthShell (board 03), not the site header; code-split.
