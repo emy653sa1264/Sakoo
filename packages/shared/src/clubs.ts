@@ -11,7 +11,7 @@ const REASON_MESSAGE = 'دلیل را حداقل در ۱۰ کاراکتر بنو
 export const CertificateStatus = { Active: 'active', Revoked: 'revoked' } as const;
 export type CertificateStatus = (typeof CertificateStatus)[keyof typeof CertificateStatus];
 
-export const ProClubInput = z.object({
+const proClubFields = {
   slug: z.string().regex(/^[a-z0-9-]{1,40}$/, 'شناسه نشانی فقط حروف کوچک انگلیسی، عدد و خط تیره.'),
   title: text(2, 80),
   englishTitle: z.string().trim().max(80).optional(),
@@ -22,13 +22,21 @@ export const ProClubInput = z.object({
   certificatePrefix: z.string().regex(/^[A-Z]{2,4}-[A-Z0-9]{1,6}$/, 'پیشوند گواهی معتبر نیست.'),
   /** Achievement level written on the certificate, e.g. «اسپلیت کامل ۱۸۰ درجه». */
   level: text(2, 80),
-  requirements: z.array(text(2, 200)).max(10).default([]),
-  videoStandards: z.array(text(2, 200)).max(10).default([]),
-  reviewDays: z.number().int().min(1).max(60).default(7),
-  published: z.boolean().default(false),
+  requirements: z.array(text(2, 200)).max(10),
+  videoStandards: z.array(text(2, 200)).max(10),
+  reviewDays: z.number().int().min(1).max(60),
+  published: z.boolean(),
+};
+export const ProClubInput = z.object({
+  ...proClubFields,
+  requirements: proClubFields.requirements.default([]),
+  videoStandards: proClubFields.videoStandards.default([]),
+  reviewDays: proClubFields.reviewDays.default(7),
+  published: proClubFields.published.default(false),
 });
 export type ProClubInput = z.infer<typeof ProClubInput>;
-export const ProClubPatch = ProClubInput.partial().refine((v) => Object.keys(v).length > 0, 'هیچ تغییری ارسال نشده است.');
+/** Built from the fields without defaults: zod applies `.default()` even inside `.partial()`. */
+export const ProClubPatch = z.object(proClubFields).partial().refine((v) => Object.keys(v).length > 0, 'هیچ تغییری ارسال نشده است.');
 
 /** Names are required only when the account has none yet (they go on the certificate). */
 export const ClubJoinInput = z.object({ disciplineId: id, firstName: text(2, 80).optional(), lastName: text(2, 80).optional() });

@@ -106,7 +106,7 @@ describe('professional club membership', () => {
     const pay = await t.http().post(`${M}/payment`).set(auth(user)).expect(201);
     const callback = await payOnMockGateway(t, pay.body.trackId);
     const res = await t.http().get(callback).expect(302);
-    expect(res.headers.location).toBe(`http://localhost:5173/payments/result?paymentId=${pay.body.paymentId}&status=paid&purpose=club_fee`);
+    expect(res.headers.location).toBe(`http://localhost:5173/payments/result?paymentId=${pay.body.paymentId}&status=paid&purpose=club_fee&club=180`);
     await t.http().get(callback).expect(302);
     const m = (await t.http().get(M).set(auth(user)).expect(200)).body;
     expect(m.status).toBe('video_pending');

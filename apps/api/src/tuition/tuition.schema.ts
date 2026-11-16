@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { type HydratedDocument, Types } from 'mongoose';
+import { toPersianDigits } from '@seko/shared';
 import { JALALI_MONTHS, jalali, jalaliMonthStart } from '../training/tehran.js';
 
 /** Monthly class fee of one student for one Jalali month (`period` = "YYYY-MM", e.g. "1405-08"). */
@@ -45,7 +46,8 @@ export function periodOf(date: string, back = 0): string {
   const j = jalali(jalaliMonthStart(date, back));
   return `${j.y}-${pad(j.m)}`;
 }
+/** `"1405-08"` → `"آبان ۱۴۰۵"` (Persian digits: it lands in notifications, ledger and gateway descriptions). */
 export function periodName(period: string): string {
   const [y, m] = period.split('-').map(Number);
-  return `${JALALI_MONTHS[m - 1]} ${y}`;
+  return `${JALALI_MONTHS[m - 1]} ${toPersianDigits(String(y))}`;
 }

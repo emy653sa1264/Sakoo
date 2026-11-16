@@ -137,6 +137,7 @@ export class MembershipsService {
       purpose: 'club_fee',
       amount: club.fee,
       refId: m.id,
+      clubSlug: club.slug,
       description: `حق عضویت ${club.title}`,
     });
     const trackId = payment.trackId!;
@@ -164,9 +165,10 @@ export class MembershipsService {
   }
 
   /**
-   * Payment handler for purpose `club_fee` (idempotent). Advances payment_pending → payment_completed → video_pending
-   * when the paid trackId is the membership's current one. Money for an abandoned or superseded attempt is never
-   * lost: it is credited to the payer's wallet.
+   * Payment handler for purpose `club_fee` (idempotent). Advances to payment_completed → video_pending when the paid
+   * trackId is the membership's current pending one, or when that payment had expired and the membership went back to
+   * `registered` without starting a new one (the amount actually paid is kept, even if the club fee changed since).
+   * Money for a superseded attempt is never lost: it is refunded to the payer's wallet.
    */
   async onPaymentPaid(p: PaymentDocument) {
     const m = p.refId && isValidObjectId(p.refId) ? await this.memberships.findById(p.refId).exec() : null;
@@ -175,22 +177,46 @@ export class MembershipsService {
     const now = new Date();
     const advanced = await this.transition(
       m,
-      ['payment_pending'],
+      ['payment_pending', 'registered'],
       {
-        $set: { status: 'video_pending', 'payment.status': 'paid', 'payment.refNumber': p.refNumber, 'payment.paidAt': now },
+        $set: {
+          status: 'video_pending',
+          payment: { amount: p.amount, trackId: p.trackId!, status: 'paid', refNumber: p.refNumber, paidAt: now },
+        },
         $push: { history: { $each: [{ status: 'payment_completed', at: now }, { status: 'video_pending', at: now }] } },
       },
-      { 'payment.trackId': p.trackId, 'payment.status': 'pending' },
+      {
+        $or: [
+          { status: 'payment_pending', 'payment.trackId': p.trackId, 'payment.status': 'pending' },
+          { status: 'registered', payment: { $exists: false } },
+        ],
+      },
     ).catch(() => null);
     if (advanced) return;
     const current = await this.memberships.findById(m._id).exec();
     if (current?.payment?.trackId === p.trackId && current?.payment?.status === 'paid') return;
     await this.wallet.credit(p.userId, p.amount, {
-      kind: 'adjustment',
+      kind: 'refund',
       description: 'بازگشت وجه پرداخت تکراری عضویت کلوب',
       idempotencyKey: `payment-refund:${p.id}`,
       ref: { type: 'payment', id: p.id },
     });
+  }
+
+  /**
+   * Expiry handler for purpose `club_fee`: a membership still waiting on this payment goes back to `registered`, so
+   * the member can start a fresh payment. A membership already on a newer attempt is left alone.
+   */
+  async onPaymentExpired(p: PaymentDocument) {
+    const m = p.refId && isValidObjectId(p.refId) ? await this.memberships.findById(p.refId).exec() : null;
+    if (!m) return;
+    const now = new Date();
+    await this.transition(
+      m,
+      ['payment_pending'],
+      { $set: { status: 'registered' }, $unset: { payment: 1 }, $push: { history: { status: 'registered', at: now, note: 'مهلت پرداخت تمام شد' } } },
+      { 'payment.trackId': p.trackId, 'payment.status': 'pending' },
+    ).catch(() => null);
   }
 
   async submitVideo(user: UserDocument, club: ProClubDocument, fileId: string) {

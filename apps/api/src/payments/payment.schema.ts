@@ -8,6 +8,8 @@ export class Payment {
   @Prop({ required: true, type: String }) purpose: PaymentPurpose;
   /** Id of the thing being paid for (order, invoice, membership); absent for wallet top-ups. */
   @Prop({ type: String, index: true }) refId?: string;
+  /** club_fee only: the club's slug, so the result page can link back to that club's join steps. */
+  @Prop({ type: String }) clubSlug?: string;
   /** Toman. */
   @Prop({ required: true, min: 1 }) amount: number;
   @Prop({ required: true, type: String, default: 'pending', index: true }) status: PaymentStatus;
@@ -28,6 +30,7 @@ export const toPaymentDto = (p: PaymentDocument) => ({
   id: p.id,
   purpose: p.purpose,
   refId: p.refId,
+  ...(p.clubSlug ? { clubSlug: p.clubSlug } : {}),
   amount: p.amount,
   status: p.status,
   gateway: p.gateway,

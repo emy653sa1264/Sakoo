@@ -6,10 +6,13 @@ import { env } from '../config/env.js';
 /** Orders and gateway payments left unpaid this long are cleaned up. */
 export const PAYMENT_EXPIRY_MINUTES = 30;
 const EVERY_MS = 5 * 60_000;
+/** Paid payments whose purpose handler has not completed this long after payment are fulfilled again. */
+export const RECONCILE_AFTER_MINUTES = 5;
 
 /**
  * Housekeeping: cancels shop orders still pending_payment after 30 minutes (releasing their stock) and marks
- * stale pending gateway payments `expired`. Runs every 5 minutes in a single process; not scheduled under
+ * stale pending gateway payments `expired` (releasing club-fee claims), and re-runs the handler of paid payments whose
+ * fulfilment did not complete (reconciliation). Runs every 5 minutes in a single process; not scheduled under
  * NODE_ENV=test — tests call run() directly. Every step is a conditional update, so overlapping runs
  * (several API instances) are safe.
  */
@@ -44,7 +47,10 @@ export class ExpiryJob implements OnApplicationBootstrap, OnModuleDestroy {
     const cutoff = new Date(now.getTime() - PAYMENT_EXPIRY_MINUTES * 60_000);
     const ordersCancelled = await this.orders.cancelStale(cutoff);
     const paymentsExpired = await this.payments.expireStale(cutoff);
-    if (ordersCancelled || paymentsExpired) this.log.log(`expired ${ordersCancelled} orders, ${paymentsExpired} payments`);
-    return { ordersCancelled, paymentsExpired };
+    const paymentsReconciled = await this.payments.reconcile(new Date(now.getTime() - RECONCILE_AFTER_MINUTES * 60_000));
+    if (ordersCancelled || paymentsExpired || paymentsReconciled) {
+      this.log.log(`expired ${ordersCancelled} orders, ${paymentsExpired} payments; reconciled ${paymentsReconciled} payments`);
+    }
+    return { ordersCancelled, paymentsExpired, paymentsReconciled };
   }
 }

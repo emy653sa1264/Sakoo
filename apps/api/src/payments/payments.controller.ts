@@ -29,6 +29,7 @@ export class PaymentsController {
     const { trackId } = parse(CallbackQuery, query);
     const p = await this.payments.handleCallback(trackId);
     const qs = new URLSearchParams({ paymentId: p.id, status: p.status, purpose: p.purpose });
+    if (p.clubSlug) qs.set('club', p.clubSlug);
     res.redirect(302, `${env().WEB_ORIGIN}/payments/result?${qs}`);
   }
 
