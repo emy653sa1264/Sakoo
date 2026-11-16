@@ -102,26 +102,26 @@ function ProductDialog({ product, open, onClose }: { product?: AdminProductDto; 
           <DialogDescription className="text-ink-2">قیمت به تومان؛ اعداد فارسی یا انگلیسی پذیرفته می‌شوند.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
-          <Field label="عنوان" error={errors.title} className="sm:col-span-2">
+          <Field label="عنوان" required error={errors.title} className="sm:col-span-2">
             {(p) => <Input {...p} className="h-11" maxLength={120} value={d.title} onChange={(e) => set({ title: e.target.value })} />}
           </Field>
-          <Field label="نامک (آدرس)" error={errors.slug} hint="مثال: black-belt">
+          <Field label="نامک (آدرس)" required error={errors.slug} hint="مثال: black-belt">
             {(p) => <Input {...p} className="h-11 text-end" dir="ltr" maxLength={120} value={d.slug} onChange={(e) => set({ slug: e.target.value })} />}
           </Field>
-          <Field label="دسته" error={errors.category}>
+          <Field label="دسته" required error={errors.category}>
             {(p) => <Input {...p} className="h-11" maxLength={40} value={d.category} onChange={(e) => set({ category: e.target.value })} />}
           </Field>
-          <Field label="قیمت" error={errors.price}>
+          <Field label="قیمت" required error={errors.price}>
             {(p) => <MoneyInput {...p} className="h-11" value={d.price} onChange={(n) => set({ price: n })} />}
           </Field>
-          <Field label="موجودی انبار" error={errors.stock}>
+          <Field label="موجودی انبار" required error={errors.stock}>
             {(p) => <Input {...p} className="h-11 text-end" dir="ltr" inputMode="numeric" maxLength={9} value={faNum(d.stock)} onChange={(e) => set({ stock: e.target.value })} />}
           </Field>
           <Field label="توضیحات" optional className="sm:col-span-2">
             {(p) => <Textarea {...p} rows={4} maxLength={5000} value={d.description} onChange={(e) => set({ description: e.target.value })} />}
           </Field>
           <div className="space-y-2 sm:col-span-2">
-            <span className="block text-sm font-bold text-ink">تصاویر</span>
+            <span className="block text-sm font-bold text-ink">تصاویر <span className="ms-1 text-xs font-normal text-ink-2">(اختیاری)</span></span>
             <ImagesField value={d.imageFileIds} onChange={(ids) => set({ imageFileIds: ids })} />
           </div>
           <div className="flex items-center gap-3 sm:col-span-2">

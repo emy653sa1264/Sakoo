@@ -96,13 +96,13 @@ function PostDialog({ post, onClose }: { post?: AdminPostDto; onClose: () => voi
           <DialogDescription className="text-ink-2">متن با Markdown ساده: ## تیتر، - فهرست، **پررنگ**.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
-          <Field label="عنوان" error={errors.title} className="sm:col-span-2">
+          <Field label="عنوان" required error={errors.title} className="sm:col-span-2">
             {(p) => <Input {...p} className="h-11" maxLength={160} value={d.title} onChange={(e) => set({ title: e.target.value })} />}
           </Field>
-          <Field label="نامک (آدرس)" error={errors.slug} hint="مثال: split-12-weeks">
+          <Field label="نامک (آدرس)" required error={errors.slug} hint="مثال: split-12-weeks">
             {(p) => <Input {...p} className="h-11 text-end" dir="ltr" maxLength={120} value={d.slug} onChange={(e) => set({ slug: e.target.value })} />}
           </Field>
-          <Field label="دسته" error={errors.category}>
+          <Field label="دسته" required error={errors.category}>
             {(p) => <Input {...p} className="h-11" maxLength={40} value={d.category} onChange={(e) => set({ category: e.target.value })} />}
           </Field>
           <Field label="برچسب‌ها (با ویرگول جدا کنید)" optional error={errors.tags} className="sm:col-span-2">
@@ -111,11 +111,11 @@ function PostDialog({ post, onClose }: { post?: AdminPostDto; onClose: () => voi
           <Field label="خلاصه" optional className="sm:col-span-2">
             {(p) => <Textarea {...p} rows={2} maxLength={400} value={d.excerpt} onChange={(e) => set({ excerpt: e.target.value })} />}
           </Field>
-          <Field label="متن مقاله (Markdown)" error={errors.body} className="sm:col-span-2">
+          <Field label="متن مقاله (Markdown)" required error={errors.body} className="sm:col-span-2">
             {(p) => <Textarea {...p} rows={10} maxLength={100000} className="min-h-56" value={d.body} onChange={(e) => set({ body: e.target.value })} />}
           </Field>
           <div className="space-y-2">
-            <span className="block text-sm font-bold text-ink">کاور</span>
+            <span className="block text-sm font-bold text-ink">کاور <span className="ms-1 text-xs font-normal text-ink-2">(اختیاری)</span></span>
             <ImagesField value={d.cover} onChange={(ids) => set({ cover: ids.slice(-1) })} max={1} label="بارگذاری کاور" />
           </div>
           <div className="flex items-center gap-3 self-end">

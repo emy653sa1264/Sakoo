@@ -22,6 +22,7 @@ export interface SearchableSelectProps {
   id?: string;
   disabled?: boolean;
   invalid?: boolean;
+  required?: boolean;
   className?: string;
 }
 
@@ -37,6 +38,7 @@ export function SearchableSelect({
   id,
   disabled,
   invalid,
+  required,
   className,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
@@ -52,6 +54,7 @@ export function SearchableSelect({
           aria-expanded={open}
           aria-label={label ?? placeholder}
           aria-invalid={invalid || undefined}
+          aria-required={required || undefined}
           disabled={disabled}
           className={cn(
             'flex h-12 w-full items-center justify-between gap-2 rounded-control border border-line bg-white px-4 text-start text-base text-ink outline-none transition-colors',

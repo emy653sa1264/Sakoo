@@ -166,7 +166,7 @@ function FixForm({ app }: { app: ApplicationDto }) {
                 <div className="mt-4 space-y-5">
                   <InfoFields role={app.role} draft={draft} errors={errors} onChange={update} />
                   {app.role === 'student' && (
-                    <Field label="کد مربی" error={errors.coachCode}>
+                    <Field label="کد مربی" required error={errors.coachCode}>
                       {(p) => (
                         <Input
                           {...p}

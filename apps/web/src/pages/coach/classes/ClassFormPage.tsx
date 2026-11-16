@@ -18,6 +18,7 @@ import { WEEKDAYS } from '@/features/coach/labels';
 import { LoadError, Loading, PageHeader, Panel } from '@/features/coach/ui';
 import { faNum, parseFaNumber } from '@/lib/format';
 import { useDisciplines } from '@/lib/queries';
+import { REQUIRED_LABEL } from '@/components/common/RequiredMark';
 import { cn } from '@/lib/utils';
 
 interface FormState {
@@ -84,10 +85,24 @@ function validate(body: ClassInputBody): Errors {
   return errs;
 }
 
-function Field({ id, label, error, children, hint }: { id: string; label: string; error?: string; hint?: string; children: React.ReactNode }) {
+function Field({
+  id,
+  label,
+  error,
+  children,
+  hint,
+  required,
+}: {
+  id: string;
+  label: string;
+  error?: string;
+  hint?: string;
+  required?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div>
-      <label htmlFor={id} className="mb-2 block text-sm font-semibold text-ink">
+      <label htmlFor={id} className={cn('mb-2 block text-sm font-semibold text-ink', required && REQUIRED_LABEL)}>
         {label}
       </label>
       {children}
@@ -179,16 +194,17 @@ export default function ClassFormPage() {
         <Panel title="مشخصات کلاس">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <Field id="title" label="عنوان کلاس" error={errors.title}>
-                <Input id="title" value={f.title} onChange={(e) => set('title', e.target.value)} placeholder="مثلاً تکواندو نونهالان · گروه آ" {...aria('title')} />
+              <Field id="title" label="عنوان کلاس" required error={errors.title}>
+                <Input id="title" value={f.title} onChange={(e) => set('title', e.target.value)} placeholder="مثلاً تکواندو نونهالان · گروه آ" aria-required {...aria('title')} />
               </Field>
             </div>
-            <Field id="disciplineId" label="رشتهٔ ورزشی" error={errors.disciplineId}>
+            <Field id="disciplineId" label="رشتهٔ ورزشی" required error={errors.disciplineId}>
               <select
                 id="disciplineId"
                 value={f.disciplineId}
                 onChange={(e) => set('disciplineId', e.target.value)}
                 className="h-12 w-full rounded-control border border-line bg-white px-3 text-base text-ink outline-none focus-visible:border-primary"
+                aria-required
                 {...aria('disciplineId')}
               >
                 <option value="">انتخاب کنید</option>
@@ -268,11 +284,11 @@ export default function ClassFormPage() {
 
         <Panel title="ظرفیت و شهریه">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="capacity" label="ظرفیت" error={errors.capacity}>
-              <Input id="capacity" inputMode="numeric" value={f.capacity} onChange={(e) => set('capacity', e.target.value)} {...aria('capacity')} />
+            <Field id="capacity" label="ظرفیت" required error={errors.capacity}>
+              <Input id="capacity" inputMode="numeric" value={f.capacity} onChange={(e) => set('capacity', e.target.value)} aria-required {...aria('capacity')} />
             </Field>
-            <Field id="fee" label="شهریهٔ ماهانه (تومان)" error={errors.feeToman} hint="برای هر هنرجو در ماه">
-              <Input id="fee" inputMode="numeric" value={f.fee} onChange={(e) => set('fee', e.target.value)} placeholder="مثلاً ۱۸۰۰۰۰۰" {...aria('feeToman')} />
+            <Field id="fee" label="شهریهٔ ماهانه (تومان)" required error={errors.feeToman} hint="برای هر هنرجو در ماه">
+              <Input id="fee" inputMode="numeric" value={f.fee} onChange={(e) => set('fee', e.target.value)} placeholder="مثلاً ۱۸۰۰۰۰۰" aria-required {...aria('feeToman')} />
             </Field>
           </div>
         </Panel>

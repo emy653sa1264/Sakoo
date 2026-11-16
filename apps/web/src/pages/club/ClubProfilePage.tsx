@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { saveClubProfile, sportKeys, useClubProfile, type SportClubProfile, type SportClubProfileInput } from '@/features/sport-clubs/api';
 import { useCities, useDisciplines, useProvinces } from '@/lib/queries';
+import { REQUIRED_LABEL } from '@/components/common/RequiredMark';
 import { cn } from '@/lib/utils';
 
 const selectClass =
@@ -107,11 +108,11 @@ export default function ClubProfilePage() {
         </p>
       )}
       <form onSubmit={submit} noValidate className="max-w-[760px] space-y-5 rounded-card border border-line/70 bg-white p-5 shadow-card sm:p-7">
-        <Field label="نام باشگاه" error={err('name')}>
+        <Field label="نام باشگاه" required error={err('name')}>
           {(p) => <Input {...p} value={form.name} onChange={(e) => set('name', e.target.value)} maxLength={80} />}
         </Field>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="استان" error={err('provinceId')}>
+          <Field label="استان" required error={err('provinceId')}>
             {(p) => (
               <select
                 {...p}
@@ -128,7 +129,7 @@ export default function ClubProfilePage() {
               </select>
             )}
           </Field>
-          <Field label="شهر" error={err('cityId')}>
+          <Field label="شهر" required error={err('cityId')}>
             {(p) => (
               <select {...p} value={form.cityId} onChange={(e) => set('cityId', e.target.value)} disabled={!form.provinceId} className={selectClass}>
                 <option value="">انتخاب کنید</option>
@@ -142,7 +143,7 @@ export default function ClubProfilePage() {
           </Field>
         </div>
         <fieldset>
-          <legend className="text-sm font-bold text-ink">رشته‌های ورزشی</legend>
+          <legend className={cn('text-sm font-bold text-ink', REQUIRED_LABEL)}>رشته‌های ورزشی</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {disciplines.data?.map((d) => {
               const on = form.disciplines.includes(d.id);

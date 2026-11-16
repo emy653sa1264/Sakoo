@@ -171,14 +171,14 @@ function ClubForm({ club }: { club?: AdminProClub }) {
     <form onSubmit={submit} noValidate className="space-y-5">
       <AdminCard className="grid gap-4 p-4 sm:grid-cols-2 sm:p-6">
         <h2 className="text-base font-extrabold text-ink sm:col-span-2">مشخصات کلوب</h2>
-        <Field label="عنوان" error={errors.title} hint="مثال: کلوب ۱۸۰ درجه‌ای‌ها">
+        <Field label="عنوان" required error={errors.title} hint="مثال: کلوب ۱۸۰ درجه‌ای‌ها">
           {(p) => <Input {...p} className="h-11" maxLength={80} value={d.title} onChange={(e) => set({ title: e.target.value })} />}
         </Field>
         <Field label="عنوان انگلیسی" optional error={errors.englishTitle}>
           {(p) => <Input {...p} className="h-11 text-end" dir="ltr" maxLength={80} value={d.englishTitle} onChange={(e) => set({ englishTitle: e.target.value })} />}
         </Field>
         <Field
-          label="شناسهٔ نشانی (slug)"
+          label="شناسهٔ نشانی (slug)" required
           error={errors.slug}
           hint={
             <>
@@ -189,7 +189,7 @@ function ClubForm({ club }: { club?: AdminProClub }) {
           {(p) => <Input {...p} className="h-11 text-end" dir="ltr" maxLength={40} value={d.slug} onChange={(e) => set({ slug: toAsciiDigits(e.target.value).toLowerCase() })} />}
         </Field>
         <Field
-          label="پیشوند شمارهٔ گواهی"
+          label="پیشوند شمارهٔ گواهی" required
           error={errors.certificatePrefix}
           hint={
             prefixLocked ? (
@@ -213,16 +213,16 @@ function ClubForm({ club }: { club?: AdminProClub }) {
             />
           )}
         </Field>
-        <Field label="سطح (روی گواهی نوشته می‌شود)" error={errors.level} hint="مثال: اسپلیت کامل ۱۸۰ درجه" className="sm:col-span-2">
+        <Field label="سطح (روی گواهی نوشته می‌شود)" required error={errors.level} hint="مثال: اسپلیت کامل ۱۸۰ درجه" className="sm:col-span-2">
           {(p) => <Input {...p} className="h-11" maxLength={80} value={d.level} onChange={(e) => set({ level: e.target.value })} />}
         </Field>
-        <Field label="توضیحات" error={errors.description} className="sm:col-span-2">
+        <Field label="توضیحات" required error={errors.description} className="sm:col-span-2">
           {(p) => <Textarea {...p} rows={4} maxLength={2000} value={d.description} onChange={(e) => set({ description: e.target.value })} />}
         </Field>
-        <Field label="حق عضویت" error={errors.fee} hint="به تومان؛ برای کلوب رایگان ۰ بنویسید.">
+        <Field label="حق عضویت" required error={errors.fee} hint="به تومان؛ برای کلوب رایگان ۰ بنویسید.">
           {(p) => <MoneyInput {...p} className="h-11" value={d.fee} onChange={(n) => set({ fee: n })} />}
         </Field>
-        <Field label="مهلت داوری (روز)" error={errors.reviewDays} hint="از ۱ تا ۶۰ روز پس از ارسال ویدیو.">
+        <Field label="مهلت داوری (روز)" required error={errors.reviewDays} hint="از ۱ تا ۶۰ روز پس از ارسال ویدیو.">
           {(p) => <Input {...p} className="h-11 text-end" dir="ltr" inputMode="numeric" maxLength={3} value={faNum(d.reviewDays)} onChange={(e) => set({ reviewDays: e.target.value })} />}
         </Field>
       </AdminCard>

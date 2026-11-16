@@ -9,6 +9,7 @@ import { coachKeys, createProgram, fetchTemplates, type ProgramCreateBody } from
 import { LoadError, Loading, PageHeader } from '@/features/coach/ui';
 import { faInt, parseFaNumber } from '@/lib/format';
 import { useDisciplines } from '@/lib/queries';
+import { REQUIRED_LABEL } from '@/components/common/RequiredMark';
 import { cn } from '@/lib/utils';
 
 const BLANK = '__blank__';
@@ -129,17 +130,17 @@ export default function ProgramNewPage() {
       {picked === BLANK && (
         <div className="mt-4 grid gap-4 rounded-card border border-line/70 bg-white p-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label htmlFor="p-title" className="mb-2 block text-sm font-semibold text-ink">
+            <label htmlFor="p-title" className={cn('mb-2 block text-sm font-semibold text-ink', REQUIRED_LABEL)}>
               عنوان برنامه
             </label>
-            <Input id="p-title" value={blank.title} onChange={(e) => setBlank({ ...blank, title: e.target.value })} maxLength={80} />
+            <Input id="p-title" aria-required value={blank.title} onChange={(e) => setBlank({ ...blank, title: e.target.value })} maxLength={80} />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="p-disc" className="mb-2 block text-sm font-semibold text-ink">
+            <label htmlFor="p-disc" className={cn('mb-2 block text-sm font-semibold text-ink', REQUIRED_LABEL)}>
               رشتهٔ ورزشی
             </label>
             <select
-              id="p-disc"
+              id="p-disc" aria-required
               value={blank.disciplineId}
               onChange={(e) => setBlank({ ...blank, disciplineId: e.target.value })}
               className="h-12 w-full rounded-control border border-line bg-white px-3 text-base text-ink"
@@ -153,16 +154,16 @@ export default function ProgramNewPage() {
             </select>
           </div>
           <div>
-            <label htmlFor="p-weeks" className="mb-2 block text-sm font-semibold text-ink">
+            <label htmlFor="p-weeks" className={cn('mb-2 block text-sm font-semibold text-ink', REQUIRED_LABEL)}>
               طول دوره (هفته)
             </label>
-            <Input id="p-weeks" inputMode="numeric" value={blank.weeks} onChange={(e) => setBlank({ ...blank, weeks: e.target.value })} />
+            <Input id="p-weeks" aria-required inputMode="numeric" value={blank.weeks} onChange={(e) => setBlank({ ...blank, weeks: e.target.value })} />
           </div>
           <div>
-            <label htmlFor="p-spw" className="mb-2 block text-sm font-semibold text-ink">
+            <label htmlFor="p-spw" className={cn('mb-2 block text-sm font-semibold text-ink', REQUIRED_LABEL)}>
               جلسه در هفته
             </label>
-            <Input id="p-spw" inputMode="numeric" value={blank.sessionsPerWeek} onChange={(e) => setBlank({ ...blank, sessionsPerWeek: e.target.value })} />
+            <Input id="p-spw" aria-required inputMode="numeric" value={blank.sessionsPerWeek} onChange={(e) => setBlank({ ...blank, sessionsPerWeek: e.target.value })} />
           </div>
         </div>
       )}

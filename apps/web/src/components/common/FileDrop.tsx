@@ -2,6 +2,7 @@ import { AlertTriangle, Check, FileText, Loader2, Upload, X } from 'lucide-react
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import { ApiError, uploadFile, type StoredFileDto } from '@/lib/api';
 import { faFileSize } from '@/lib/format';
+import { REQUIRED_LABEL } from '@/components/common/RequiredMark';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 
@@ -10,6 +11,8 @@ export interface FileDropProps {
   /** e.g. `image/jpeg,image/png,application/pdf` */
   accept?: string;
   title: string;
+  /** Marks the drop zone as a required document (red asterisk after the title + `aria-required`). */
+  required?: boolean;
   hint?: string;
   onUploaded: (file: StoredFileDto) => void;
   onCleared?: () => void;
@@ -25,7 +28,7 @@ type State =
   | { phase: 'error'; name?: string; size?: number; message: string; preview?: string };
 
 /** Dashed drop zone + preview row with progress (board 01 «بارگذاری مدرک»). */
-export function FileDrop({ kind, accept, title, hint, onUploaded, onCleared, maxBytes, disabled, className }: FileDropProps) {
+export function FileDrop({ kind, accept, title, required, hint, onUploaded, onCleared, maxBytes, disabled, className }: FileDropProps) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<State>({ phase: 'idle' });
@@ -89,7 +92,7 @@ export function FileDrop({ kind, accept, title, hint, onUploaded, onCleared, max
         )}
       >
         <span className="min-w-0 flex-1">
-          <span className="block font-bold text-ink">{title}</span>
+          <span className={cn('block font-bold text-ink', required && REQUIRED_LABEL)}>{title}</span>
           {hint && <span className="mt-1 block text-[13px] text-ink-2">{hint}</span>}
         </span>
         <span className="grid size-12 shrink-0 place-items-center rounded-control bg-white text-primary shadow-sm">
@@ -102,6 +105,7 @@ export function FileDrop({ kind, accept, title, hint, onUploaded, onCleared, max
           accept={accept}
           disabled={disabled}
           aria-label={title}
+          aria-required={required || undefined}
           className="sr-only"
           onChange={(e) => void handle(e.target.files?.[0])}
         />

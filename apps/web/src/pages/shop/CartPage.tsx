@@ -109,18 +109,19 @@ function Checkout({ total }: { total: number }) {
     <form aria-label="اطلاعات ارسال و پرداخت" onSubmit={submit} noValidate className={cn(card, 'p-5 sm:p-6')}>
       <h2 className="text-lg font-extrabold text-ink">اطلاعات ارسال</h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <Field label="نام و نام خانوادگی گیرنده" error={errors.fullName}>
+        <Field label="نام و نام خانوادگی گیرنده" required error={errors.fullName}>
           {(p) => <Input {...p} className="h-12" maxLength={80} value={s.fullName} onChange={(e) => set({ fullName: e.target.value })} />}
         </Field>
-        <Field label="موبایل گیرنده" error={errors.mobile}>
+        <Field label="موبایل گیرنده" required error={errors.mobile}>
           {(p) => <Input {...p} className="h-12 text-end" dir="ltr" type="tel" inputMode="tel" maxLength={14} value={faNum(s.mobile)} onChange={(e) => set({ mobile: e.target.value })} />}
         </Field>
-        <Field label="استان" error={errors.provinceId}>
+        <Field label="استان" required error={errors.provinceId}>
           {(p) => (
             <SearchableSelect
               id={p.id}
               label="استان"
               invalid={!!errors.provinceId}
+              required
               options={opts(provinces.data)}
               value={s.provinceId || undefined}
               onChange={(v) => v !== s.provinceId && set({ provinceId: v, cityId: '' })}
@@ -129,12 +130,13 @@ function Checkout({ total }: { total: number }) {
             />
           )}
         </Field>
-        <Field label="شهر" error={errors.cityId}>
+        <Field label="شهر" required error={errors.cityId}>
           {(p) => (
             <SearchableSelect
               id={p.id}
               label="شهر"
               invalid={!!errors.cityId}
+              required
               disabled={!s.provinceId}
               options={opts(cities.data)}
               value={s.cityId || undefined}
@@ -144,10 +146,10 @@ function Checkout({ total }: { total: number }) {
             />
           )}
         </Field>
-        <Field label="نشانی کامل" error={errors.address} className="sm:col-span-2">
+        <Field label="نشانی کامل" required error={errors.address} className="sm:col-span-2">
           {(p) => <Textarea {...p} rows={3} maxLength={300} value={s.address} onChange={(e) => set({ address: e.target.value })} />}
         </Field>
-        <Field label="کد پستی" error={errors.postalCode}>
+        <Field label="کد پستی" required error={errors.postalCode}>
           {(p) => <Input {...p} className="h-12 text-end" dir="ltr" inputMode="numeric" maxLength={12} value={faNum(s.postalCode)} onChange={(e) => set({ postalCode: e.target.value })} />}
         </Field>
       </div>

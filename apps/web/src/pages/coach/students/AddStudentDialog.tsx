@@ -76,17 +76,17 @@ export function AddStudentDialog({ open, onClose }: { open: boolean; onClose: ()
         </DialogHeader>
         <form noValidate onSubmit={submit} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="نام" error={errors.firstName}>
+            <Field label="نام" required error={errors.firstName}>
               {(p) => <Input {...p} value={form.firstName} onChange={set('firstName')} autoFocus />}
             </Field>
-            <Field label="نام خانوادگی" error={errors.lastName}>
+            <Field label="نام خانوادگی" required error={errors.lastName}>
               {(p) => <Input {...p} value={form.lastName} onChange={set('lastName')} />}
             </Field>
           </div>
-          <Field label="شمارهٔ موبایل هنرجو" error={errors.mobile}>
+          <Field label="شمارهٔ موبایل هنرجو" required error={errors.mobile}>
             {(p) => <MobileInput {...p} value={form.mobile} onChange={set('mobile')} />}
           </Field>
-          <Field label="کد ملی" error={errors.nationalId}>
+          <Field label="کد ملی" required error={errors.nationalId}>
             {(p) => <Input {...p} dir="ltr" inputMode="numeric" value={form.nationalId} onChange={set('nationalId')} className="text-start" />}
           </Field>
           {formError && <p className="text-[13px] text-danger">{formError}</p>}

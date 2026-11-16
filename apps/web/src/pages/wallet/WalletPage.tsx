@@ -263,10 +263,10 @@ function WithdrawalCard() {
           مبلغ هنگام ثبت درخواست از موجودی کسر و نگه داشته می‌شود؛ اگر درخواست رد شود، به کیف پول برمی‌گردد.
         </p>
         <div className="mt-4 space-y-4">
-          <Field label="مبلغ برداشت" error={errors.amount} hint={`حداقل ${faMoney(WALLET_LIMITS.minWithdrawal)}`}>
+          <Field label="مبلغ برداشت" required error={errors.amount} hint={`حداقل ${faMoney(WALLET_LIMITS.minWithdrawal)}`}>
             {(p) => <MoneyInput {...p} value={amount} onChange={setAmount} />}
           </Field>
-          <Field label="شماره شبا" error={errors.sheba} hint="با IR شروع می‌شود و ۲۴ رقم دارد.">
+          <Field label="شماره شبا" required error={errors.sheba} hint="با IR شروع می‌شود و ۲۴ رقم دارد.">
             {(p) => (
               <Input
                 {...p}
@@ -282,7 +282,7 @@ function WithdrawalCard() {
               />
             )}
           </Field>
-          <Field label="نام صاحب حساب" error={errors.holder}>
+          <Field label="نام صاحب حساب" required error={errors.holder}>
             {(p) => <Input {...p} maxLength={80} value={holder} onChange={(e) => setHolder(e.target.value)} className="h-12" />}
           </Field>
         </div>
