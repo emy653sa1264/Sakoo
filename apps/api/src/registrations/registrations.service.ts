@@ -186,7 +186,8 @@ export class RegistrationsService {
       throw new AppException('INVALID_LOCATION', 'شهر انتخاب‌شده با استان مطابقت ندارد.', 422);
     }
     const disciplines: string[] = input.role === 'coach' ? input.disciplines : input.role === 'parent' ? [input.disciplineId] : [];
-    if (!disciplines.every((id) => this.ref.isValidDiscipline(id))) {
+    // A pending (suggested) sport is accepted only from the user who suggested it.
+    if (!disciplines.every((id) => this.ref.isValidDiscipline(id, user._id))) {
       throw new AppException('INVALID_DISCIPLINE', 'رشتهٔ ورزشی انتخاب‌شده معتبر نیست.', 422);
     }
     await this.files.assertOwned(fileIdsOf(d), user._id);

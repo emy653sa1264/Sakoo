@@ -35,6 +35,10 @@ export interface AdminListQuery {
 
 const HOUR = 3_600_000;
 
+/** Sport ids an application refers to (coach: up to three; parent: one). */
+const disciplineIdsOf = (d: Record<string, unknown>): string[] =>
+  (d.disciplines as string[] | undefined) ?? (d.disciplineId ? [d.disciplineId as string] : []);
+
 @Injectable()
 export class AdminRegistrationsService {
   constructor(
@@ -149,8 +153,8 @@ export class AdminRegistrationsService {
       mobile: owner?.mobile,
       provinceName: d.provinceId ? this.ref.provinceName(d.provinceId) : undefined,
       cityName: d.cityId ? this.ref.cityName(d.cityId) : undefined,
-      disciplineNames: ((d.disciplines as string[] | undefined) ?? (d.disciplineId ? [d.disciplineId] : [])).map(
-        (x) => this.ref.disciplineName(x) ?? x,
+      disciplineNames: disciplineIdsOf(d).map(
+        (x) => `${this.ref.disciplineName(x) ?? x}${this.ref.isPendingDiscipline(x) ? ' (پیشنهاد جدید)' : ''}`,
       ),
       files: files.map(toFileDto),
     };
@@ -167,6 +171,8 @@ export class AdminRegistrationsService {
       } else {
         await this.users.addOrUpdateRole(app.userId, { role: app.role, status: 'approved', applicationId: app._id });
       }
+      // Sports the applicant suggested become public once their application is approved.
+      await this.ref.approveDisciplines(disciplineIdsOf(app.data as Record<string, unknown>));
     } catch (e) {
       await this.revert(app, before);
       throw e;
