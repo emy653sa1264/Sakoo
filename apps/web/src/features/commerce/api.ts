@@ -231,7 +231,7 @@ export interface PostInput {
   slug: string;
   excerpt: string;
   body: string;
-  coverFileId: string | null;
+  coverFileId?: string | null;
   category: string;
   tags: string[];
   published: boolean;
