@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, OnModuleInit } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ProClub, ProClubSchema } from './pro-club.schema.js';
 import { ClubMembership, ClubMembershipSchema } from './membership.schema.js';
@@ -6,10 +6,12 @@ import { Certificate, CertificateSchema, Counter, CounterSchema } from './certif
 import { ProClubsService } from './pro-clubs.service.js';
 import { MembershipsService } from './memberships.service.js';
 import { CertificatesService } from './certificates.service.js';
-import { CLUB_PAYMENT_GATEWAY, MockClubPaymentGateway } from './club-payment.gateway.js';
 import { AdminProClubsController, CertificatesController, ProClubsController } from './pro-clubs.controller.js';
 import { FilesModule } from '../files/files.controller.js';
 import { UsersModule } from '../users/users.module.js';
+import { PaymentsModule } from '../payments/payments.module.js';
+import { PaymentsService } from '../payments/payments.service.js';
+import { WalletModule } from '../wallet/wallet.module.js';
 
 /** Professional clubs (کلوب حرفه‌ای‌ها): catalog, membership → payment → video → review → certificate → public verify. */
 @Module({
@@ -22,9 +24,20 @@ import { UsersModule } from '../users/users.module.js';
     ]),
     FilesModule,
     UsersModule,
+    PaymentsModule,
+    WalletModule,
   ],
-  providers: [ProClubsService, MembershipsService, CertificatesService, { provide: CLUB_PAYMENT_GATEWAY, useClass: MockClubPaymentGateway }],
+  providers: [ProClubsService, MembershipsService, CertificatesService],
   controllers: [ProClubsController, AdminProClubsController, CertificatesController],
   exports: [ProClubsService, MembershipsService, CertificatesService],
 })
-export class ProClubsModule {}
+export class ProClubsModule implements OnModuleInit {
+  constructor(
+    private readonly memberships: MembershipsService,
+    private readonly payments: PaymentsService,
+  ) {}
+
+  onModuleInit() {
+    this.payments.registerHandler('club_fee', (p) => this.memberships.onPaymentPaid(p));
+  }
+}

@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type Model, Types, isValidObjectId } from 'mongoose';
 import type { WithdrawalStatus } from '@seko/shared';
 import { Withdrawal, WithdrawalDocument } from './withdrawal.schema.js';
 import { WalletService } from './wallet.service.js';
 import { AppException } from '../common/errors.js';
+import { DomainEvents, type WithdrawalDecidedEvent } from '../notifications/domain-events.js';
 import type { UserDocument } from '../users/user.schema.js';
 
 const notFound = () => new AppException('WITHDRAWAL_NOT_FOUND', 'درخواست برداشت یافت نشد.', 404);
@@ -15,6 +17,7 @@ export class WithdrawalsService {
   constructor(
     @InjectModel(Withdrawal.name) private readonly withdrawals: Model<Withdrawal>,
     private readonly wallet: WalletService,
+    private readonly events: EventEmitter2,
   ) {}
 
   /**
@@ -80,7 +83,11 @@ export class WithdrawalsService {
       { $set: { status, decidedAt: new Date(), decidedBy: admin._id, ...extra } },
       { returnDocument: 'after' },
     );
-    if (w) return w;
+    if (w) {
+      const e: WithdrawalDecidedEvent = { withdrawalId: w.id, userId: String(w.userId), status, amount: w.amount, note: w.adminNote };
+      this.events.emit(DomainEvents.WithdrawalDecided, e);
+      return w;
+    }
     if (!(await this.withdrawals.exists({ _id: id }))) throw notFound();
     throw decided();
   }

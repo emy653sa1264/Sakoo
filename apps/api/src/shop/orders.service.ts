@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type Connection, type Model, Types, isValidObjectId } from 'mongoose';
 import type { OrderStatus } from '@seko/shared';
 import { Order, OrderDocument, Shipping } from './shop.schema.js';
@@ -8,6 +9,7 @@ import { WalletService } from '../wallet/wallet.service.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import type { PaymentDocument } from '../payments/payment.schema.js';
 import { AppException } from '../common/errors.js';
+import { DomainEvents, type OrderStatusChangedEvent } from '../notifications/domain-events.js';
 import type { UserDocument } from '../users/user.schema.js';
 
 export type PayWith = 'wallet' | 'gateway';
@@ -39,6 +41,7 @@ export class OrdersService {
     private readonly products: ProductsService,
     private readonly wallet: WalletService,
     private readonly payments: PaymentsService,
+    private readonly events: EventEmitter2,
   ) {}
 
   private async nextNumber(): Promise<string> {
@@ -174,7 +177,15 @@ export class OrdersService {
   }
 
   /** from → cancelled; refunds a paid order to the wallet and puts the stock back (each at most once). */
-  private async cancel(order: OrderDocument, from: OrderStatus, by: Types.ObjectId) {
+  /** Cancels (and restocks) orders still waiting for payment since before `cutoff`. Returns how many. */
+  async cancelStale(cutoff: Date): Promise<number> {
+    const stale = await this.orders.find({ status: 'pending_payment', createdAt: { $lt: cutoff } }).limit(500);
+    let n = 0;
+    for (const o of stale) if (await this.cancel(o, 'pending_payment')) n++;
+    return n;
+  }
+
+  private async cancel(order: OrderDocument, from: OrderStatus, by?: Types.ObjectId) {
     const cancelled = await this.transition(order._id, from, 'cancelled', by);
     if (!cancelled) return null;
     if (from !== 'pending_payment') await this.refund(cancelled, `order-refund:${order.id}`, cancelled.userId);
@@ -193,12 +204,17 @@ export class OrdersService {
   }
 
   /** Conditional status change: only applies if the order is still in `from` (one winner under concurrency). */
-  private transition(id: Types.ObjectId, from: OrderStatus, to: OrderStatus, by?: Types.ObjectId, extra: Partial<Order> = {}) {
-    return this.orders.findOneAndUpdate(
+  private async transition(id: Types.ObjectId, from: OrderStatus, to: OrderStatus, by?: Types.ObjectId, extra: Partial<Order> = {}) {
+    const o = await this.orders.findOneAndUpdate(
       { _id: id, status: from },
       { $set: { status: to, ...extra }, $push: { history: { status: to, at: new Date(), ...(by ? { by } : {}) } } },
       { returnDocument: 'after' },
     );
+    if (o) {
+      const e: OrderStatusChangedEvent = { orderId: o.id, number: o.number, userId: String(o.userId), status: to };
+      this.events.emit(DomainEvents.OrderStatusChanged, e);
+    }
+    return o;
   }
 
   async findOwned(user: UserDocument, id: string) {

@@ -22,9 +22,16 @@ export class UsersService {
   async create(input: { mobile: string; password?: string; firstName?: string; lastName?: string }): Promise<UserDocument> {
     const mobile = normalizeMobile(input.mobile);
     if (!mobile) throw new AppException('VALIDATION_ERROR', 'شماره موبایل معتبر نیست.', 400);
-    if (await this.users.exists({ mobile })) throw new AppException('MOBILE_TAKEN', 'این شماره قبلاً ثبت شده است.', 409);
+    const taken = () => new AppException('MOBILE_TAKEN', 'این شماره قبلاً ثبت شده است.', 409);
+    if (await this.users.exists({ mobile })) throw taken();
     const passwordHash = input.password ? await hash(input.password) : undefined;
-    return this.users.create({ mobile, passwordHash, firstName: input.firstName, lastName: input.lastName, roles: [] });
+    try {
+      return await this.users.create({ mobile, passwordHash, firstName: input.firstName, lastName: input.lastName, roles: [] });
+    } catch (e) {
+      // A concurrent create (e.g. the same signupToken submitted twice) won the unique index on mobile.
+      if ((e as { code?: number }).code === 11000) throw taken();
+      throw e;
+    }
   }
 
   private dummyHash?: Promise<string>;

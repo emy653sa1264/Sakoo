@@ -91,6 +91,13 @@ export class FilesService {
     return file;
   }
 
+  /** A file anyone may fetch without a token (published photos only); 404 for everything else. */
+  async findPublic(id: string): Promise<StoredFileDocument> {
+    const file = isValidObjectId(id) ? await this.files.findOne({ _id: id, public: true }) : null;
+    if (!file) throw new AppException('FILE_NOT_FOUND', 'فایل یافت نشد.', 404);
+    return file;
+  }
+
   stream(file: StoredFileDocument) {
     return this.storage.get(file.key);
   }

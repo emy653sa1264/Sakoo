@@ -63,7 +63,8 @@ export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
 export const WithdrawalStatus = { Pending: 'pending', Approved: 'approved', Rejected: 'rejected' } as const;
 export type WithdrawalStatus = (typeof WithdrawalStatus)[keyof typeof WithdrawalStatus];
 
-export const PaymentStatus = { Pending: 'pending', Paid: 'paid', Failed: 'failed' } as const;
+/** `expired`: left pending past the expiry window; a late gateway callback is still verified and can make it paid. */
+export const PaymentStatus = { Pending: 'pending', Paid: 'paid', Failed: 'failed', Expired: 'expired' } as const;
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
 
 /** What a gateway payment is for; each purpose has one handler on the api. */

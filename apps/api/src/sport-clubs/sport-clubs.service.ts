@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type Model, Types, isValidObjectId } from 'mongoose';
 import { normalizePersianText, type SportClubProfileInput } from '@seko/shared';
 import { SportClub, SportClubDocument } from './sport-club.schema.js';
@@ -7,6 +8,7 @@ import { Application } from '../registrations/application.schema.js';
 import { User, UserDocument } from '../users/user.schema.js';
 import { ReferenceService } from '../reference/reference.service.js';
 import { AppException } from '../common/errors.js';
+import { DomainEvents, type CoachInvitedEvent } from '../notifications/domain-events.js';
 
 const profileNotFound = () => new AppException('CLUB_PROFILE_NOT_FOUND', 'هنوز مشخصات باشگاه ثبت نشده است.', 404);
 const clubNotFound = () => new AppException('CLUB_NOT_FOUND', 'باشگاه یافت نشد.', 404);
@@ -27,6 +29,7 @@ export class SportClubsService {
     @InjectModel(Application.name) private readonly applications: Model<Application>,
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly ref: ReferenceService,
+    private readonly events: EventEmitter2,
   ) {}
 
   // ── club manager ───────────────────────────────────────────────────────
@@ -75,6 +78,8 @@ export class SportClubsService {
       { $push: { pendingCoachIds: coach._id } },
     );
     if (!res.matchedCount) throw new AppException('COACH_ALREADY_IN_CLUB', 'این مربی قبلاً به باشگاه اضافه شده است.', 409);
+    const invited: CoachInvitedEvent = { clubId: club.id as string, clubName: club.name, coachId: coach.id as string };
+    this.events.emit(DomainEvents.CoachInvited, invited);
     const [row] = await this.coachRows({ coachIds: [], pendingCoachIds: [coach._id] });
     return row;
   }

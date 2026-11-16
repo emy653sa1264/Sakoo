@@ -18,6 +18,7 @@ import { SportClubsModule } from './sport-clubs/sport-clubs.module.js';
 import { WalletModule } from './wallet/wallet.module.js';
 import { ShopModule } from './shop/shop.module.js';
 import { BlogModule } from './blog/blog.module.js';
+import { TuitionModule } from './tuition/tuition.module.js';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { BlogModule } from './blog/blog.module.js';
     WalletModule,
     ShopModule,
     BlogModule,
+    TuitionModule,
   ],
   controllers: [HealthController, AdminPingController],
 })

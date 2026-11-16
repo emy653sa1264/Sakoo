@@ -9,6 +9,8 @@ import { rateOf } from './insights.service.js';
 import { SessionsService } from './sessions.service.js';
 import { nextMeeting } from './family.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { WalletEntry } from '../wallet/wallet.schema.js';
+import { TUITION_DUE_DAY, TuitionPayment, periodOf } from '../tuition/tuition.schema.js';
 import { JALALI_MONTHS, addDays, jalali, jalaliMonthStart, tehranDate, tehranInstant, weekStart } from './tehran.js';
 
 /** Weekly attendance goal shown on board 04 («بالای هدف ۸۵٪»). */
@@ -26,6 +28,8 @@ export class CoachDashboardService {
     @InjectModel(SkillProgress.name) private readonly progress: Model<SkillProgress>,
     @InjectModel(TrainingProgram.name) private readonly programs: Model<TrainingProgram>,
     @InjectModel(Application.name) private readonly applications: Model<Application>,
+    @InjectModel(WalletEntry.name) private readonly walletEntries: Model<WalletEntry>,
+    @InjectModel(TuitionPayment.name) private readonly tuition: Model<TuitionPayment>,
     private readonly roster: RosterService,
     private readonly sessionsService: SessionsService,
     private readonly notifications: NotificationsService,
@@ -74,7 +78,8 @@ export class CoachDashboardService {
     });
 
     const next = nextMeeting(classes, now);
-    const revenueMonthly = this.revenue(classes, today);
+    const [realRevenue, overdueTuition] = await Promise.all([this.realRevenue(coachId, today), this.overdue(coachId, classes, today)]);
+    const revenueMonthly = realRevenue ?? this.revenue(classes, today);
     const revenueNow = revenueMonthly.at(-1)!.toman;
     const revenuePrev = revenueMonthly.at(-2)!.toman;
 
@@ -100,12 +105,11 @@ export class CoachDashboardService {
           deltaVsLastMonth: thisMonth !== null && lastMonth !== null ? thisMonth - lastMonth : null,
         },
         revenue: {
-          estimated: true,
+          estimated: !realRevenue,
           toman: revenueNow,
           deltaPercent: revenuePrev ? Math.round(((revenueNow - revenuePrev) / revenuePrev) * 1000) / 10 : null,
         },
-        // Real invoices come with the finance/wallet track.
-        overdueTuition: { estimated: true, students: 0, toman: 0 },
+        overdueTuition,
       },
       attendanceWeekly: weekly,
       attendanceTarget: ATTENDANCE_TARGET,
@@ -172,6 +176,60 @@ export class CoachDashboardService {
         toman: classes.filter((c) => c.createdAt < endInstant).reduce((s, c) => s + c.feeToman * c.studentIds.length, 0),
       };
     });
+  }
+
+  /** Last 6 Jalali months of tuition actually received (wallet `tuition_income`), or null if the coach has none yet. */
+  private async realRevenue(coachId: Types.ObjectId, today: string) {
+    if (!(await this.walletEntries.exists({ userId: coachId, kind: 'tuition_income' }))) return null;
+    const months = Array.from({ length: 6 }, (_, i) => 5 - i).map((back) => {
+      const start = jalaliMonthStart(today, back);
+      const next = back === 0 ? jalaliMonthStart(addDays(start, 32)) : jalaliMonthStart(today, back - 1);
+      return { start, from: tehranInstant(start, '00:00'), to: tehranInstant(next, '00:00') };
+    });
+    const rows = await this.walletEntries
+      .find({ userId: coachId, kind: 'tuition_income', createdAt: { $gte: months[0].from, $lt: months[5].to } }, { amount: 1, createdAt: 1 })
+      .lean();
+    return months.map((m) => {
+      const j = jalali(m.start);
+      return {
+        year: j.y,
+        month: j.m,
+        monthName: JALALI_MONTHS[j.m - 1],
+        toman: rows.filter((r) => r.createdAt >= m.from && r.createdAt < m.to).reduce((s, r) => s + r.amount, 0),
+      };
+    });
+  }
+
+  /**
+   * Unpaid monthly fees: the fee for Jalali month M is due on day TUITION_DUE_DAY of M and overdue after it.
+   * Checks the previous and the current month, for students enrolled now in active classes that existed by the due date.
+   */
+  private async overdue(coachId: Types.ObjectId, classes: { _id: Types.ObjectId; feeToman: number; studentIds: Types.ObjectId[]; createdAt: Date }[], today: string) {
+    const periods = [1, 0]
+      .map((back) => {
+        const start = jalaliMonthStart(today, back);
+        const due = addDays(start, TUITION_DUE_DAY - 1);
+        return { period: periodOf(start), due, dueEnd: tehranInstant(addDays(due, 1), '00:00') };
+      })
+      .filter((p) => today > p.due);
+    if (!periods.length || !classes.length) return { estimated: false, students: 0, toman: 0 };
+    const paid = await this.tuition
+      .find({ coachId, status: 'paid', period: { $in: periods.map((p) => p.period) } }, { classId: 1, studentId: 1, period: 1 })
+      .lean();
+    const paidKeys = new Set(paid.map((d) => `${d.classId}:${d.studentId}:${d.period}`));
+    const owing = new Set<string>();
+    let toman = 0;
+    for (const p of periods) {
+      for (const c of classes) {
+        if (c.createdAt >= p.dueEnd) continue;
+        for (const s of c.studentIds) {
+          if (paidKeys.has(`${c._id}:${s}:${p.period}`)) continue;
+          owing.add(String(s));
+          toman += c.feeToman;
+        }
+      }
+    }
+    return { estimated: false, students: owing.size, toman };
   }
 
   private async nearBadge(coachId: Types.ObjectId, studentIds: Types.ObjectId[]) {
