@@ -88,7 +88,7 @@ export function SignupFlow() {
         </Button>
       }
     >
-      <Stepper steps={STEPS} current={step} variant="bar" className="mt-1" />
+      <Stepper steps={STEPS} current={step} variant="bar" doneTone="primary" className="mt-1" />
       <form id="signup-form" noValidate onSubmit={onSubmit} className="mt-6 space-y-5">
         {step === 0 && (
           <>

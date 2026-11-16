@@ -8,13 +8,15 @@ export interface StepperProps {
   current: number;
   /** `line` (board 01, desktop) or `bar` (board 03, compact mobile forms). */
   variant?: 'line' | 'bar';
+  /** Colour of completed bar segments: board 01 uses success, board 03 forms use primary. */
+  doneTone?: 'success' | 'primary';
   className?: string;
 }
 
 type StepState = 'done' | 'current' | 'upcoming';
 const stateOf = (i: number, current: number): StepState => (i < current ? 'done' : i === current ? 'current' : 'upcoming');
 
-export function Stepper({ steps, current, variant = 'line', className }: StepperProps) {
+export function Stepper({ steps, current, variant = 'line', doneTone = 'success', className }: StepperProps) {
   if (variant === 'bar') {
     return (
       <div className={cn('w-full', className)}>
@@ -27,7 +29,7 @@ export function Stepper({ steps, current, variant = 'line', className }: Stepper
                 data-state={st}
                 aria-current={st === 'current' ? 'step' : undefined}
                 aria-label={s}
-                className={cn('h-1.5 flex-1 rounded-pill', st === 'upcoming' ? 'bg-line' : st === 'done' ? 'bg-success' : 'bg-primary')}
+                className={cn('h-1.5 flex-1 rounded-pill', st === 'upcoming' ? 'bg-line' : st === 'done' && doneTone === 'success' ? 'bg-success' : 'bg-primary')}
               />
             );
           })}

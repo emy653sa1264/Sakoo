@@ -165,7 +165,7 @@ export function RegistrationWizard() {
       onBack={() => (index > 0 ? goTo(index - 1) : navigate('/'))}
       actions={actions}
     >
-      <Stepper steps={steps.map((s) => STEP_LABEL[s])} current={index} variant="bar" className="mt-1" />
+      <Stepper steps={steps.map((s) => STEP_LABEL[s])} current={index} variant="bar" doneTone="primary" className="mt-1" />
       <div className="mt-6">
         {step === 'role' && (
           <RoleStep

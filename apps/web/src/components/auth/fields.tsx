@@ -43,7 +43,7 @@ export function Field({
   );
 }
 
-/** Mobile input (LTR digits, phone icon). */
+/** Mobile input (LTR digits, phone icon on the left as on board 03). */
 export function MobileInput({ className, ...props }: ComponentProps<typeof Input>) {
   return (
     <div className="relative">
@@ -56,7 +56,7 @@ export function MobileInput({ className, ...props }: ComponentProps<typeof Input
         className={cn('ps-11 text-end', className)}
         {...props}
       />
-      <Smartphone className="pointer-events-none absolute start-4 top-1/2 size-4 -translate-y-1/2 text-ink-2" aria-hidden="true" />
+      <Smartphone className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-ink-2" aria-hidden="true" />
     </div>
   );
 }
@@ -71,7 +71,7 @@ export function PasswordInput({ className, ...props }: ComponentProps<typeof Inp
         type="button"
         onClick={() => setShown((s) => !s)}
         aria-label={shown ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'}
-        className="absolute start-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-control text-ink-2 hover:text-ink"
+        className="absolute left-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-control text-ink-2 hover:text-ink"
       >
         {shown ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
       </button>

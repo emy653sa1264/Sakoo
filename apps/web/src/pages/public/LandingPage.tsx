@@ -214,7 +214,7 @@ function Hero() {
 function HeroVisual() {
   return (
     <div aria-hidden="true" className="relative mx-auto w-full max-w-[460px] pb-16 lg:me-0 lg:ms-auto lg:pb-20">
-      <div className="relative z-10 ms-auto w-[86%] rounded-[28px] bg-white p-5 text-ink shadow-[0_30px_60px_-20px_rgba(0,0,0,0.5)]">
+      <div className="relative z-10 me-auto w-[86%] rounded-[28px] bg-white p-5 text-ink shadow-[0_30px_60px_-20px_rgba(0,0,0,0.5)]">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="size-11 rounded-full bg-gradient-to-b from-[#B9BEF8] to-[#7C86F0]" />
@@ -246,7 +246,7 @@ function HeroVisual() {
         </div>
       </div>
 
-      <div className="absolute top-10 left-0 z-20 hidden items-center gap-3 rounded-[18px] bg-white p-3 pe-4 text-ink shadow-card sm:flex">
+      <div className="absolute top-[92px] -left-4 z-20 hidden items-center gap-3 rounded-[18px] bg-white p-3 pe-4 text-ink shadow-card sm:flex">
         <span className="grid size-10 place-items-center rounded-control bg-primary-50 text-primary">
           <Award className="size-5" />
         </span>
