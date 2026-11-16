@@ -13,6 +13,8 @@ import { BadgesService } from './badges.service.js';
 import { CoachSessionsController } from './sessions.controller.js';
 import { ProgramsService } from './programs.service.js';
 import { TemplatesController, CoachProgramsController } from './programs.controller.js';
+import { ProgressService } from './progress.service.js';
+import { CoachProgressController } from './progress.controller.js';
 
 /** Coaching domain: classes, sessions/attendance, programs, progress, badges, student & parent views. */
 @Module({
@@ -21,8 +23,8 @@ import { TemplatesController, CoachProgramsController } from './programs.control
     UsersModule,
     NotificationsModule,
   ],
-  providers: [RosterService, InsightsService, ClassesService, SessionsService, BadgesService, ProgramsService],
-  controllers: [CoachClassesController, CoachSessionsController, TemplatesController, CoachProgramsController],
+  providers: [RosterService, InsightsService, ClassesService, SessionsService, BadgesService, ProgramsService, ProgressService],
+  controllers: [CoachClassesController, CoachSessionsController, TemplatesController, CoachProgramsController, CoachProgressController],
   exports: [RosterService, InsightsService],
 })
 export class TrainingModule {}
