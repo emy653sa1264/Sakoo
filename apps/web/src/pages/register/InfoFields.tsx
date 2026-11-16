@@ -1,0 +1,211 @@
+import { toAsciiDigits, type ApplicantRole } from '@seko/shared';
+import { Check, Search } from 'lucide-react';
+import { useState } from 'react';
+import { Field } from '@/components/auth/fields';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
+import { Input } from '@/components/ui/input';
+import { faNum } from '@/lib/format';
+import { useCities, useDisciplines, useProvinces, type NamedItem } from '@/lib/queries';
+import { FIELD_LABEL, INFO_FIELDS, RELATION_LABEL, type Draft } from '@/lib/registration';
+import { cn } from '@/lib/utils';
+
+export const MAX_DISCIPLINES = 3;
+const CHIPS_COLLAPSED = 5;
+
+const toOptions = (items: NamedItem[] | undefined) => (items ?? []).map((i) => ({ value: i.id, label: i.name }));
+
+export interface InfoFieldsProps {
+  role: ApplicantRole;
+  draft: Draft;
+  errors: Record<string, string>;
+  onChange: (patch: Partial<Draft>) => void;
+}
+
+/** Board 03 «اطلاعات پایه»: the non-file fields of a role's form. Shared by the wizard and the correction page. */
+export function InfoFields({ role, draft, errors, onChange }: InfoFieldsProps) {
+  const fields = new Set(INFO_FIELDS[role]);
+  const text = (name: 'firstName' | 'lastName' | 'studentName' | 'organizationName' | 'position', autoComplete?: string) => (
+    <Field label={FIELD_LABEL[name]} error={errors[name]}>
+      {(p) => <Input {...p} autoComplete={autoComplete} value={draft[name]} onChange={(e) => onChange({ [name]: e.target.value })} />}
+    </Field>
+  );
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3">
+        {text('firstName', 'given-name')}
+        {text('lastName', 'family-name')}
+      </div>
+      <Field label={FIELD_LABEL.nationalId} error={errors.nationalId}>
+        {(p) => (
+          <Input
+            {...p}
+            inputMode="numeric"
+            dir="ltr"
+            maxLength={10}
+            className="text-end"
+            value={faNum(draft.nationalId)}
+            onChange={(e) => onChange({ nationalId: toAsciiDigits(e.target.value).replace(/\D/g, '').slice(0, 10) })}
+          />
+        )}
+      </Field>
+
+      {fields.has('relation') && (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-bold text-ink">{FIELD_LABEL.relation}</legend>
+          <div className="grid grid-cols-2 gap-3">
+            {(Object.keys(RELATION_LABEL) as (keyof typeof RELATION_LABEL)[]).map((r) => (
+              <label
+                key={r}
+                className={cn(
+                  'flex h-12 cursor-pointer items-center justify-center gap-2 rounded-control border text-sm font-bold transition-colors',
+                  draft.relation === r ? 'border-primary bg-primary-50 text-primary' : 'border-line text-ink',
+                )}
+              >
+                <input type="radio" name="relation" className="sr-only" checked={draft.relation === r} onChange={() => onChange({ relation: r })} />
+                {RELATION_LABEL[r]}
+              </label>
+            ))}
+          </div>
+          {errors.relation && <p className="text-[13px] text-danger">{errors.relation}</p>}
+        </fieldset>
+      )}
+      {fields.has('studentName') && text('studentName')}
+      {fields.has('disciplineId') && <DisciplineSelect value={draft.disciplineId} error={errors.disciplineId} onChange={(v) => onChange({ disciplineId: v })} />}
+      {fields.has('organizationName') && text('organizationName', 'organization')}
+      {fields.has('position') && text('position', 'organization-title')}
+      {fields.has('disciplines') && (
+        <DisciplineChips value={draft.disciplines} error={errors.disciplines} onChange={(v) => onChange({ disciplines: v })} />
+      )}
+      {fields.has('provinceId') && (
+        <LocationFields
+          provinceId={draft.provinceId}
+          cityId={draft.cityId}
+          errors={errors}
+          onChange={onChange}
+        />
+      )}
+    </div>
+  );
+}
+
+function DisciplineSelect({ value, error, onChange }: { value: string; error?: string; onChange: (v: string) => void }) {
+  const { data } = useDisciplines();
+  return (
+    <Field label={FIELD_LABEL.disciplineId} error={error}>
+      {(p) => (
+        <SearchableSelect
+          id={p.id}
+          invalid={!!error}
+          label={FIELD_LABEL.disciplineId}
+          options={toOptions(data)}
+          value={value || undefined}
+          onChange={onChange}
+          placeholder="انتخاب رشته"
+          searchPlaceholder="جستجوی رشته"
+        />
+      )}
+    </Field>
+  );
+}
+
+/** Toggle chips, at most three (board 03). */
+function DisciplineChips({ value, error, onChange }: { value: string[]; error?: string; onChange: (v: string[]) => void }) {
+  const { data, isLoading } = useDisciplines();
+  const [expanded, setExpanded] = useState(false);
+  const all = data ?? [];
+  // Keep selected ones visible when collapsed.
+  const shown = expanded || all.length <= CHIPS_COLLAPSED + 1 ? all : all.filter((d, i) => i < CHIPS_COLLAPSED || value.includes(d.id));
+  const full = value.length >= MAX_DISCIPLINES;
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
+
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-sm font-bold text-ink">
+        {FIELD_LABEL.disciplines}
+        <span className="ms-1 text-xs font-normal text-ink-2">(تا {faNum(MAX_DISCIPLINES)} رشته)</span>
+      </legend>
+      <div className="flex flex-wrap gap-2">
+        {isLoading && <span className="text-sm text-ink-2">در حال بارگذاری…</span>}
+        {shown.map((d) => {
+          const on = value.includes(d.id);
+          return (
+            <button
+              key={d.id}
+              type="button"
+              aria-pressed={on}
+              disabled={!on && full}
+              onClick={() => toggle(d.id)}
+              className={cn(
+                'inline-flex h-10 items-center gap-1.5 rounded-control border px-3.5 text-sm font-bold transition-colors disabled:opacity-40',
+                on ? 'border-primary bg-primary-50 text-primary' : 'border-line bg-white text-ink hover:border-primary/40',
+              )}
+            >
+              {on && <Check className="size-3.5" aria-hidden="true" />}
+              {d.name}
+            </button>
+          );
+        })}
+        {shown.length < all.length && (
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="inline-flex h-10 items-center gap-1.5 rounded-control border border-line px-3.5 text-sm font-bold text-ink"
+          >
+            <Search className="size-3.5" aria-hidden="true" />
+            بیشتر
+          </button>
+        )}
+      </div>
+      {error && <p className="text-[13px] text-danger">{error}</p>}
+    </fieldset>
+  );
+}
+
+function LocationFields({
+  provinceId,
+  cityId,
+  errors,
+  onChange,
+}: {
+  provinceId: string;
+  cityId: string;
+  errors: Record<string, string>;
+  onChange: (patch: Partial<Draft>) => void;
+}) {
+  const provinces = useProvinces();
+  const cities = useCities(provinceId || undefined);
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <Field label={FIELD_LABEL.provinceId} error={errors.provinceId}>
+        {(p) => (
+          <SearchableSelect
+            id={p.id}
+            invalid={!!errors.provinceId}
+            label={FIELD_LABEL.provinceId}
+            options={toOptions(provinces.data)}
+            value={provinceId || undefined}
+            onChange={(v) => v !== provinceId && onChange({ provinceId: v, cityId: '' })}
+            placeholder="انتخاب استان"
+            searchPlaceholder="جستجوی استان"
+          />
+        )}
+      </Field>
+      <Field label={FIELD_LABEL.cityId} error={errors.cityId}>
+        {(p) => (
+          <SearchableSelect
+            id={p.id}
+            invalid={!!errors.cityId}
+            label={FIELD_LABEL.cityId}
+            options={toOptions(cities.data)}
+            value={cityId || undefined}
+            onChange={(v) => onChange({ cityId: v })}
+            placeholder={provinceId ? 'انتخاب شهر' : 'اول استان'}
+            searchPlaceholder="جستجوی شهر"
+            disabled={!provinceId}
+          />
+        )}
+      </Field>
+    </div>
+  );
+}

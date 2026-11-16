@@ -20,4 +20,12 @@ describe('Stepper', () => {
     expect(screen.getByText('قدم ۲ از ۴ · اطلاعات')).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'step');
   });
+
+  it('bar variant can colour completed steps primary (board 03)', () => {
+    render(<Stepper steps={steps} current={2} variant="bar" doneTone="primary" />);
+    const items = screen.getAllByRole('listitem');
+    expect(items[0]).toHaveClass('bg-primary');
+    expect(items[0]).not.toHaveClass('bg-success');
+    expect(items[3]).toHaveClass('bg-line');
+  });
 });
