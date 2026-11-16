@@ -31,10 +31,21 @@ describe('otp', () => {
     expect(r.body.code).toBe('INVALID_SIGNUP_TOKEN');
   });
 
-  it('signup request for an existing mobile → 409 MOBILE_TAKEN', async () => {
+  it('signup for an existing mobile: request looks normal, verify reports MOBILE_TAKEN', async () => {
     await createUser(t, M);
-    const r = await request('signup').expect(409);
+    await request('signup').expect(204);
+    const r = await verify(await devCode(), 'signup').expect(409);
     expect(r.body.code).toBe('MOBILE_TAKEN');
+  });
+
+  it('parallel wrong guesses cannot exceed 5 attempts', async () => {
+    await request('signup').expect(204);
+    const code = await devCode();
+    const wrong = code === '000000' ? '111111' : '000000';
+    const results = await Promise.all(Array.from({ length: 12 }, () => verify(wrong, 'signup')));
+    expect(results.filter((r) => r.body.code === 'OTP_INVALID').length).toBeLessThanOrEqual(5);
+    const r = await verify(code, 'signup').expect(429);
+    expect(r.body.code).toBe('OTP_LOCKED');
   });
 
   it('second request within 60s → 429 OTP_COOLDOWN', async () => {

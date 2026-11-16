@@ -69,6 +69,13 @@ describe('auth', () => {
     expect(res.body.code).toBe('LOGIN_LOCKED');
   });
 
+  it('parallel wrong passwords cannot exceed the lockout limit', async () => {
+    await createUser(t, '09124567890');
+    const results = await Promise.all(Array.from({ length: 16 }, () =>
+      t.http().post('/api/v1/auth/login').send({ mobile: '09124567890', password: 'wrong-pass' })));
+    expect(results.filter((r) => r.status === 401).length).toBeLessThanOrEqual(10);
+  });
+
   it('a successful login clears the failure counter', async () => {
     await createUser(t, '09124567890');
     for (let i = 0; i < 9; i++) {

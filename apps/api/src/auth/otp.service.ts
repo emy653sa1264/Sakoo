@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { randomInt } from 'node:crypto';
+import { randomInt, timingSafeEqual } from 'node:crypto';
 import { Redis } from 'ioredis';
 import { REDIS } from '../common/redis.module.js';
 import { SMS_PROVIDER, SmsProvider } from '../sms/sms.provider.js';
@@ -44,14 +44,16 @@ export class OtpService {
   async verify(mobile: string, purpose: OtpPurpose, code: string): Promise<void> {
     const key = `otp:${purpose}:${mobile}`;
     const attKey = `otp:att:${purpose}:${mobile}`;
-    const attempts = Number((await this.redis.get(attKey)) ?? 0);
-    if (attempts >= OTP_MAX_ATTEMPTS) {
+    // Count the attempt atomically *before* comparing, so parallel guesses cannot exceed the limit.
+    const [[, attempts]] = (await this.redis.multi().incr(attKey).expire(attKey, OTP_TTL_SECONDS).exec()) as [[null, number], unknown];
+    if (attempts > OTP_MAX_ATTEMPTS) {
       throw new AppException('OTP_LOCKED', 'تعداد تلاش‌ها بیش از حد بود. کد جدید بگیرید.', 429);
     }
     const stored = await this.redis.get(key);
     if (!stored) throw new AppException('OTP_EXPIRED', 'کد منقضی شده است. کد جدید بگیرید.', 400);
-    if (stored !== code) {
-      await this.redis.multi().incr(attKey).expire(attKey, OTP_TTL_SECONDS).exec();
+    const a = Buffer.from(stored);
+    const b = Buffer.from(code);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
       throw new AppException('OTP_INVALID', 'کد واردشده درست نیست.', 400);
     }
     await this.redis.del(key, attKey);

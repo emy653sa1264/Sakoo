@@ -31,14 +31,15 @@ export class AuthService {
 
   async loginWithPassword(mobile: string, password: string): Promise<Tokens> {
     const failKey = `login:fail:${mobile}`;
-    if (Number((await this.redis.get(failKey)) ?? 0) >= LOGIN_MAX_FAILURES) {
+    // Reserve an attempt atomically before verifying; refunded on success.
+    const [[, attempts]] = (await this.redis.multi().incr(failKey).expire(failKey, LOGIN_LOCK_SECONDS).exec()) as [[null, number], unknown];
+    if (attempts > LOGIN_MAX_FAILURES) {
       throw new AppException('LOGIN_LOCKED', 'به دلیل تلاش‌های ناموفق، ورود با رمز تا ۱۵ دقیقه بسته است. با رمز یکبار مصرف وارد شوید.', 429);
     }
     const user = await this.users.findByMobile(mobile);
     // Unknown mobiles still pay for one hash verification so timing does not reveal account existence.
     const ok = user ? await this.users.verifyPassword(user, password) : await this.users.dummyVerify(password);
     if (!user || !ok) {
-      await this.redis.multi().incr(failKey).expire(failKey, LOGIN_LOCK_SECONDS).exec();
       throw new AppException('INVALID_CREDENTIALS', 'شماره موبایل یا رمز عبور اشتباه است.', 401);
     }
     await this.redis.del(failKey);

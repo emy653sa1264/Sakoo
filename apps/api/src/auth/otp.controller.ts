@@ -33,9 +33,9 @@ export class OtpController {
   @HttpCode(204)
   async request(@Body() body: unknown) {
     const { mobile, purpose } = parse(RequestBody, body);
-    const exists = !!(await this.users.findByMobile(mobile));
-    if (purpose === 'signup' && exists) throw new AppException('MOBILE_TAKEN', 'این شماره قبلاً ثبت شده است. وارد شوید.', 409);
-    if (purpose === 'login' && !exists) return; // no account enumeration
+    // Same response whether or not the number has an account (no enumeration).
+    // Signup conflicts are reported only after the caller proves they own the number (see verify).
+    if (purpose === 'login' && !(await this.users.findByMobile(mobile))) return;
     await this.otp.send(mobile, purpose);
   }
 
@@ -45,6 +45,9 @@ export class OtpController {
     const { mobile, purpose, code } = parse(VerifyBody, body);
     await this.otp.verify(mobile, purpose, code);
     if (purpose === 'signup') {
+      if (await this.users.findByMobile(mobile)) {
+        throw new AppException('MOBILE_TAKEN', 'این شماره قبلاً ثبت شده است. وارد شوید.', 409);
+      }
       const signupToken = await this.jwt.signAsync(
         { mobile, typ: 'signup' },
         { secret: env().JWT_ACCESS_SECRET, expiresIn: SIGNUP_TOKEN_TTL_SECONDS },
