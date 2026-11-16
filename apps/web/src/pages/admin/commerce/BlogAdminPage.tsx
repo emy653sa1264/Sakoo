@@ -1,5 +1,5 @@
 import { normalizePersianText, slugSchema } from '@seko/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, FileText, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -22,7 +22,7 @@ import {
 import { Pill } from '@/features/commerce/ui';
 import { faDate } from '@/lib/format';
 import { ImagesField, Switch } from './ImagesField';
-import { AdminCard, AdminSearch, ConfirmDialog, errText, tableCls, Thumb } from './parts';
+import { AdminCard, AdminSearch, ConfirmDialog, errText, LoadMore, tableCls, Thumb, usePagedList } from './parts';
 
 interface Draft {
   title: string;
@@ -146,7 +146,7 @@ function PostDialog({ post, onClose }: { post?: AdminPostDto; onClose: () => voi
 export default function BlogAdminPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
-  const q = useQuery({ queryKey: adminCommerceKeys.posts(search), queryFn: () => adminFetchPosts(search || undefined), placeholderData: (p) => p });
+  const q = usePagedList(adminCommerceKeys.posts(search), (page) => adminFetchPosts(search || undefined, page));
   const [editing, setEditing] = useState<AdminPostDto | 'new'>();
   const [deleting, setDeleting] = useState<AdminPostDto>();
   const refresh = () => {
@@ -236,6 +236,7 @@ export default function BlogAdminPage() {
             </tbody>
           </table>
         )}
+        <LoadMore list={q} />
       </AdminCard>
       {toggle.error && <p className="text-[13px] text-danger">{errText(toggle.error)}</p>}
       {editing && <PostDialog key={editing === 'new' ? 'new' : editing.id} post={editing === 'new' ? undefined : editing} onClose={() => setEditing(undefined)} />}

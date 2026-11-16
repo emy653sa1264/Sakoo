@@ -25,7 +25,7 @@ import { groupDigits } from '@/features/commerce/money';
 import { WithdrawalStatusBadge } from '@/features/commerce/ui';
 import { faDate, faMoney, faNum, faTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { AdminCard, AdminSearch, ConfirmDialog, errText, FilterSelect, TabBar, tableCls, useTab } from './parts';
+import { AdminCard, AdminSearch, ConfirmDialog, errText, FilterSelect, LoadMore, TabBar, tableCls, usePagedList, useTab } from './parts';
 
 const who = (u?: UserSummary) => u?.name ?? (u ? faNum(u.mobile) : '—');
 const sheba = (s: string) => faNum(s.replace(/(.{4})/g, '$1 ').trim());
@@ -53,7 +53,7 @@ const STATUS_TABS: { v: WithdrawalStatus | 'all'; label: string }[] = [
 function Requests() {
   const qc = useQueryClient();
   const [status, setStatus] = useState<WithdrawalStatus | 'all'>('pending');
-  const q = useQuery({ queryKey: adminCommerceKeys.withdrawals(status), queryFn: () => adminFetchWithdrawals(status === 'all' ? undefined : status) });
+  const q = usePagedList(adminCommerceKeys.withdrawals(status), (page) => adminFetchWithdrawals(status === 'all' ? undefined : status, page));
   const [approve, setApprove] = useState<AdminWithdrawalDto>();
   const [reject, setReject] = useState<AdminWithdrawalDto>();
   const [bankRef, setBankRef] = useState('');
@@ -149,6 +149,7 @@ function Requests() {
             </tbody>
           </table>
         )}
+        <LoadMore list={q} />
       </AdminCard>
 
       <ConfirmDialog
@@ -216,15 +217,16 @@ function EntryList({ items }: { items: (WalletEntryDto & { user?: UserSummary })
 }
 
 function UserLedgerDialog({ userId, onClose }: { userId?: string; onClose: () => void }) {
-  const q = useQuery({ queryKey: adminCommerceKeys.userLedger(userId ?? ''), queryFn: () => adminFetchUserLedger(userId!), enabled: !!userId });
+  const q = usePagedList(adminCommerceKeys.userLedger(userId ?? ''), (page) => adminFetchUserLedger(userId!, page), !!userId);
   return (
     <Dialog open={!!userId} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-lg font-extrabold text-ink">دفتر کیف پول {q.data?.user ? who(q.data.user) : ''}</DialogTitle>
-          <DialogDescription className="text-ink-2">{q.data ? `موجودی فعلی: ${faMoney(q.data.balance)}` : 'در حال دریافت…'}</DialogDescription>
+          <DialogTitle className="text-lg font-extrabold text-ink">دفتر کیف پول {q.data?.first.user ? who(q.data.first.user) : ''}</DialogTitle>
+          <DialogDescription className="text-ink-2">{q.data ? `موجودی فعلی: ${faMoney(q.data.first.balance)}` : 'در حال دریافت…'}</DialogDescription>
         </DialogHeader>
         {q.isLoading ? <Loading /> : q.data?.items.length ? <EntryList items={q.data.items} /> : <p className="text-sm text-ink-2">تراکنشی ثبت نشده است.</p>}
+        <LoadMore list={q} />
       </DialogContent>
     </Dialog>
   );

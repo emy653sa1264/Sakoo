@@ -1,9 +1,12 @@
-import { ImageOff, Loader2, Search } from 'lucide-react';
+import { keepPreviousData, useInfiniteQuery, type InfiniteData, type QueryKey } from '@tanstack/react-query';
+import { ChevronDown, ImageOff, Loader2, Search } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useFileBlob } from '@/features/admin/useFileBlob';
+import type { Page } from '@/features/commerce/api';
+import { faInt } from '@/lib/format';
 import { normalizeSearch } from '@/lib/search';
 import { cn } from '@/lib/utils';
 
@@ -162,3 +165,36 @@ export function Thumb({ fileId, className }: { fileId?: string; className?: stri
 }
 
 export const errText = (e: unknown) => (e instanceof Error ? e.message : 'خطای غیرمنتظره‌ای رخ داد.');
+
+/**
+ * An admin list that loads page after page («نمایش بیشتر»). `data` is the rows loaded so far plus the server total,
+ * so callers keep the `q.data.items` shape they had with a single-page `useQuery`.
+ */
+export function usePagedList<P extends Page<unknown>>(queryKey: QueryKey, fetchPage: (page: number) => Promise<P>, enabled = true) {
+  type Item = P extends Page<infer T> ? T : never;
+  const q = useInfiniteQuery<P, Error, InfiniteData<P, number>, QueryKey, number>({
+    queryKey,
+    queryFn: ({ pageParam }) => fetchPage(pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.page && last.limit && last.page * last.limit < last.total ? last.page + 1 : undefined),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+  const data = q.data ? { items: q.data.pages.flatMap((p) => p.items as Item[]), total: q.data.pages[0]?.total ?? 0, first: q.data.pages[0] } : undefined;
+  return { ...q, data };
+}
+
+export function LoadMore({ list, className }: { list: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown; data?: { items: unknown[]; total: number } }; className?: string }) {
+  if (!list.hasNextPage || !list.data) return null;
+  return (
+    <div className={cn('flex justify-center border-t border-line p-3', className)}>
+      <Button variant="outline" size="sm" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
+        {list.isFetchingNextPage ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+        نمایش بیشتر
+        <span className="text-ink-2">
+          ({faInt(list.data.items.length)} از {faInt(list.data.total)})
+        </span>
+      </Button>
+    </div>
+  );
+}

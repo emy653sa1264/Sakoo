@@ -23,13 +23,13 @@ describe('admin badges and overview copy', () => {
     mockApi(statsRoute({ approvedToday: 3, avgReviewMinutes: 0, reviewedThisWeek: 3 }), () => json(200, { items: [], total: 0 }));
     renderWithProviders(<AdminStats />);
     const kpis = screen.getByRole('region', { name: 'آمار بررسی' });
-    expect(await within(kpis).findByText('میانگین بررسی این هفته کمتر از ۱ دقیقه')).toBeInTheDocument();
+    expect(await within(kpis).findByText('میانگین بررسی کمتر از ۱ دقیقه')).toBeInTheDocument();
     expect(within(kpis).queryByText(/هنوز بررسی‌ای/)).not.toBeInTheDocument();
   });
 
-  it('names the weekly average explicitly', async () => {
+  it('keeps the board copy for the weekly average', async () => {
     mockApi(statsRoute({ approvedToday: 0, avgReviewMinutes: 4, reviewedThisWeek: 9 }), () => json(200, { items: [], total: 0 }));
     renderWithProviders(<AdminStats />);
-    expect(await screen.findByText('میانگین بررسی این هفته ۴ دقیقه')).toBeInTheDocument();
+    expect(await screen.findByText('میانگین بررسی ۴ دقیقه')).toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { normalizePersianText, OrderStatus, OrderStatusLabels, slugSchema } from '@seko/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Loader2, PackageOpen, Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Field } from '@/components/auth/fields';
@@ -28,7 +28,7 @@ import { faDate, faInt, faMoney, faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { OrderTimeline, ShippingBlock } from '@/pages/shop/OrderPage';
 import { ImagesField, Switch } from './ImagesField';
-import { AdminCard, AdminSearch, ConfirmDialog, errText, FilterSelect, TabBar, tableCls, Thumb, useTab } from './parts';
+import { AdminCard, AdminSearch, ConfirmDialog, errText, FilterSelect, LoadMore, TabBar, tableCls, Thumb, usePagedList, useTab } from './parts';
 
 /* ---------- product form ---------- */
 
@@ -151,7 +151,7 @@ function ProductDialog({ product, open, onClose }: { product?: AdminProductDto; 
 function Products() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
-  const q = useQuery({ queryKey: adminCommerceKeys.products(search), queryFn: () => adminFetchProducts(search || undefined), placeholderData: (p) => p });
+  const q = usePagedList(adminCommerceKeys.products(search), (page) => adminFetchProducts(search || undefined, page));
   const [editing, setEditing] = useState<AdminProductDto | 'new'>();
   const [deleting, setDeleting] = useState<AdminProductDto>();
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin', 'shop', 'products'] });
@@ -217,6 +217,7 @@ function Products() {
             </tbody>
           </table>
         )}
+        <LoadMore list={q} />
       </AdminCard>
       {editing && <ProductDialog key={editing === 'new' ? 'new' : editing.id} open product={editing === 'new' ? undefined : editing} onClose={() => setEditing(undefined)} />}
       <ConfirmDialog
@@ -326,7 +327,7 @@ function OrderRow({ o }: { o: AdminOrderDto }) {
 
 function Orders() {
   const [status, setStatus] = useState('');
-  const q = useQuery({ queryKey: adminCommerceKeys.orders(status), queryFn: () => adminFetchOrders((status || undefined) as OrderStatus | undefined) });
+  const q = usePagedList(adminCommerceKeys.orders(status), (page) => adminFetchOrders((status || undefined) as OrderStatus | undefined, page));
   return (
     <>
       <FilterSelect label="وضعیت" value={status} onChange={setStatus} options={Object.values(OrderStatus).map((s) => ({ v: s, label: OrderStatusLabels[s] }))} />
@@ -342,6 +343,7 @@ function Orders() {
             ))}
           </ul>
         )}
+        <LoadMore list={q} />
       </AdminCard>
     </>
   );

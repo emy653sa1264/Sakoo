@@ -51,7 +51,7 @@ const reviewed = (s?: RegistrationStats) => (s?.reviewedThisWeek ?? 0) > 0 || (s
 /** The weekly average under «تأییدشدهٔ امروز»; says «no reviews» only when there really were none. */
 function reviewNote(s?: RegistrationStats): string {
   if (!reviewed(s)) return 'هنوز بررسی‌ای در این هفته ثبت نشده';
-  return s!.avgReviewMinutes >= 1 ? `میانگین بررسی این هفته ${faInt(s!.avgReviewMinutes)} دقیقه` : 'میانگین بررسی این هفته کمتر از ۱ دقیقه';
+  return s!.avgReviewMinutes >= 1 ? `میانگین بررسی ${faInt(s!.avgReviewMinutes)} دقیقه` : 'میانگین بررسی کمتر از ۱ دقیقه';
 }
 
 /** Board 06 KPI row: pending · approved today · awaiting correction · club-180 videos. */
