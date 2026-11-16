@@ -17,6 +17,8 @@ import { ProgressService } from './progress.service.js';
 import { CoachProgressController } from './progress.controller.js';
 import { FamilyService } from './family.service.js';
 import { StudentController, ParentController } from './family.controller.js';
+import { CoachDashboardService } from './dashboard.service.js';
+import { CoachDashboardController } from './dashboard.controller.js';
 
 /** Coaching domain: classes, sessions/attendance, programs, progress, badges, student & parent views. */
 @Module({
@@ -25,8 +27,8 @@ import { StudentController, ParentController } from './family.controller.js';
     UsersModule,
     NotificationsModule,
   ],
-  providers: [RosterService, InsightsService, ClassesService, SessionsService, BadgesService, ProgramsService, ProgressService, FamilyService],
-  controllers: [CoachClassesController, CoachSessionsController, TemplatesController, CoachProgramsController, CoachProgressController, StudentController, ParentController],
+  providers: [RosterService, InsightsService, ClassesService, SessionsService, BadgesService, ProgramsService, ProgressService, FamilyService, CoachDashboardService],
+  controllers: [CoachClassesController, CoachSessionsController, TemplatesController, CoachProgramsController, CoachProgressController, StudentController, ParentController, CoachDashboardController],
   exports: [RosterService, InsightsService],
 })
 export class TrainingModule {}
