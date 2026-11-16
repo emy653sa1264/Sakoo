@@ -20,6 +20,7 @@
     "@node-rs/argon2": "^2.2.2",
     "@seko/shared": "workspace:*",
     "cookie-parser": "^1.4.7",
+    "file-type": "^22.3.0",
     "ioredis": "^6.0.0",
     "mongoose": "^9.12.1",
     "multer": "^2.5.0",

@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { AdminPingController } from './admin/admin-ping.controller.js';
 import { SmsModule } from './sms/sms.provider.js';
 import { ReferenceModule } from './reference/reference.controller.js';
+import { FilesModule } from './files/files.controller.js';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { ReferenceModule } from './reference/reference.controller.js';
     RedisModule,
     SmsModule,
     ReferenceModule,
+    FilesModule,
     UsersModule,
     AuthModule,
   ],
