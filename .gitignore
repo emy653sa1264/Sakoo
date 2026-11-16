@@ -5,3 +5,5 @@ uploads/
 .superpowers/
 coverage/
 *.log
+.uploads/
+*.tsbuildinfo
