@@ -145,9 +145,8 @@ function NextClassCard({ d, className }: { d: CoachDashboard; className?: string
       )}
       <div className="mt-auto flex gap-3 pt-6">
         <Button
-          variant="secondary"
           size="lg"
-          className="flex-1 text-navy disabled:bg-white/70 disabled:text-navy/60"
+          className="flex-1 bg-white text-navy shadow-none hover:bg-white/90 disabled:bg-white/70 disabled:text-navy/60"
           disabled={!isToday || start.isPending}
           onClick={() => start.mutate({ classId: n.classId, date: n.date })}
           title={isToday ? undefined : 'حضور و غیاب فقط در روز کلاس ثبت می‌شود'}
@@ -155,7 +154,7 @@ function NextClassCard({ d, className }: { d: CoachDashboard; className?: string
           <Check aria-hidden="true" />
           ثبت حضور و غیاب
         </Button>
-        <Button asChild size="lg" className="border-white/20 bg-white/10 text-white shadow-none hover:bg-white/15">
+        <Button asChild size="lg" className="border border-white/25 bg-transparent text-white shadow-none hover:bg-white/10">
           <Link to={`/coach/classes/${n.classId}`}>برنامهٔ جلسه</Link>
         </Button>
       </div>
@@ -283,15 +282,19 @@ function Kpis({ d, className }: { d: CoachDashboard; className?: string }) {
         icon={AlertTriangle}
         tone="bg-danger-50 text-danger"
         label="شهریهٔ معوق"
-        value={owed.estimated ? '—' : faNum(Math.round((owed.toman / 1_000_000) * 10) / 10)}
-        unit={owed.estimated ? undefined : 'میلیون تومان'}
+        value={owed.estimated ? '—' : faInt(owed.students)}
+        unit={owed.estimated ? undefined : owed.students > 0 ? `شاگرد · ${faNum(Math.round((owed.toman / 1_000_000) * 10) / 10)} میلیون` : 'شاگرد'}
         className="border-danger/30"
         foot={
-          owed.estimated
-            ? 'پس از فعال‌شدن صورت‌حساب شهریه نمایش داده می‌شود'
-            : owed.students > 0
-              ? `${faInt(owed.students)} هنرجو بدهکار`
-              : 'شهریهٔ معوقی ندارید'
+          owed.estimated ? (
+            'پس از فعال‌شدن صورت‌حساب شهریه نمایش داده می‌شود'
+          ) : owed.students > 0 ? (
+            <Link to="/coach/students" className="hover:underline">
+              پیگیری شاگردان بدهکار
+            </Link>
+          ) : (
+            'شهریهٔ معوقی ندارید'
+          )
         }
         footTone={owed.estimated ? 'muted' : owed.students > 0 ? 'danger' : 'success'}
       />
