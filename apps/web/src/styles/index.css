@@ -1,0 +1,151 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Vazirmatn, self-hosted (OFL, see assets/fonts/OFL.txt) */
+@font-face { font-family: "Vazirmatn"; font-weight: 400; font-display: swap; src: url("../assets/fonts/Vazirmatn-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Vazirmatn"; font-weight: 500; font-display: swap; src: url("../assets/fonts/Vazirmatn-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Vazirmatn"; font-weight: 600; font-display: swap; src: url("../assets/fonts/Vazirmatn-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Vazirmatn"; font-weight: 700; font-display: swap; src: url("../assets/fonts/Vazirmatn-Bold.woff2") format("woff2"); }
+@font-face { font-family: "Vazirmatn"; font-weight: 800; font-display: swap; src: url("../assets/fonts/Vazirmatn-ExtraBold.woff2") format("woff2"); }
+@font-face { font-family: "Vazirmatn"; font-weight: 900; font-display: swap; src: url("../assets/fonts/Vazirmatn-Black.woff2") format("woff2"); }
+
+@custom-variant dark (&:is(.dark *));
+
+/* SEKO brand tokens — exact values from board 01 */
+@theme {
+  --color-saffron: #E8A317;
+  --color-saffron-50: #FEF6E4;
+  --color-navy: #121A4A;
+  --color-primary-50: #ECEEFD;
+  --color-ink: #121A4A;
+  --color-ink-2: #4B5578;
+  --color-line: #E3E6EF;
+  --color-surface: #F4F5FA;
+  --color-page: #EEF0F7;
+  --color-success: #12A07B;
+  --color-success-50: #E3F6EF;
+  --color-danger: #E5484D;
+  --color-danger-50: #FDECEC;
+  --color-warning: #C77A06;
+  --color-warning-50: #FEF3E2;
+
+  --text-display: 52px;
+  --text-display--line-height: 1.25;
+  --text-display--font-weight: 900;
+  --text-h1: 34px;
+  --text-h1--line-height: 1.35;
+  --text-h1--font-weight: 800;
+  --text-h2: 22px;
+  --text-h2--line-height: 1.5;
+  --text-h2--font-weight: 700;
+  --text-body: 16px;
+  --text-body--line-height: 1.8;
+  --text-body--font-weight: 400;
+  --text-caption: 13px;
+  --text-caption--line-height: 1.6;
+  --text-caption--font-weight: 600;
+
+  --radius-card: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 1px 2px rgb(18 26 74 / 0.04), 0 8px 24px -12px rgb(18 26 74 / 0.08);
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* shadcn semantic variables mapped onto SEKO tokens */
+:root {
+  --background: #EEF0F7;
+  --foreground: #121A4A;
+  --card: #FFFFFF;
+  --card-foreground: #121A4A;
+  --popover: #FFFFFF;
+  --popover-foreground: #121A4A;
+  --primary: #3A47E8;
+  --primary-foreground: #FFFFFF;
+  --secondary: #FFFFFF;
+  --secondary-foreground: #121A4A;
+  --muted: #F4F5FA;
+  --muted-foreground: #4B5578;
+  --accent: #ECEEFD;
+  --accent-foreground: #3A47E8;
+  --destructive: #E5484D;
+  --border: #E3E6EF;
+  --input: #E3E6EF;
+  --ring: #3A47E8;
+  --chart-1: #3A47E8;
+  --chart-2: #12A07B;
+  --chart-3: #E8A317;
+  --chart-4: #4B5578;
+  --chart-5: #121A4A;
+  --radius: 12px;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #121A4A;
+  --sidebar-primary: #3A47E8;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #ECEEFD;
+  --sidebar-accent-foreground: #3A47E8;
+  --sidebar-border: #E3E6EF;
+  --sidebar-ring: #3A47E8;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}

@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "test:web": "pnpm --filter web test",
+    "test:api": "pnpm --filter api test",
+    "dev:web": "pnpm --filter web dev"
   }
 }
