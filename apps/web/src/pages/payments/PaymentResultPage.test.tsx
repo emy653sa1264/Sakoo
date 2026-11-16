@@ -62,6 +62,12 @@ describe('PaymentResultPage', () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: ['pro-clubs'] });
   });
 
+  it('reports an expired payment as unsuccessful instead of waiting on the bank', async () => {
+    mockFetch({ 'GET /payments/p5': () => payment({ id: 'p5', status: 'expired', refNumber: undefined }) });
+    at('paymentId=p5&status=expired&purpose=wallet_topup');
+    expect(await screen.findByRole('heading', { level: 1, name: 'مهلت پرداخت تمام شد' })).toBeInTheDocument();
+  });
+
   it('explains a missing payment id', () => {
     mockFetch({});
     at('');

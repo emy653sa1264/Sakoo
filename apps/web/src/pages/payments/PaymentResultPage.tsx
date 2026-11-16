@@ -138,6 +138,12 @@ export default function PaymentResultPage() {
         <Details p={q.data} />
       </Result>
     );
+  } else if (q.data.status === 'expired') {
+    body = (
+      <Result tone="danger" icon={CircleX} title="مهلت پرداخت تمام شد" text="این پرداخت در مهلت ۳۰ دقیقه انجام نشد. در صورت نیاز دوباره پرداخت کنید.">
+        <Details p={q.data} />
+      </Result>
+    );
   } else {
     body = (
       <Result tone="warning" icon={Clock3} title="در انتظار تأیید بانک" text="نتیجهٔ پرداخت هنوز از درگاه نرسیده است. این صفحه خودکار به‌روز می‌شود.">
