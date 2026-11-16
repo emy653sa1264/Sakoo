@@ -66,6 +66,8 @@ function AccountActions({ onNavigate, stacked = false }: { onNavigate?: () => vo
 /** Public site shell: header + footer (board 02). */
 export function PublicLayout({ children }: { children?: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const { status, user } = useAuth();
+  const signedIn = status === 'authenticated';
   return (
     <div className="flex min-h-dvh flex-col bg-white">
       <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
@@ -95,7 +97,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
           </div>
           <div className="ms-auto flex items-center gap-2 lg:hidden">
             <Button asChild size="sm" className="h-10 px-4">
-              <Link to="/register">ثبت‌نام</Link>
+              {signedIn ? <Link to={homePathFor(user)}>پنل من</Link> : <Link to="/register">ثبت‌نام</Link>}
             </Button>
             <button
               type="button"
