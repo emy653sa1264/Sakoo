@@ -5,6 +5,7 @@ import { AddClubCoachInput, SportClubProfileInput } from '@seko/shared';
 import { SportClub, SportClubSchema } from './sport-club.schema.js';
 import { SportClubsService } from './sport-clubs.service.js';
 import { Application, ApplicationSchema } from '../registrations/application.schema.js';
+import { CoachLink, CoachLinkSchema } from '../training/training.schemas.js';
 import { UsersModule } from '../users/users.module.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -103,6 +104,7 @@ export class CoachClubInvitesController {
     MongooseModule.forFeature([
       { name: SportClub.name, schema: SportClubSchema },
       { name: Application.name, schema: ApplicationSchema },
+      { name: CoachLink.name, schema: CoachLinkSchema },
     ]),
     UsersModule,
   ],

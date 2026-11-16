@@ -5,6 +5,7 @@ export const DomainEvents = {
   WithdrawalDecided: 'wallet.withdrawal_decided',
   OrderStatusChanged: 'shop.order_status_changed',
   CoachInvited: 'sportclub.coach_invited',
+  CoachLinkChanged: 'training.coach_link_changed',
 } as const;
 
 export interface WithdrawalDecidedEvent {
@@ -26,4 +27,13 @@ export interface CoachInvitedEvent {
   clubId: string;
   clubName: string;
   coachId: string;
+}
+
+/** A coach ↔ student link change the other side should hear about (names resolved by the emitter). */
+export interface CoachLinkChangedEvent {
+  kind: 'student_added_coach' | 'coach_invited_student' | 'coach_invite_accepted';
+  studentId: string;
+  studentName: string;
+  coachId: string;
+  coachName: string;
 }

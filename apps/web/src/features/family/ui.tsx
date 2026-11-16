@@ -264,6 +264,10 @@ export function BadgeGrid({ badges, limit, compact }: { badges: BadgesDto; limit
 
 /* ---------- coach ---------- */
 
+/** «تکواندو · کد ۴۲۱۸ · شیراز» */
+export const coachSubtitle = (c: { disciplines?: string[]; coachCode?: string; city?: string }) =>
+  [c.disciplines?.join('، '), c.coachCode ? `کد ${faNum(c.coachCode)}` : null, c.city].filter(Boolean).join(' · ');
+
 export function CoachRow({ name, subtitle, action, photoFileId }: { name: string; subtitle?: string; action?: ReactNode; photoFileId?: string }) {
   return (
     <div className="flex items-center gap-3">

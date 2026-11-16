@@ -81,6 +81,16 @@ const personas: Persona[] = [
     input: (f) => ({ role: 'student', ...base(fn, ln, 310000100 + i), photoFileId: f.photo, coachCode: '4218' }),
   })),
   {
+    // Second approved coach: Sara also trains with her (a student with two coaches), and she invited Amirali.
+    mobile: '09120000002',
+    decide: 'approve',
+    coachCode: '7356',
+    input: (f) => ({
+      role: 'coach', ...base('مریم', 'کاظمی', 410000800), photoFileId: f.photo, certificateFileId: f.doc,
+      disciplines: ['karate'], provinceId: 'fars', cityId: 'fars-shiraz',
+    }),
+  },
+  {
     mobile: '09120000021',
     input: (f) => ({
       role: 'club_manager', ...base('باشگاه', 'آرین', 410000200), photoFileId: f.photo, licenseFileId: f.doc,
@@ -164,7 +174,7 @@ async function main() {
   );
 
   console.log(`seed: ${created} personas created, ${pending.length} pending applications`);
-  console.log(await seedTraining(app, { coachMobile: '09120000001', parentMobile: '09120000016' }));
+  console.log(await seedTraining(app, { coachMobile: '09120000001', parentMobile: '09120000016', secondCoachMobile: '09120000002' }));
   console.log(await seedClubs(app, superAdmin));
   await seedCommerce(app);
   console.log('seed: wallet, shop and blog data ready');

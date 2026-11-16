@@ -45,6 +45,15 @@ describe('ParentHomePage', () => {
     expect(within(screen.getByRole('region', { name: 'این هفته در یک نگاه' })).getByText('۱ از ۲')).toBeInTheDocument();
   });
 
+  it('lists every coach of a child with a message link for each', async () => {
+    const coaches = [{ id: 'c1', name: 'علی رضایی' }, { id: 'c2', name: 'مریم کاظمی' }];
+    mockFetch({ ...childRoutes(), 'GET /parent/children/s1/dashboard': () => childDashboard('s1', { coaches }) });
+    renderPage(<ParentHomePage />, { path: '/parent' });
+    const panel = await screen.findByRole('region', { name: 'مربیان' });
+    expect(within(panel).getByRole('link', { name: 'پیام به علی رضایی' })).toHaveAttribute('href', '/parent/messages?coach=c1');
+    expect(within(panel).getByRole('link', { name: 'پیام به مریم کاظمی' })).toHaveAttribute('href', '/parent/messages?coach=c2');
+  });
+
   it('invites the parent to link a child when none is linked', async () => {
     mockFetch({ 'GET /parent/children': () => [] });
     renderPage(<ParentHomePage />, { path: '/parent' });

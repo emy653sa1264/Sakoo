@@ -140,6 +140,26 @@ export class ParentLink {
 export const ParentLinkSchema = SchemaFactory.createForClass(ParentLink);
 ParentLinkSchema.index({ parentId: 1, studentId: 1 }, { unique: true });
 
+export type CoachLinkStatus = 'active' | 'invited';
+export type CoachLinkSource = 'registration' | 'student' | 'coach';
+
+/**
+ * Coach ↔ student relationship (a student may have several coaches). Only `active` links give the coach access;
+ * an `invited` link (the coach added an existing student account) waits for the student to accept.
+ */
+@Schema({ timestamps: { createdAt: true, updatedAt: false }, collection: 'coach_links' })
+export class CoachLink {
+  @Prop({ type: Types.ObjectId, required: true }) studentId: Types.ObjectId;
+  @Prop({ type: Types.ObjectId, required: true }) coachId: Types.ObjectId;
+  @Prop({ required: true, type: String }) status: CoachLinkStatus;
+  @Prop({ required: true, type: String }) source: CoachLinkSource;
+  @Prop({ type: Types.ObjectId }) invitedBy?: Types.ObjectId;
+  createdAt: Date;
+}
+export const CoachLinkSchema = SchemaFactory.createForClass(CoachLink);
+CoachLinkSchema.index({ studentId: 1, coachId: 1 }, { unique: true });
+CoachLinkSchema.index({ coachId: 1, status: 1 });
+
 export const TRAINING_MODELS = [
   { name: TrainingClass.name, schema: TrainingClassSchema },
   { name: ClassSession.name, schema: ClassSessionSchema },
@@ -148,4 +168,5 @@ export const TRAINING_MODELS = [
   { name: Badge.name, schema: BadgeSchema },
   { name: StudentProfile.name, schema: StudentProfileSchema },
   { name: ParentLink.name, schema: ParentLinkSchema },
+  { name: CoachLink.name, schema: CoachLinkSchema },
 ];

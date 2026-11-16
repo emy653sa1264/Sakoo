@@ -13,11 +13,15 @@ type Key = 'firstName' | 'lastName' | 'mobile' | 'nationalId';
 const EMPTY: Record<Key, string> = { firstName: '', lastName: '', mobile: '', nationalId: '' };
 const SERVER_FIELD: Record<string, Key> = {
   ALREADY_YOUR_STUDENT: 'mobile',
+  ALREADY_INVITED: 'mobile',
   HAS_ACCOUNT: 'mobile',
   CANNOT_ADD_SELF: 'mobile',
 };
 
-/** «افزودن هنرجو»: the coach registers one of their own students; the student gets an SMS with how to sign in. */
+/**
+ * «افزودن هنرجو»: the coach registers one of their own students (who gets an SMS with how to sign in), or invites an
+ * existing student account, which joins the roster only once the student accepts.
+ */
 export function AddStudentDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const [form, setForm] = useState(EMPTY);
@@ -34,7 +38,8 @@ export function AddStudentDialog({ open, onClose }: { open: boolean; onClose: ()
   const save = useMutation({
     mutationFn: addStudent,
     onSuccess: (r) => {
-      toast.success(`${r.name} به شاگردان شما اضافه شد و پیامک ورود برایش ارسال شد.`);
+      if (r.invited) toast.success(`دعوت برای ${r.name} فرستاده شد؛ پس از پذیرش، در شاگردان شما نمایش داده می‌شود.`);
+      else toast.success(`${r.name} به شاگردان شما اضافه شد و پیامک ورود برایش ارسال شد.`);
       void qc.invalidateQueries({ queryKey: coachKeys.students() });
       void qc.invalidateQueries({ queryKey: coachKeys.dashboard() });
       close();
@@ -71,7 +76,7 @@ export function AddStudentDialog({ open, onClose }: { open: boolean; onClose: ()
         <DialogHeader>
           <DialogTitle className="text-lg font-extrabold text-ink">افزودن هنرجو</DialogTitle>
           <DialogDescription className="text-ink-2">
-            برای هنرجویی که هنوز در سِکو حساب ندارد: مستقیم به شاگردان شما اضافه می‌شود و پیامک ورود دریافت می‌کند. اگر حساب دارد، خودش از «ثبت‌نام» با کد مربی شما درخواست می‌دهد.
+            اگر هنرجو هنوز در سِکو حساب ندارد، مستقیم به شاگردان شما اضافه می‌شود و پیامک ورود دریافت می‌کند. اگر حساب هنرجو دارد، برایش دعوت فرستاده می‌شود و پس از پذیرش، در شاگردان شما نمایش داده می‌شود.
           </DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={submit} className="space-y-4">

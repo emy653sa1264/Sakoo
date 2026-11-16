@@ -21,7 +21,7 @@ const field = (side: Side) => (side === 'parent' ? 'parentId' : 'coachId');
 const PREVIEW = 80;
 
 /**
- * Text messages between a parent and the coach of one of their linked children. A pair may talk only
+ * Text messages between a parent and any (active) coach of one of their linked children. A pair may talk only
  * while that link exists; the thread is keyed by (parentId, coachId), not by child.
  */
 @Injectable()
@@ -38,13 +38,13 @@ export class MessagesService {
     const out = new Map<string, Peer>();
     if (side === 'parent') {
       const childIds = (await this.links.find({ parentId: oid(me) }).sort({ createdAt: 1 }).lean()).map((l) => l.studentId);
-      const [coaches, names] = await Promise.all([Promise.all(childIds.map((c) => this.roster.coachOf(c))), this.roster.people(childIds, 'student')]);
+      const [coaches, names] = await Promise.all([Promise.all(childIds.map((c) => this.roster.coachesOf(c))), this.roster.people(childIds, 'student')]);
       childIds.forEach((c, i) => {
-        const coach = coaches[i];
-        if (!coach) return;
-        const p = out.get(String(coach)) ?? { id: coach, children: [] };
-        p.children.push({ id: String(c), name: names.get(String(c))?.name ?? '' });
-        out.set(String(coach), p);
+        for (const coach of coaches[i]) {
+          const p = out.get(String(coach)) ?? { id: coach, children: [] };
+          p.children.push({ id: String(c), name: names.get(String(c))?.name ?? '' });
+          out.set(String(coach), p);
+        }
       });
     } else {
       const students = await this.roster.studentIdsOf(me);

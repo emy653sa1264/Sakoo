@@ -35,7 +35,9 @@ export interface StudentDashboard {
   photoFileId?: string;
   belt?: string;
   level?: string;
+  /** First coach (where one fits); `coaches` lists all of them, oldest first. */
   coach: { id: string; name: string; coachCode?: string } | null;
+  coaches: { id: string; name: string; coachCode?: string; photoFileId?: string }[];
   nearestGoal: { skillKey: string; skillName: string; value: number; remaining: number } | null;
   nextSession: NextMeeting | null;
   attendanceMonth: AttendanceSummary & { total: number };
@@ -51,6 +53,11 @@ export interface CoachInfo {
   coachCode?: string;
   disciplines: string[];
   city?: string;
+}
+
+/** A coach who added this (existing) student account and waits for an answer. */
+export interface CoachInvite extends CoachInfo {
+  invitedAt: string;
 }
 
 export interface AttendanceRow {
@@ -122,6 +129,7 @@ export interface ChildSummary {
   belt?: string;
   coachId?: string;
   coachName?: string;
+  coaches: { id: string; name: string }[];
 }
 
 export interface ChildDashboard {
@@ -129,6 +137,7 @@ export interface ChildDashboard {
   today: { classTitle: string; start: string; status: AttendanceStatus; recordedAt?: string } | null;
   week: { attended: number; total: number; progressDelta: number; newBadges: number };
   coach: { id: string; name: string; photoFileId?: string } | null;
+  coaches: { id: string; name: string; photoFileId?: string }[];
   nextSession: NextMeeting | null;
   tuition: null;
 }

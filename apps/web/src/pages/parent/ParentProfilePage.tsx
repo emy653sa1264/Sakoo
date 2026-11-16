@@ -99,7 +99,12 @@ export default function ParentProfilePage() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-bold text-ink">{c.name}</div>
                     <div className="truncate text-caption font-normal text-ink-2">
-                      {[c.belt ? `کمربند ${c.belt}` : null, c.coachName ? `مربی: ${c.coachName}` : null].filter(Boolean).join(' · ') || 'هنرجو'}
+                      {[
+                        c.belt ? `کمربند ${c.belt}` : null,
+                        c.coaches.length ? `${c.coaches.length > 1 ? 'مربیان' : 'مربی'}: ${c.coaches.map((x) => x.name).join('، ')}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || 'هنرجو'}
                     </div>
                   </div>
                   <Button variant="ghost" size="sm" className="shrink-0 text-danger hover:text-danger" onClick={() => setTarget(c)} aria-label={`قطع اتصال ${c.name}`}>

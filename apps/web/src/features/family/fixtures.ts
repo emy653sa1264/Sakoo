@@ -16,6 +16,7 @@ export const studentDashboard = (over: Partial<StudentDashboard> = {}): StudentD
   name: 'سارا محمدی',
   belt: 'آبی',
   coach: { id: 'c1', name: 'علی رضایی', coachCode: '4218' },
+  coaches: [{ id: 'c1', name: 'علی رضایی', coachCode: '4218' }],
   nearestGoal: { skillKey: 'split_180', skillName: 'اسپلیت ۱۸۰ درجه', value: 96, remaining: 4 },
   nextSession: {
     classId: 'k1',
@@ -98,8 +99,8 @@ export const badges: BadgesDto = {
 };
 
 export const children: ChildSummary[] = [
-  { id: 's1', name: 'سارا محمدی', belt: 'آبی', coachId: 'c1', coachName: 'علی رضایی' },
-  { id: 's2', name: 'آرش محمدی', belt: 'زرد', coachId: 'c1', coachName: 'علی رضایی' },
+  { id: 's1', name: 'سارا محمدی', belt: 'آبی', coachId: 'c1', coachName: 'علی رضایی', coaches: [{ id: 'c1', name: 'علی رضایی' }] },
+  { id: 's2', name: 'آرش محمدی', belt: 'زرد', coachId: 'c1', coachName: 'علی رضایی', coaches: [{ id: 'c1', name: 'علی رضایی' }] },
 ];
 
 export const childDashboard = (id = 's1', over: Partial<ChildDashboard> = {}): ChildDashboard => {
@@ -109,6 +110,7 @@ export const childDashboard = (id = 's1', over: Partial<ChildDashboard> = {}): C
     today: { classTitle: 'تکواندو نونهالان آ', start: '16:00', status: 'present', recordedAt: '2026-11-16T12:35:00.000Z' },
     week: { attended: 3, total: 3, progressDelta: 12, newBadges: 1 },
     coach: { id: 'c1', name: 'علی رضایی' },
+    coaches: [{ id: 'c1', name: 'علی رضایی' }],
     nextSession: studentDashboard().nextSession,
     tuition: null,
     ...over,
