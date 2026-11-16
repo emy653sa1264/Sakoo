@@ -7,3 +7,5 @@ coverage/
 *.log
 .uploads/
 *.tsbuildinfo
+.playwright-mcp/
+.claude/worktrees/

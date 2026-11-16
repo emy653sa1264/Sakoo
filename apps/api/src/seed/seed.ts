@@ -15,6 +15,9 @@ import { RegistrationsService } from '../registrations/registrations.service.js'
 import { AdminRegistrationsService } from '../registrations/admin-registrations.service.js';
 import { Application } from '../registrations/application.schema.js';
 import { env } from '../config/env.js';
+import { seedTraining } from './training.seed.js';
+import { seedClubs } from './clubs.seed.js';
+import { seedCommerce } from './seed-commerce.js';
 
 try {
   process.loadEnvFile();
@@ -106,6 +109,15 @@ const personas: Persona[] = [
     }),
   },
   {
+    // Sara's father (approved; linked to her by the training seed).
+    mobile: '09120000016',
+    decide: 'approve',
+    input: () => ({
+      role: 'parent', ...base('رضا', 'محمدی', 410000700), relation: 'father', studentName: 'سارا محمدی',
+      disciplineId: 'taekwondo', provinceId: 'fars', cityId: 'fars-shiraz',
+    }),
+  },
+  {
     mobile: '09120000025',
     input: (f) => ({ role: 'student', ...base('کیان', 'مرادی', 410000600), photoFileId: f.photo, coachCode: '4218' }),
   },
@@ -148,6 +160,10 @@ async function main() {
   );
 
   console.log(`seed: ${created} personas created, ${pending.length} pending applications`);
+  console.log(await seedTraining(app, { coachMobile: '09120000001', parentMobile: '09120000016' }));
+  console.log(await seedClubs(app, superAdmin));
+  await seedCommerce(app);
+  console.log('seed: wallet, shop and blog data ready');
   await app.close();
 }
 

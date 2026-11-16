@@ -1,0 +1,73 @@
+import { z } from 'zod';
+import { digitsSchema } from './validators';
+import { normalizePersianText, toAsciiDigits } from './normalize';
+
+/** Professional clubs (کلوب حرفه‌ای‌ها), certificates, and sport clubs (باشگاه) run by club managers. */
+
+const text = (min: number, max: number) => z.string().transform(normalizePersianText).pipe(z.string().min(min).max(max));
+const id = z.string().min(1);
+const REASON_MESSAGE = 'دلیل را حداقل در ۱۰ کاراکتر بنویسید.';
+
+export const CertificateStatus = { Active: 'active', Revoked: 'revoked' } as const;
+export type CertificateStatus = (typeof CertificateStatus)[keyof typeof CertificateStatus];
+
+export const ProClubInput = z.object({
+  slug: z.string().regex(/^[a-z0-9-]{1,40}$/, 'شناسه نشانی فقط حروف کوچک انگلیسی، عدد و خط تیره.'),
+  title: text(2, 80),
+  englishTitle: z.string().trim().max(80).optional(),
+  description: text(10, 2000),
+  /** Membership fee in Toman. */
+  fee: z.number().int().min(0).max(1_000_000_000),
+  /** e.g. `SK-180` → certificates `SK-180-0427`. */
+  certificatePrefix: z.string().regex(/^[A-Z]{2,4}-[A-Z0-9]{1,6}$/, 'پیشوند گواهی معتبر نیست.'),
+  /** Achievement level written on the certificate, e.g. «اسپلیت کامل ۱۸۰ درجه». */
+  level: text(2, 80),
+  requirements: z.array(text(2, 200)).max(10).default([]),
+  videoStandards: z.array(text(2, 200)).max(10).default([]),
+  reviewDays: z.number().int().min(1).max(60).default(7),
+  published: z.boolean().default(false),
+});
+export type ProClubInput = z.infer<typeof ProClubInput>;
+export const ProClubPatch = ProClubInput.partial().refine((v) => Object.keys(v).length > 0, 'هیچ تغییری ارسال نشده است.');
+
+/** Names are required only when the account has none yet (they go on the certificate). */
+export const ClubJoinInput = z.object({ disciplineId: id, firstName: text(2, 80).optional(), lastName: text(2, 80).optional() });
+export const ClubPaymentVerifyInput = z.object({ trackId: z.string().min(1).max(100) });
+export const ClubVideoInput = z.object({ fileId: id });
+
+const score = z.number().int().min(0).max(10);
+export const ClubReviewInput = z
+  .object({
+    decision: z.enum(['approve', 'reject', 'correction']),
+    /** Board 07: judges check angle, stability and unassisted execution (0–10 each). */
+    scores: z.object({ angle: score, stability: score, unassisted: score }).partial().optional(),
+    feedback: z.string().trim().max(1000).optional(),
+  })
+  .refine((v) => v.decision === 'approve' || (v.feedback?.length ?? 0) >= 10, { message: REASON_MESSAGE, path: ['feedback'] });
+export type ClubReviewInput = z.infer<typeof ClubReviewInput>;
+
+export const CertificateRevokeInput = z.object({ reason: z.string().trim().min(10, REASON_MESSAGE).max(500) });
+
+export const SportClubProfileInput = z.object({
+  name: text(2, 80),
+  provinceId: id,
+  cityId: id,
+  address: text(0, 200).optional(),
+  phone: z.string().transform(toAsciiDigits).pipe(z.string().regex(/^0\d{9,10}$/, 'شماره تماس معتبر نیست.')).optional(),
+  disciplines: z.array(id).min(1).max(10),
+  description: text(0, 1000).optional(),
+});
+export type SportClubProfileInput = z.infer<typeof SportClubProfileInput>;
+export const AddClubCoachInput = z.object({ coachCode: digitsSchema(4) });
+
+const CODE_RE = /^[A-Z]{2,4}-[A-Z0-9]{1,6}-\d{4,8}$/;
+
+/** Canonical certificate code (uppercase, ASCII digits, plain dashes) or null when malformed. */
+export function normalizeCertificateCode(raw: string): string | null {
+  const s = toAsciiDigits(raw).replace(/[‐-―−]/g, '-').replace(/\s+/g, '').toUpperCase();
+  return CODE_RE.test(s) ? s : null;
+}
+
+export function formatCertificateCode(prefix: string, seq: number): string {
+  return `${prefix}-${String(seq).padStart(4, '0')}`;
+}

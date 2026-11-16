@@ -45,7 +45,7 @@ describe('files', () => {
   });
 
   it('unknown kind → 400', async () => {
-    await upload('video', jpeg(), 'a.jpg').expect(400);
+    await upload('audio', jpeg(), 'a.jpg').expect(400);
   });
 
   it('other users cannot download; super admin can', async () => {
