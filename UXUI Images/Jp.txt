@@ -1,0 +1,805 @@
+# SEKO — Complete Product Design & UX/UI Specification
+## Master JSON Prompt for Claude Design
+
+{
+  "project": {
+    "name": "SEKO",
+    "type": "Progressive Web Application (PWA)",
+    "platform": [
+      "Web",
+      "Android",
+      "iOS",
+      "Desktop",
+      "Tablet"
+    ],
+    "project_goal": "Design a professional, modern, scalable sports management and professional achievement platform connecting coaches, students, sports clubs, parents, organizations, and professional sports communities.",
+    "design_scope": "Complete product experience, including public landing page, authentication, role-based registration, administrative approval, personalized dashboards, sports management, financial reporting, training programs, attendance, progress tracking, professional clubs, digital certificates, and certificate verification.",
+    "design_principle": "Simple for beginners, powerful for professionals. Progressive disclosure must be used throughout the application. Do not expose all features simultaneously. Guide users through clear, logical steps."
+  },
+
+  "design_direction": {
+    "style": "Premium, modern, clean, professional, energetic, trustworthy, and technology-oriented.",
+    "visual_language": "Contemporary SaaS product design combined with a premium sports technology identity.",
+    "ux_principles": [
+      "Progressive disclosure",
+      "User-centered design",
+      "Clear navigation",
+      "Minimal cognitive load",
+      "Consistent design system",
+      "Visual hierarchy",
+      "Accessible interfaces",
+      "Mobile-first responsive design",
+      "Contextual actions",
+      "Clear feedback for every user action"
+    ],
+    "visual_requirements": [
+      "Use a consistent design system.",
+      "Create clean layouts with sufficient whitespace.",
+      "Use modern typography and readable font sizes.",
+      "Use cards, charts, progress indicators, timelines, and meaningful icons.",
+      "Avoid unnecessary decorative elements.",
+      "Use clear visual distinctions between primary and secondary actions.",
+      "Use professional sports-related imagery.",
+      "Use subtle animations and micro-interactions.",
+      "Make forms easy to complete on mobile devices.",
+      "Use consistent components across all dashboards."
+    ],
+    "language": "Persian (Farsi)",
+    "layout_direction": "RTL",
+    "locale": "fa-IR",
+    "calendar": "Persian calendar where applicable",
+    "number_format": "Persian-friendly number display",
+    "currency": "Configurable, with support for Iranian Toman",
+    "font": "Use a modern Persian-compatible font such as Vazirmatn.",
+    "responsive_breakpoints": [
+      "Mobile",
+      "Tablet",
+      "Desktop",
+      "Large Desktop"
+    ]
+  },
+
+  "core_ux_strategy": {
+    "approach": "Progressive User Journey",
+    "rules": [
+      "Do not show every feature on the first screen.",
+      "Introduce features according to the user's current task.",
+      "Use step-by-step registration.",
+      "Show a progress indicator during multi-step processes.",
+      "Keep advanced options inside expandable sections.",
+      "Use contextual navigation based on the selected user role.",
+      "Show onboarding guidance for first-time users.",
+      "Use clear empty states when no data exists.",
+      "Use confirmation screens before important submissions.",
+      "Provide visible status indicators for pending, approved, and rejected requests."
+    ]
+  },
+
+  "main_navigation": {
+    "type": "Public website header",
+    "items": [
+      {
+        "name": "ورود",
+        "route": "/login"
+      },
+      {
+        "name": "ثبت نام",
+        "route": "/register"
+      },
+      {
+        "name": "فروشگاه",
+        "route": "/shop"
+      },
+      {
+        "name": "کلوب حرفه‌ای‌ها",
+        "route": "/professional-clubs"
+      },
+      {
+        "name": "بلاگ",
+        "route": "/blog"
+      },
+      {
+        "name": "قوانین سایت",
+        "route": "/terms"
+      },
+      {
+        "name": "درباره ما",
+        "route": "/about"
+      }
+    ],
+    "header_behavior": "Responsive navigation with a mobile menu and a clear primary registration action."
+  },
+
+  "public_landing_page": {
+    "route": "/",
+    "goal": "Introduce SEKO and guide visitors toward registration, professional clubs, and other platform services.",
+    "sections": [
+      {
+        "name": "Hero Section",
+        "description": "A visually strong introduction to SEKO, its purpose, and its sports community.",
+        "elements": [
+          "SEKO brand identity",
+          "Main headline",
+          "Short explanatory text",
+          "Primary CTA: ثبت نام",
+          "Secondary CTA: مشاهده کلوب‌های حرفه‌ای",
+          "High-quality sports-related visual"
+        ]
+      },
+      {
+        "name": "Platform Introduction",
+        "description": "Explain how SEKO connects coaches, students, sports clubs, parents, and organizations."
+      },
+      {
+        "name": "How SEKO Works",
+        "description": "A simple visual process showing registration, approval, dashboard access, and sports activity."
+      },
+      {
+        "name": "Professional Clubs Preview",
+        "description": "Introduce available professional clubs, including the 180 Degree Club."
+      },
+      {
+        "name": "Shop Preview",
+        "description": "Display selected products from the SEKO store."
+      },
+      {
+        "name": "Blog Preview",
+        "description": "Display recent sports-related articles."
+      },
+      {
+        "name": "Call to Action",
+        "description": "Encourage visitors to join SEKO."
+      },
+      {
+        "name": "Footer",
+        "description": "Include about, terms, contact information, and important navigation links."
+      }
+    ]
+  },
+
+  "authentication": {
+    "login": {
+      "route": "/login",
+      "fields": [
+        "Mobile number or username",
+        "Password"
+      ],
+      "design": "Simple, minimal login interface with clear validation and recovery options."
+    },
+    "registration": {
+      "route": "/register",
+      "process": "First select the account type, then display only the relevant registration form.",
+      "user_roles": [
+        "Coach",
+        "Student",
+        "Club Manager",
+        "Parent",
+        "Legal Entity"
+      ]
+    }
+  },
+
+  "registration_system": {
+    "general_rules": [
+      "Each user selects their account type.",
+      "Each role has a dedicated registration form.",
+      "Required documents must be uploaded in appropriate formats.",
+      "Users must accept the website terms.",
+      "All registration requests are initially sent to the main administrator.",
+      "Users cannot access approved role-specific features before administrator approval.",
+      "Display the registration status clearly.",
+      "Allow users to correct incomplete or rejected submissions."
+    ],
+    "roles": {
+      "coach": {
+        "title": "مربی",
+        "fields": [
+          "First name",
+          "Last name",
+          "National ID",
+          "3x4 portrait photo upload",
+          "Coaching certificate upload",
+          "Sports discipline selection",
+          "Province selection",
+          "City selection",
+          "Terms acceptance"
+        ]
+      },
+      "student": {
+        "title": "هنرجو",
+        "fields": [
+          "First name",
+          "Last name",
+          "National ID",
+          "3x4 portrait photo upload",
+          "Coach code"
+        ],
+        "coach_discovery": {
+          "description": "Students can search for their coach instead of manually entering the coach code.",
+          "filters": [
+            "Coach name",
+            "Sports discipline",
+            "Province",
+            "City"
+          ]
+        },
+        "additional": [
+          "Terms acceptance"
+        ]
+      },
+      "club_manager": {
+        "title": "مدیر باشگاه",
+        "fields": [
+          "First name",
+          "Last name",
+          "National ID",
+          "3x4 portrait photo upload",
+          "Establishment license upload",
+          "Province",
+          "City",
+          "Terms acceptance"
+        ]
+      },
+      "parent": {
+        "title": "والدین",
+        "fields": [
+          "First name",
+          "Last name",
+          "National ID",
+          "Relationship: Father or Mother",
+          "Student name",
+          "Sports discipline",
+          "Province",
+          "City",
+          "Terms acceptance"
+        ]
+      },
+      "legal_entity": {
+        "title": "اشخاص حقوقی",
+        "fields": [
+          "First name",
+          "Last name",
+          "National ID",
+          "3x4 portrait photo upload",
+          "Organization name",
+          "Position or responsibility",
+          "Appointment document upload",
+          "Province",
+          "City",
+          "Terms acceptance"
+        ]
+      }
+    }
+  },
+
+  "main_administration": {
+    "role": "Super Administrator",
+    "purpose": "Manage the entire SEKO platform.",
+    "modules": [
+      {
+        "name": "Overview / BI Dashboard",
+        "description": "Visual overview of platform activity, users, registrations, clubs, and overall performance."
+      },
+      {
+        "name": "User Management",
+        "description": "View, search, and manage all registered users."
+      },
+      {
+        "name": "Registration Approval",
+        "description": "Review registration information and uploaded documents.",
+        "actions": [
+          "Approve",
+          "Reject",
+          "Request correction",
+          "View submitted documents"
+        ]
+      },
+      {
+        "name": "Professional Club Management",
+        "description": "Create, edit, publish, and manage professional clubs."
+      },
+      {
+        "name": "Certificate Management",
+        "description": "Review submitted videos, approve achievements, and issue certificate numbers."
+      },
+      {
+        "name": "Shop Management",
+        "description": "Manage store content and products."
+      },
+      {
+        "name": "Blog Management",
+        "description": "Manage blog content."
+      },
+      {
+        "name": "Reports",
+        "description": "Access platform-wide reports and analytics."
+      }
+    ],
+    "registration_statuses": [
+      "Pending Review",
+      "Approved",
+      "Rejected",
+      "Correction Required"
+    ]
+  },
+
+  "role_based_dashboards": {
+    "common_design": {
+      "layout": "Consistent dashboard architecture with role-specific navigation.",
+      "components": [
+        "Dashboard home",
+        "Sidebar or mobile navigation",
+        "Header",
+        "Notifications",
+        "User profile",
+        "Data cards",
+        "Charts",
+        "Activity history",
+        "Contextual actions"
+      ],
+      "rule": "Each role only sees the modules and data relevant to its permissions."
+    },
+
+    "coach_dashboard": {
+      "title": "پنل مربی",
+      "modules": [
+        {
+          "name": "خانه",
+          "english": "Home / BI Dashboard",
+          "description": "Main analytical dashboard showing an overview of the coach's classes, students, financial reports, attendance, and student progress.",
+          "priority": "Very High"
+        },
+        {
+          "name": "کلاس‌ها",
+          "english": "Classes",
+          "features": [
+            "View classes",
+            "Add new class",
+            "Manage classes"
+          ]
+        },
+        {
+          "name": "شاگردان",
+          "english": "Students",
+          "features": [
+            "Automatically display students connected to the coach",
+            "Manually add students",
+            "View student profiles"
+          ]
+        },
+        {
+          "name": "گزارش مالی",
+          "english": "Financial Reports",
+          "description": "View and manage financial reports."
+        },
+        {
+          "name": "برنامه تمرینی",
+          "english": "Training Programs",
+          "features": [
+            "Create training programs",
+            "Select sports discipline",
+            "Use predefined standard training templates",
+            "Customize training programs"
+          ],
+          "sports_examples": [
+            "Taekwondo",
+            "Wushu",
+            "Kung Fu"
+          ],
+          "standardization": "Research and identify recognized international training standards for each sport before creating the predefined templates."
+        },
+        {
+          "name": "حضور و غیاب",
+          "english": "Attendance",
+          "description": "Record and manage student attendance."
+        },
+        {
+          "name": "گزارش پیشرفت",
+          "english": "Progress Tracking",
+          "features": [
+            "Select a student",
+            "Select a skill",
+            "Record progress percentage",
+            "View skill development history",
+            "Award a digital badge when a skill reaches 100%"
+          ],
+          "example": {
+            "skill": "180-degree split",
+            "progress_values": [
+              "2%",
+              "3%",
+              "5%",
+              "100%"
+            ],
+            "completion_action": "Issue a digital badge visible in the student's personal dashboard."
+          }
+        }
+      ]
+    },
+
+    "student_dashboard": {
+      "title": "پنل هنرجو",
+      "modules": [
+        "Home / BI Dashboard",
+        "My Coach",
+        "My Classes",
+        "Training Plan",
+        "Attendance",
+        "My Progress",
+        "My Digital Badges",
+        "Financial Reports",
+        "Notifications",
+        "My Profile"
+      ],
+      "priority": "Make progress, training plans, classes, and achievements easy to discover."
+    },
+
+    "club_manager_dashboard": {
+      "title": "پنل مدیر باشگاه",
+      "modules": [
+        "Home / BI Dashboard",
+        "Coaches Management",
+        "Students Management",
+        "Classes Management",
+        "Training Programs",
+        "Attendance",
+        "Progress Reports",
+        "Financial Reports",
+        "Registrations",
+        "Announcements",
+        "Club Profile"
+      ]
+    },
+
+    "parent_dashboard": {
+      "title": "پنل والدین",
+      "modules": [
+        "Home / BI Dashboard",
+        "My Children",
+        "Coaches",
+        "Classes",
+        "Attendance",
+        "Child Progress",
+        "Digital Badges",
+        "Payments",
+        "Notifications",
+        "Communication with Coach",
+        "Parent Profile"
+      ],
+      "priority": "Present information in a simple, understandable, family-friendly format."
+    },
+
+    "legal_entity_dashboard": {
+      "title": "پنل اشخاص حقوقی",
+      "modules": [
+        "Home / BI Dashboard",
+        "Organization Profile",
+        "Members",
+        "Coaches",
+        "Clubs",
+        "Classes",
+        "Sports Programs",
+        "Performance Reports",
+        "Financial Reports",
+        "Notifications",
+        "Access Management"
+      ],
+      "priority": "Provide organizational overview and controlled access to authorized representatives."
+    }
+  },
+
+  "professional_clubs": {
+    "title": "کلوب حرفه‌ای‌ها",
+    "route": "/professional-clubs",
+    "description": "A membership-based community where students, coaches, instructors, and other interested individuals can join specialized professional clubs by paying the applicable membership fee.",
+    "management": "The Super Administrator can create, publish, edit, and manage professional clubs.",
+    "club_discovery": {
+      "features": [
+        "Browse available clubs",
+        "View club descriptions",
+        "View membership requirements",
+        "View membership fee",
+        "Select a club",
+        "Register for a club"
+      ]
+    },
+    "initial_club": {
+      "name": "کلوب ۱۸۰ درجه‌ای‌ها",
+      "english": "180 Degree Club",
+      "description": "A professional achievement club for individuals capable of performing a full 180-degree split.",
+      "visual_direction": "Premium sports achievement identity, with a strong focus on flexibility, skill, and verified accomplishment."
+    },
+    "membership_and_certificate_process": [
+      {
+        "step": 1,
+        "name": "Select Club",
+        "description": "The user selects the 180 Degree Club."
+      },
+      {
+        "step": 2,
+        "name": "Registration",
+        "description": "The user completes club registration."
+      },
+      {
+        "step": 3,
+        "name": "Payment",
+        "description": "The user pays the membership fee."
+      },
+      {
+        "step": 4,
+        "name": "Video Upload",
+        "description": "The user uploads a video demonstrating the 180-degree split using the required video format and recording standards."
+      },
+      {
+        "step": 5,
+        "name": "Administrative Review",
+        "description": "The SEKO review team examines the submitted video."
+      },
+      {
+        "step": 6,
+        "name": "Approval or Rejection",
+        "description": "The result is recorded and communicated to the user."
+      },
+      {
+        "step": 7,
+        "name": "Certificate Number",
+        "description": "An approved achievement receives a unique certificate number."
+      },
+      {
+        "step": 8,
+        "name": "Notification",
+        "description": "The user receives a notification when the certificate is approved."
+      },
+      {
+        "step": 9,
+        "name": "Certificate Verification",
+        "description": "Anyone can verify the certificate using its unique number."
+      },
+      {
+        "step": 10,
+        "name": "Digital Certificate",
+        "description": "The approved user can view a digital certificate carrying the official SEKO brand identity."
+      }
+    ],
+    "club_statuses": [
+      "Not Registered",
+      "Registered",
+      "Payment Pending",
+      "Payment Completed",
+      "Video Pending",
+      "Under Review",
+      "Correction Required",
+      "Approved",
+      "Rejected",
+      "Certificate Issued"
+    ],
+    "certificate_system": {
+      "features": [
+        "Unique certificate number",
+        "SEKO-branded digital certificate",
+        "QR code",
+        "Public verification page",
+        "User achievement archive",
+        "Certificate status"
+      ],
+      "verification_route": "/verify-certificate",
+      "verification_process": "Enter certificate number or scan QR code to view its verification status and approved certificate information."
+    }
+  },
+
+  "shop": {
+    "route": "/shop",
+    "description": "A dedicated store section accessible from the public website.",
+    "design": "Modern e-commerce interface with product cards, categories, product details, and a clear purchase process."
+  },
+
+  "blog": {
+    "route": "/blog",
+    "description": "Sports-related articles, news, educational content, and platform updates.",
+    "design": "Modern editorial layout with article cards, categories, search, and individual article pages."
+  },
+
+  "notifications": {
+    "design": "Centralized notification center with role-based notifications.",
+    "examples": [
+      "Registration approved",
+      "Registration rejected",
+      "Document correction required",
+      "New class created",
+      "Attendance recorded",
+      "Training program updated",
+      "Skill progress updated",
+      "Digital badge awarded",
+      "Payment status updated",
+      "Club registration confirmed",
+      "Video review result",
+      "Certificate issued"
+    ]
+  },
+
+  "important_shared_features": {
+    "sports_digital_profile": {
+      "description": "Each student has a unified sports profile connected to their coach, classes, training programs, attendance, progress, and achievements."
+    },
+    "role_based_access_control": {
+      "description": "Users can only access information and actions permitted by their role and assigned relationships."
+    },
+    "progress_tracking": {
+      "description": "Track individual skills separately, maintain progress history, and display completed achievements."
+    },
+    "digital_badges": {
+      "description": "Award visual digital badges when defined skill milestones are achieved."
+    },
+    "certificate_verification": {
+      "description": "Provide a publicly accessible verification system for officially issued SEKO certificates."
+    }
+  },
+
+  "design_system_requirements": {
+    "components": [
+      "Buttons",
+      "Input fields",
+      "Dropdowns",
+      "Searchable selectors",
+      "File upload components",
+      "Progress bars",
+      "Status badges",
+      "Data tables",
+      "Charts",
+      "Dashboard cards",
+      "Navigation menus",
+      "Modal dialogs",
+      "Notification components",
+      "Step indicators",
+      "Timeline components",
+      "Empty states",
+      "Confirmation dialogs"
+    ],
+    "states": [
+      "Default",
+      "Hover",
+      "Active",
+      "Disabled",
+      "Loading",
+      "Success",
+      "Error",
+      "Empty"
+    ],
+    "accessibility": [
+      "Readable typography",
+      "Sufficient color contrast",
+      "Accessible form labels",
+      "Keyboard navigation",
+      "Clear error messages",
+      "Touch-friendly mobile controls",
+      "Do not rely on color alone to communicate status"
+    ]
+  },
+
+  "pwa_requirements": {
+    "requirements": [
+      "Installable web application",
+      "Responsive interface",
+      "Mobile-first experience",
+      "App-like navigation",
+      "Adaptive layouts",
+      "Appropriate touch interactions",
+      "Application manifest",
+      "Service worker support",
+      "Offline support for appropriate cached content",
+      "Secure authentication",
+      "Secure file uploads",
+      "Responsive video upload experience",
+      "Push notification support where supported and permission is granted"
+    ],
+    "platform_consistency": "The same application should provide a consistent experience on Android, iOS, desktop, and tablet."
+  },
+
+  "important_business_rules": [
+    "Registration approval is handled by the Super Administrator.",
+    "Each user receives a role-specific dashboard.",
+    "A user may have multiple roles if the platform supports approved role associations.",
+    "Coach and student relationships must be identifiable.",
+    "Students must only see their own permitted information.",
+    "Parents must only see children associated with their accounts.",
+    "Club managers must only access their authorized club information.",
+    "Legal entities must only access information permitted to their organizational role.",
+    "Professional club membership and certificate approval are separate processes.",
+    "Payment confirmation does not automatically mean achievement approval.",
+    "Certificates are issued only after successful review.",
+    "Certificate numbers must be unique.",
+    "The platform must distinguish between a skill badge and an official certificate."
+  ],
+
+  "deliverables": {
+    "phase_1": {
+      "name": "Visual Direction",
+      "items": [
+        "Brand direction",
+        "Color palette",
+        "Typography",
+        "Design system",
+        "Component library"
+      ]
+    },
+    "phase_2": {
+      "name": "Public Website",
+      "items": [
+        "Landing page",
+        "Header and navigation",
+        "Footer",
+        "Shop",
+        "Professional Clubs",
+        "Blog",
+        "About",
+        "Terms"
+      ]
+    },
+    "phase_3": {
+      "name": "Authentication and Registration",
+      "items": [
+        "Login",
+        "Role selection",
+        "Five role-specific registration flows",
+        "Document upload",
+        "Registration status"
+      ]
+    },
+    "phase_4": {
+      "name": "Dashboards",
+      "items": [
+        "Super Administrator",
+        "Coach",
+        "Student",
+        "Club Manager",
+        "Parent",
+        "Legal Entity"
+      ]
+    },
+    "phase_5": {
+      "name": "Professional Clubs",
+      "items": [
+        "Club listing",
+        "Club details",
+        "Membership",
+        "Payment",
+        "Video submission",
+        "Review process",
+        "Certificate issuance",
+        "Certificate verification"
+      ]
+    },
+    "phase_6": {
+      "name": "Responsive PWA",
+      "items": [
+        "Mobile layouts",
+        "Tablet layouts",
+        "Desktop layouts",
+        "Navigation adaptation",
+        "Installable application experience"
+      ]
+    }
+  },
+
+  "final_instructions_to_claude": {
+    "primary_instruction": "Design SEKO as a complete, cohesive, premium sports technology platform, not as a collection of unrelated web pages.",
+    "ux_priority": "The most important objective is making the experience understandable and effortless for students and ordinary users while preserving professional management capabilities for coaches and administrators.",
+    "process_first": "Design user journeys and process flows before designing individual screens.",
+    "progressive_disclosure": "Show only the information and actions relevant to the user's current stage. Avoid overwhelming users with too many menus, cards, and features.",
+    "dashboard_priority": "The Home / BI Dashboard is particularly important for coaches and administrators. It should communicate meaningful information through clear visualizations rather than simply displaying decorative charts.",
+    "visual_quality": "Use production-quality UI, realistic Persian content, meaningful sample data, polished interactions, and consistent visual patterns.",
+    "implementation_awareness": "Design components and layouts with a reusable architecture suitable for future development as a PWA.",
+    "avoid": [
+      "Generic template appearance",
+      "Crowded dashboards",
+      "Unnecessary animations",
+      "Excessive colors",
+      "Too many actions on one screen",
+      "Unclear registration forms",
+      "English-only user interfaces",
+      "Fake functional claims",
+      "Unstructured navigation"
+    ],
+    "expected_result": "A complete high-fidelity product design with connected screens, clear navigation, realistic user journeys, responsive layouts, and a professional SEKO visual identity."
+  }
+}
