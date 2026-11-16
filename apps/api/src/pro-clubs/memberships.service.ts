@@ -1,11 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { type Model, type UpdateQuery, Types, isValidObjectId } from 'mongoose';
+import { type QueryFilter, type Model, type UpdateQuery, Types, isValidObjectId } from 'mongoose';
 import type { ClubReviewInput, ClubStatus } from '@seko/shared';
 import { ClubEvents, ClubMembership, ClubMembershipDocument, type ClubMembershipStatusChangedEvent } from './membership.schema.js';
 import { ProClub, ProClubDocument } from './pro-club.schema.js';
-import { CLUB_PAYMENT_GATEWAY, type ClubPaymentGateway } from './club-payment.gateway.js';
+import { PaymentsService } from '../payments/payments.service.js';
+import type { PaymentDocument } from '../payments/payment.schema.js';
+import { WalletService } from '../wallet/wallet.service.js';
 import { ReferenceService } from '../reference/reference.service.js';
 import { FilesService } from '../files/files.service.js';
 import { toFileDto } from '../files/file.schema.js';
@@ -60,7 +62,8 @@ export class MembershipsService {
   constructor(
     @InjectModel(ClubMembership.name) private readonly memberships: Model<ClubMembership>,
     @InjectModel(ProClub.name) private readonly clubs: Model<ProClub>,
-    @Inject(CLUB_PAYMENT_GATEWAY) private readonly gateway: ClubPaymentGateway,
+    private readonly payments: PaymentsService,
+    private readonly wallet: WalletService,
     private readonly ref: ReferenceService,
     private readonly files: FilesService,
     private readonly users: UsersService,
@@ -129,31 +132,64 @@ export class MembershipsService {
       });
       return { membership: done, amount: 0 };
     }
-    const { trackId, payUrl } = await this.gateway.request({
+    // The shared payments module (purpose club_fee) owns the gateway; its handler advances this membership.
+    const { paymentId, redirectUrl, payment } = await this.payments.start(user, {
+      purpose: 'club_fee',
       amount: club.fee,
-      orderId: m.id,
+      refId: m.id,
       description: `حق عضویت ${club.title}`,
     });
+    const trackId = payment.trackId!;
     const updated = await this.transition(m, [m.status], {
       $set: { status: 'payment_pending', payment: { amount: club.fee, trackId, status: 'pending' } },
       $push: { history: { $each: this.entries(m.status, ['payment_pending'], now) } },
     });
-    return { membership: updated, amount: club.fee, trackId, payUrl };
+    // `payUrl` is kept for the old contract; it is the same gateway page as `redirectUrl`.
+    return { membership: updated, amount: club.fee, trackId, paymentId, redirectUrl, payUrl: redirectUrl };
   }
 
+  /**
+   * Optional client-side confirmation (the gateway callback already does this): verifies the caller's own
+   * payment through PaymentsService and returns the membership, or 402 if the gateway reports it unpaid.
+   */
   async verifyPayment(user: UserDocument, club: ProClubDocument, trackId: string) {
     const m = await this.requireMine(user, club);
     if (m.payment?.status === 'paid' && m.payment.trackId === trackId) return m;
     if (m.status !== 'payment_pending') throw invalidStatus();
     if (m.payment?.trackId !== trackId) throw new AppException('PAYMENT_MISMATCH', 'این پرداخت متعلق به عضویت شما نیست.', 400);
-    const result = await this.gateway.verify(trackId);
-    if (!result.paid || result.amount !== m.payment.amount) {
-      throw new AppException('PAYMENT_FAILED', 'پرداخت ناموفق بود. دوباره تلاش کنید.', 402);
-    }
+    await this.payments.handleCallback(trackId);
+    const after = await this.requireMine(user, club);
+    if (after.payment?.status === 'paid' && after.payment.trackId === trackId) return after;
+    throw new AppException('PAYMENT_FAILED', 'پرداخت ناموفق بود. دوباره تلاش کنید.', 402);
+  }
+
+  /**
+   * Payment handler for purpose `club_fee` (idempotent). Advances payment_pending → payment_completed → video_pending
+   * when the paid trackId is the membership's current one. Money for an abandoned or superseded attempt is never
+   * lost: it is credited to the payer's wallet.
+   */
+  async onPaymentPaid(p: PaymentDocument) {
+    const m = p.refId && isValidObjectId(p.refId) ? await this.memberships.findById(p.refId).exec() : null;
+    if (!m) return;
+    if (m.payment?.trackId === p.trackId && m.payment?.status === 'paid') return;
     const now = new Date();
-    return this.transition(m, ['payment_pending'], {
-      $set: { status: 'video_pending', 'payment.status': 'paid', 'payment.refNumber': result.refNumber, 'payment.paidAt': now },
-      $push: { history: { $each: [{ status: 'payment_completed', at: now }, { status: 'video_pending', at: now }] } },
+    const advanced = await this.transition(
+      m,
+      ['payment_pending'],
+      {
+        $set: { status: 'video_pending', 'payment.status': 'paid', 'payment.refNumber': p.refNumber, 'payment.paidAt': now },
+        $push: { history: { $each: [{ status: 'payment_completed', at: now }, { status: 'video_pending', at: now }] } },
+      },
+      { 'payment.trackId': p.trackId, 'payment.status': 'pending' },
+    ).catch(() => null);
+    if (advanced) return;
+    const current = await this.memberships.findById(m._id).exec();
+    if (current?.payment?.trackId === p.trackId && current?.payment?.status === 'paid') return;
+    await this.wallet.credit(p.userId, p.amount, {
+      kind: 'adjustment',
+      description: 'بازگشت وجه پرداخت تکراری عضویت کلوب',
+      idempotencyKey: `payment-refund:${p.id}`,
+      ref: { type: 'payment', id: p.id },
     });
   }
 
@@ -218,9 +254,9 @@ export class MembershipsService {
   }
 
   /** Atomically applies `update` iff the membership is still in one of `from`; otherwise 409. */
-  async transition(m: ClubMembershipDocument, from: ClubStatus[], update: UpdateQuery<ClubMembership>) {
+  async transition(m: ClubMembershipDocument, from: ClubStatus[], update: UpdateQuery<ClubMembership>, where: QueryFilter<ClubMembership> = {}) {
     const updated = await this.memberships
-      .findOneAndUpdate({ _id: m._id, status: { $in: from } }, update, { returnDocument: 'after' })
+      .findOneAndUpdate({ ...where, _id: m._id, status: { $in: from } }, update, { returnDocument: 'after' })
       .exec();
     if (!updated) throw invalidStatus();
     if (updated.status !== m.status) this.emit(updated);

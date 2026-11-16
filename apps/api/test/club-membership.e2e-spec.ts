@@ -1,7 +1,6 @@
 import { createTestApp, TestApp } from './test-app.js';
 import { adminLogin, auth, newUser, uploadFile } from './helpers.js';
-import { createProClub, memberUnderReview, uploadVideo } from './club-helpers.js';
-import { MockClubPaymentGateway, CLUB_PAYMENT_GATEWAY } from '../src/pro-clubs/club-payment.gateway.js';
+import { createProClub, memberUnderReview, payOnMockGateway, uploadVideo } from './club-helpers.js';
 
 const M = '/api/v1/professional-clubs/180/membership';
 
@@ -31,7 +30,10 @@ describe('professional club membership', () => {
     const pay = await t.http().post(`${M}/payment`).set(auth(user)).expect(201);
     expect(pay.body).toMatchObject({ amount: 490000, status: 'payment_pending' });
     expect(pay.body.trackId).toBeTruthy();
-    expect(pay.body.payUrl).toContain(pay.body.trackId);
+    expect(pay.body.payUrl).toBe(`/api/v1/payments/mock-gateway/${pay.body.trackId}`);
+    expect(pay.body.redirectUrl).toBe(pay.body.payUrl);
+    expect(pay.body.paymentId).toBeTruthy();
+    await payOnMockGateway(t, pay.body.trackId);
 
     const ver = await t.http().post(`${M}/payment/verify`).set(auth(user)).send({ trackId: pay.body.trackId }).expect(200);
     expect(ver.body.status).toBe('video_pending');
@@ -76,12 +78,13 @@ describe('professional club membership', () => {
   it('a failed payment keeps payment_pending and can be retried', async () => {
     await t.http().post(M).set(auth(user)).send({ disciplineId: 'taekwondo', firstName: 'سارا', lastName: 'محمدی' }).expect(201);
     const pay = await t.http().post(`${M}/payment`).set(auth(user)).expect(201);
-    (t.app.get(CLUB_PAYMENT_GATEWAY) as MockClubPaymentGateway).fail(pay.body.trackId);
+    await payOnMockGateway(t, pay.body.trackId, false);
     const r = await t.http().post(`${M}/payment/verify`).set(auth(user)).send({ trackId: pay.body.trackId }).expect(402);
     expect(r.body.code).toBe('PAYMENT_FAILED');
     expect((await t.http().get(M).set(auth(user)).expect(200)).body.status).toBe('payment_pending');
     const again = await t.http().post(`${M}/payment`).set(auth(user)).expect(201);
     expect(again.body.trackId).not.toBe(pay.body.trackId);
+    await payOnMockGateway(t, again.body.trackId);
     await t.http().post(`${M}/payment/verify`).set(auth(user)).send({ trackId: again.body.trackId }).expect(200);
   });
 
@@ -90,11 +93,47 @@ describe('professional club membership', () => {
     const pay = await t.http().post(`${M}/payment`).set(auth(user)).expect(201);
     const r = await t.http().post(`${M}/payment/verify`).set(auth(user)).send({ trackId: 'mock-other' }).expect(400);
     expect(r.body.code).toBe('PAYMENT_MISMATCH');
+    await payOnMockGateway(t, pay.body.trackId);
     await t.http().post(`${M}/payment/verify`).set(auth(user)).send({ trackId: pay.body.trackId }).expect(200);
     const again = await t.http().post(`${M}/payment/verify`).set(auth(user)).send({ trackId: pay.body.trackId }).expect(200);
     expect(again.body.status).toBe('video_pending');
     const p = await t.http().post(`${M}/payment`).set(auth(user)).expect(409);
     expect(p.body.code).toBe('INVALID_CLUB_STATUS');
+  });
+
+  it('the gateway callback alone advances the membership (club_fee handler on PaymentsService)', async () => {
+    await t.http().post(M).set(auth(user)).send({ disciplineId: 'taekwondo', firstName: 'سارا', lastName: 'محمدی' }).expect(201);
+    const pay = await t.http().post(`${M}/payment`).set(auth(user)).expect(201);
+    const callback = await payOnMockGateway(t, pay.body.trackId);
+    const res = await t.http().get(callback).expect(302);
+    expect(res.headers.location).toBe(`http://localhost:5173/payments/result?paymentId=${pay.body.paymentId}&status=paid&purpose=club_fee`);
+    await t.http().get(callback).expect(302);
+    const m = (await t.http().get(M).set(auth(user)).expect(200)).body;
+    expect(m.status).toBe('video_pending');
+    expect(m.payment).toMatchObject({ amount: 490000, status: 'paid', trackId: pay.body.trackId });
+    expect(m.payment.refNumber).toBeTruthy();
+    expect(m.history.map((h: { status: string }) => h.status)).toEqual(['registered', 'payment_pending', 'payment_completed', 'video_pending']);
+    const p = (await t.http().get(`/api/v1/payments/${pay.body.paymentId}`).set(auth(user)).expect(200)).body;
+    expect(p).toMatchObject({ purpose: 'club_fee', status: 'paid', amount: 490000, refId: m.id });
+  });
+
+  it('verify without paying at the gateway → 402 and the membership stays payment_pending', async () => {
+    await t.http().post(M).set(auth(user)).send({ disciplineId: 'taekwondo', firstName: 'سارا', lastName: 'محمدی' }).expect(201);
+    const pay = await t.http().post(`${M}/payment`).set(auth(user)).expect(201);
+    const r = await t.http().post(`${M}/payment/verify`).set(auth(user)).send({ trackId: pay.body.trackId }).expect(402);
+    expect(r.body.code).toBe('PAYMENT_FAILED');
+    expect((await t.http().get(M).set(auth(user)).expect(200)).body.status).toBe('payment_pending');
+  });
+
+  it('paying an abandoned attempt does not advance the membership; that money goes to the wallet', async () => {
+    await t.http().post(M).set(auth(user)).send({ disciplineId: 'taekwondo', firstName: 'سارا', lastName: 'محمدی' }).expect(201);
+    const first = await t.http().post(`${M}/payment`).set(auth(user)).expect(201);
+    const second = await t.http().post(`${M}/payment`).set(auth(user)).expect(201);
+    await t.http().get(await payOnMockGateway(t, first.body.trackId)).expect(302);
+    const m = (await t.http().get(M).set(auth(user)).expect(200)).body;
+    expect(m.status).toBe('payment_pending');
+    expect(m.payment.trackId).toBe(second.body.trackId);
+    expect((await t.http().get('/api/v1/wallet').set(auth(user)).expect(200)).body.balance).toBe(490000);
   });
 
   it('a free club skips the gateway', async () => {
@@ -108,6 +147,7 @@ describe('professional club membership', () => {
   it('video must be the member’s own video file', async () => {
     await t.http().post(M).set(auth(user)).send({ disciplineId: 'taekwondo', firstName: 'سارا', lastName: 'محمدی' }).expect(201);
     const pay = await t.http().post(`${M}/payment`).set(auth(user)).expect(201);
+    await payOnMockGateway(t, pay.body.trackId);
     await t.http().post(`${M}/payment/verify`).set(auth(user)).send({ trackId: pay.body.trackId }).expect(200);
     const photo = await uploadFile(t, user, 'photo');
     const a = await t.http().post(`${M}/video`).set(auth(user)).send({ fileId: photo }).expect(400);

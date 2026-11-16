@@ -17,6 +17,7 @@ import { CertificatesService } from '../pro-clubs/certificates.service.js';
 import { ProClub, ProClubDocument } from '../pro-clubs/pro-club.schema.js';
 import { Counter } from '../pro-clubs/certificate.schema.js';
 import { SportClubsService } from '../sport-clubs/sport-clubs.service.js';
+import { MockZibalGateway, PAYMENT_GATEWAY } from '../payments/gateway.js';
 
 const PASSWORD = 'Seko@1234';
 const COACH_CODE = '4218';
@@ -124,6 +125,8 @@ export async function seedClubs(app: INestApplicationContext, superAdmin: UserDo
   async function submitted(user: UserDocument, disciplineId: string) {
     await memberships.join(user, club, { disciplineId });
     const { trackId } = await memberships.startPayment(user, club);
+    // Dev data: the payer completes the mock Zibal page, then the club fee is verified through PaymentsService.
+    await app.get<MockZibalGateway>(PAYMENT_GATEWAY).complete(trackId!, true);
     await memberships.verifyPayment(user, club, trackId!);
     const video = await files.upload(user, 'video', mp4(), 'split-180.mp4');
     return memberships.submitVideo(user, club, video.id);

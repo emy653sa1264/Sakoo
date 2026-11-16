@@ -26,12 +26,20 @@ export async function uploadVideo(t: TestApp, token: string): Promise<string> {
   return res.body.id;
 }
 
+/** Simulates the payer on the mock Zibal page; returns the callback path the gateway redirects the browser to. */
+export async function payOnMockGateway(t: TestApp, trackId: string, success = true): Promise<string> {
+  const res = await t.http().post(`/api/v1/payments/mock-gateway/${trackId}`).send({ success }).expect(303);
+  const u = new URL(res.headers.location, 'http://x');
+  return u.pathname + u.search;
+}
+
 const M = (slug: string) => `/api/v1/professional-clubs/${slug}/membership`;
 
 /** Join, pay (mock gateway) and submit a video → membership `under_review`. Returns the membership body. */
 export async function memberUnderReview(t: TestApp, token: string, slug = '180') {
   await t.http().post(M(slug)).set(auth(token)).send({ disciplineId: 'taekwondo', firstName: 'سارا', lastName: 'محمدی' }).expect(201);
   const pay = await t.http().post(`${M(slug)}/payment`).set(auth(token)).expect(201);
+  await payOnMockGateway(t, pay.body.trackId);
   await t.http().post(`${M(slug)}/payment/verify`).set(auth(token)).send({ trackId: pay.body.trackId }).expect(200);
   const fileId = await uploadVideo(t, token);
   const res = await t.http().post(`${M(slug)}/video`).set(auth(token)).send({ fileId }).expect(200);
