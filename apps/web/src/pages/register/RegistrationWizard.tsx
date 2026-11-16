@@ -322,6 +322,7 @@ function ReviewStep({
   const provinces = useProvinces();
   const cities = useCities(draft.provinceId || undefined);
   const disciplines = useDisciplines();
+  const sportName = (id: string) => nameOf([...(disciplines.data ?? []), ...(draft.customDisciplines ?? [])], id);
   const fields = new Set(INFO_FIELDS[draft.role]);
   const docsStep: StepKey = draft.role === 'student' ? 'info' : 'docs';
   const docs = DOCS[draft.role];
@@ -338,10 +339,10 @@ function ReviewStep({
         <Row label={FIELD_LABEL.nationalId}>{faNum(draft.nationalId)}</Row>
         {fields.has('relation') && draft.relation && <Row label={FIELD_LABEL.relation}>{RELATION_LABEL[draft.relation]}</Row>}
         {fields.has('studentName') && <Row label="فرزند">{draft.studentName}</Row>}
-        {fields.has('disciplineId') && <Row label="رشته">{nameOf(disciplines.data, draft.disciplineId)}</Row>}
+        {fields.has('disciplineId') && <Row label="رشته">{sportName(draft.disciplineId)}</Row>}
         {fields.has('organizationName') && <Row label={FIELD_LABEL.organizationName}>{draft.organizationName}</Row>}
         {fields.has('position') && <Row label={FIELD_LABEL.position}>{draft.position}</Row>}
-        {fields.has('disciplines') && <Row label="رشته">{draft.disciplines.map((d) => nameOf(disciplines.data, d) || d).join('، ')}</Row>}
+        {fields.has('disciplines') && <Row label="رشته">{draft.disciplines.map((d) => sportName(d) || d).join('، ')}</Row>}
         {fields.has('provinceId') && (
           <Row label="محل">{[nameOf(provinces.data, draft.provinceId), nameOf(cities.data, draft.cityId)].filter(Boolean).join('، ')}</Row>
         )}

@@ -13,7 +13,8 @@ export class Discipline {
   /** Comparison key (see `disciplineKey`), unique so the same sport is never added twice. */
   @Prop({ required: true, unique: true }) key: string;
   @Prop({ required: true, type: String }) status: 'approved' | 'pending';
-  @Prop({ type: Types.ObjectId }) createdBy?: Types.ObjectId;
+  /** Everyone who suggested this pending sport; each of them may use it in their own application. */
+  @Prop({ type: [Types.ObjectId], default: [] }) suggestedBy: Types.ObjectId[];
   /** Built-ins keep their file order; custom ones follow, by name. */
   @Prop() order?: number;
 }

@@ -9,6 +9,7 @@ import { faNum } from '@/lib/format';
 import { useCities, useDisciplines, useProvinces, type NamedItem } from '@/lib/queries';
 import { FIELD_LABEL, INFO_FIELDS, RELATION_LABEL, type Draft } from '@/lib/registration';
 import { cn } from '@/lib/utils';
+import { SuggestDiscipline, type SuggestedDiscipline } from './SuggestDiscipline';
 
 export const MAX_DISCIPLINES = 3;
 const CHIPS_COLLAPSED = 5;
@@ -72,11 +73,30 @@ export function InfoFields({ role, draft, errors, onChange }: InfoFieldsProps) {
         </fieldset>
       )}
       {fields.has('studentName') && text('studentName')}
-      {fields.has('disciplineId') && <DisciplineSelect value={draft.disciplineId} error={errors.disciplineId} onChange={(v) => onChange({ disciplineId: v })} />}
+      {fields.has('disciplineId') && (
+        <DisciplineSelect
+          value={draft.disciplineId}
+          extra={draft.customDisciplines}
+          error={errors.disciplineId}
+          onChange={(v) => onChange({ disciplineId: v })}
+          onAdded={(d) => onChange({ disciplineId: d.id, customDisciplines: withCustom(draft.customDisciplines, d) })}
+        />
+      )}
       {fields.has('organizationName') && text('organizationName', 'organization')}
       {fields.has('position') && text('position', 'organization-title')}
       {fields.has('disciplines') && (
-        <DisciplineChips value={draft.disciplines} error={errors.disciplines} onChange={(v) => onChange({ disciplines: v })} />
+        <DisciplineChips
+          value={draft.disciplines}
+          extra={draft.customDisciplines}
+          error={errors.disciplines}
+          onChange={(v) => onChange({ disciplines: v })}
+          onAdded={(d) =>
+            onChange({
+              disciplines: draft.disciplines.includes(d.id) ? draft.disciplines : [...draft.disciplines, d.id],
+              customDisciplines: withCustom(draft.customDisciplines, d),
+            })
+          }
+        />
       )}
       {fields.has('provinceId') && (
         <LocationFields
@@ -90,9 +110,33 @@ export function InfoFields({ role, draft, errors, onChange }: InfoFieldsProps) {
   );
 }
 
-function DisciplineSelect({ value, error, onChange }: { value: string; error?: string; onChange: (v: string) => void }) {
-  const { data } = useDisciplines();
+/** The public list plus this user's own suggestions (which are not public until approved). */
+function useDisciplineOptions(extra: NamedItem[] = []) {
+  const q = useDisciplines();
+  const list = q.data ?? [];
+  return { ...q, data: [...list, ...extra.filter((e) => !list.some((d) => d.id === e.id))] };
+}
+
+/** Remembers a suggested sport in the draft (only new, still-pending ones need remembering). */
+const withCustom = (list: NamedItem[] = [], d: SuggestedDiscipline): NamedItem[] =>
+  !d.pending || list.some((x) => x.id === d.id) ? list : [...list, { id: d.id, name: d.name }];
+
+function DisciplineSelect({
+  value,
+  extra,
+  error,
+  onChange,
+  onAdded,
+}: {
+  value: string;
+  extra?: NamedItem[];
+  error?: string;
+  onChange: (v: string) => void;
+  onAdded: (d: SuggestedDiscipline) => void;
+}) {
+  const { data } = useDisciplineOptions(extra);
   return (
+    <div className="space-y-2">
     <Field label={FIELD_LABEL.disciplineId} required error={error}>
       {(p) => (
         <SearchableSelect
@@ -108,12 +152,26 @@ function DisciplineSelect({ value, error, onChange }: { value: string; error?: s
         />
       )}
     </Field>
+    <SuggestDiscipline onAdded={onAdded} />
+    </div>
   );
 }
 
 /** Toggle chips, at most three (board 03). */
-function DisciplineChips({ value, error, onChange }: { value: string[]; error?: string; onChange: (v: string[]) => void }) {
-  const { data, isLoading } = useDisciplines();
+function DisciplineChips({
+  value,
+  extra,
+  error,
+  onChange,
+  onAdded,
+}: {
+  value: string[];
+  extra?: NamedItem[];
+  error?: string;
+  onChange: (v: string[]) => void;
+  onAdded: (d: SuggestedDiscipline) => void;
+}) {
+  const { data, isLoading } = useDisciplineOptions(extra);
   const [expanded, setExpanded] = useState(false);
   const all = data ?? [];
   // Keep selected ones visible when collapsed.
@@ -160,6 +218,7 @@ function DisciplineChips({ value, error, onChange }: { value: string[]; error?: 
         )}
       </div>
       {error && <p className="text-[13px] text-danger">{error}</p>}
+      <SuggestDiscipline onAdded={onAdded} disabled={full} />
     </fieldset>
   );
 }

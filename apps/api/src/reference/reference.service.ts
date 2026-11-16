@@ -20,12 +20,20 @@ interface RawProvince {
 }
 interface CachedDiscipline extends NamedItem {
   status: 'approved' | 'pending';
-  createdBy?: string;
+  suggestedBy: Set<string>;
   order: number;
 }
 
 /** New sports one user may suggest per day (picking an existing one never counts). */
 export const DISCIPLINE_SUGGESTIONS_PER_DAY = 3;
+
+const fromDoc = (d: { _id: string; name: string; status: 'approved' | 'pending'; suggestedBy?: Types.ObjectId[]; order?: number }): CachedDiscipline => ({
+  id: d._id,
+  name: d.name,
+  status: d.status,
+  suggestedBy: new Set((d.suggestedBy ?? []).map(String)),
+  order: d.order ?? 1000,
+});
 
 const load = <T>(file: string): T => JSON.parse(readFileSync(new URL(`./data/${file}`, import.meta.url), 'utf8'));
 
@@ -64,7 +72,7 @@ export class ReferenceService implements OnModuleInit {
       cities.forEach((c) => this.cityNames.set(c.id, c.name));
     }
     // Usable before the database answers (and in contexts without it).
-    this.builtIn.forEach((d, i) => this.remember({ ...d, status: 'approved', order: i }));
+    this.builtIn.forEach((d, i) => this.remember({ ...d, status: 'approved', suggestedBy: new Set(), order: i }));
   }
 
   async onModuleInit() {
@@ -79,7 +87,7 @@ export class ReferenceService implements OnModuleInit {
         })),
       );
       for (const d of await this.model.find().lean()) {
-        this.remember({ id: d._id, name: d.name, status: d.status, createdBy: d.createdBy ? String(d.createdBy) : undefined, order: d.order ?? 1000 });
+        this.remember(fromDoc(d));
       }
     } catch (e) {
       this.log.error(`could not load disciplines, using the built-in list: ${String(e)}`);
@@ -111,7 +119,7 @@ export class ReferenceService implements OnModuleInit {
   isValidDiscipline(id: string, forUserId?: string | Types.ObjectId): boolean {
     const d = this.byId.get(id);
     if (!d) return false;
-    return d.status === 'approved' || (!!forUserId && d.createdBy === String(forUserId));
+    return d.status === 'approved' || (!!forUserId && d.suggestedBy.has(String(forUserId)));
   }
 
   isPendingDiscipline(id: string): boolean {
@@ -138,20 +146,27 @@ export class ReferenceService implements OnModuleInit {
     const name = normalizePersianText(rawName);
     const key = disciplineKey(name);
     const found = this.byKey.get(key);
-    if (found) return { id: found.id, name: found.name, pending: found.status === 'pending' };
+    if (found) {
+      // Someone else suggested it first: this person may use it too (no squatting a name to block others).
+      if (found.status === 'pending' && !found.suggestedBy.has(String(userId))) {
+        await this.model.updateOne({ _id: found.id }, { $addToSet: { suggestedBy: userId } });
+        found.suggestedBy.add(String(userId));
+      }
+      return { id: found.id, name: found.name, pending: found.status === 'pending' };
+    }
     if (await rateLimitWait(this.redis, `discipline-suggest:${userId}`, DISCIPLINE_SUGGESTIONS_PER_DAY, 86_400)) throw tooManyRequests();
     const id = `d-${randomBytes(5).toString('hex')}`;
     try {
-      await this.model.create({ _id: id, name, key, status: 'pending', createdBy: userId, order: 1000 });
+      await this.model.create({ _id: id, name, key, status: 'pending', suggestedBy: [userId], order: 1000 });
     } catch (e) {
       if ((e as { code?: number }).code !== 11000) throw e;
       // Same name suggested at the same moment by someone else: use theirs.
-      const other = await this.model.findOne({ key }).lean();
+      const other = await this.model.findOneAndUpdate({ key }, { $addToSet: { suggestedBy: userId } }, { returnDocument: 'after' }).lean();
       if (!other) throw e;
-      this.remember({ id: other._id, name: other.name, status: other.status, createdBy: other.createdBy ? String(other.createdBy) : undefined, order: 1000 });
+      this.remember(fromDoc(other));
       return { id: other._id, name: other.name, pending: other.status === 'pending' };
     }
-    this.remember({ id, name, status: 'pending', createdBy: String(userId), order: 1000 });
+    this.remember({ id, name, status: 'pending', suggestedBy: new Set([String(userId)]), order: 1000 });
     return { id, name, pending: true };
   }
 

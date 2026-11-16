@@ -1,3 +1,4 @@
+import type { NamedItem } from '@/lib/queries';
 import {
   ClubManagerApplication,
   CoachApplication,
@@ -168,6 +169,8 @@ export interface Draft extends Record<TextField, unknown> {
   files: Partial<Record<FileField, FileMeta>>;
   /** Chosen coach display (not sent). */
   coach?: { name: string; code: string };
+  /** Sports this user suggested («رشتهٔ من در فهرست نیست»); not on the public list until approved (not sent). */
+  customDisciplines?: NamedItem[];
 }
 
 export const emptyDraft = (role: ApplicantRole): Draft => ({

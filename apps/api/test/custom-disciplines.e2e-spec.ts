@@ -44,6 +44,14 @@ describe('custom disciplines', () => {
     expect((await publicList()).find((d) => d.id === s.body.id)?.name).toBe('پارکور');
   });
 
+  it('a second person suggesting the same pending sport can use it too (no name squatting)', async () => {
+    const first = await suggest('شنای باله').expect(201);
+    const other = await newUser(t, '09120000703');
+    const second = await suggest('شنای  باله', other).expect(201);
+    expect(second.body).toEqual(first.body);
+    await t.http().post('/api/v1/registrations').set(auth(other)).send(await coachInput(t, other, { disciplines: [second.body.id] })).expect(201);
+  });
+
   it('matches existing sports despite spacing, ZWNJ or Arabic letters instead of creating duplicates', async () => {
     const a = await suggest('  تكواندو ').expect(201);
     expect(a.body).toEqual({ id: 'taekwondo', name: 'تکواندو', pending: false });
@@ -62,7 +70,10 @@ describe('custom disciplines', () => {
   });
 
   it(`allows ${DISCIPLINE_SUGGESTIONS_PER_DAY} new suggestions a day per user`, async () => {
-    const names = ['بیسبال', 'هاکی', 'اسکواش', 'کریکت']; // not used by other tests (the cache lives per app)
+    // Fresh names every run: saved suggestions are loaded into the service's cache when the app starts.
+    const letters = 'ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی';
+    const word = () => Array.from({ length: 6 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
+    const names = Array.from({ length: DISCIPLINE_SUGGESTIONS_PER_DAY + 1 }, word);
     for (const n of names.slice(0, DISCIPLINE_SUGGESTIONS_PER_DAY)) await suggest(n).expect(201);
     expect((await suggest(names[DISCIPLINE_SUGGESTIONS_PER_DAY]).expect(429)).body.code).toBe('TOO_MANY_REQUESTS');
     // Picking an existing sport never counts.
