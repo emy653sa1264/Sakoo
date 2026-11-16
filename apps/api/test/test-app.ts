@@ -7,6 +7,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/main.config.js';
 import { REDIS } from '../src/common/redis.module.js';
+import { SuperAdminSeeder } from '../src/users/super-admin.seeder.js';
 
 export interface TestApp {
   app: INestApplication;
@@ -28,6 +29,7 @@ export async function createTestApp(): Promise<TestApp> {
   const reset = async () => {
     await Promise.all(Object.values(mongo.collections).map((c) => c.deleteMany({})));
     await redis.flushdb();
+    await app.get(SuperAdminSeeder).run();
   };
   return { app, http, mongo, redis, reset, close: () => app.close() };
 }
