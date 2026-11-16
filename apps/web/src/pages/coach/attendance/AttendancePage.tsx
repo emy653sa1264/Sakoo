@@ -1,20 +1,15 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CalendarX, Check, ChevronLeft, ChevronRight, Clock3 } from 'lucide-react';
+import { CalendarX, Check, Clock3 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/common/EmptyState';
+import { JalaliDayPicker } from '@/components/common/JalaliDayPicker';
 import { Button } from '@/components/ui/button';
 import { coachKeys, fetchDay, openSession } from '@/features/coach/api';
 import { faRange, tehranToday } from '@/features/coach/labels';
 import { Chip, LoadError, Loading, PageHeader } from '@/features/coach/ui';
-import { faInt, faWeekdayDate } from '@/lib/format';
-
-const shift = (date: string, days: number) => {
-  const d = new Date(`${date}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-};
+import { faInt } from '@/lib/format';
 
 /** Day agenda for attendance: pick a class, open its session, take attendance. */
 export default function AttendancePage() {
@@ -31,17 +26,8 @@ export default function AttendancePage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title="حضور و غیاب" subtitle="کلاس را انتخاب کنید و با یک لمس برای هر نفر ثبت کنید." />
-      <div className="mb-4 flex items-center justify-between gap-2 rounded-card border border-line/70 bg-white p-2">
-        <Button variant="ghost" size="icon" aria-label="روز قبل" onClick={() => setDate(shift(date, -1))}>
-          <ChevronRight aria-hidden="true" />
-        </Button>
-        <span className="text-[15px] font-bold text-ink">
-          {date === today ? 'امروز · ' : ''}
-          {faWeekdayDate(`${date}T12:00:00+03:30`)}
-        </span>
-        <Button variant="ghost" size="icon" aria-label="روز بعد" disabled={date >= today} onClick={() => setDate(shift(date, 1))}>
-          <ChevronLeft aria-hidden="true" />
-        </Button>
+      <div className="mb-4">
+        <JalaliDayPicker value={date} onChange={setDate} today={today} max={today} />
       </div>
       {q.isLoading ? (
         <Loading />
