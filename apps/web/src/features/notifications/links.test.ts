@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { resolveNotificationLink } from './links';
+
+describe('resolveNotificationLink', () => {
+  it('maps the API role-neutral links onto web routes', () => {
+    expect(resolveNotificationLink('/clubs/judo-180', '/student')).toBe('/professional-clubs/judo-180');
+    expect(resolveNotificationLink('/wallet', '/parent')).toBe('/parent/wallet');
+    expect(resolveNotificationLink('/wallet', '/club')).toBe('/club/wallet');
+    expect(resolveNotificationLink('/coach/club-invites', '/coach')).toBe('/coach/invites');
+    expect(resolveNotificationLink('/coach/finance', '/coach')).toBe('/coach/wallet');
+    expect(resolveNotificationLink('/admin/clubs?membership=abc123', '/admin')).toBe('/admin/clubs/abc123');
+  });
+
+  it('keeps links that already exist as web routes', () => {
+    expect(resolveNotificationLink('/certificates/SEKO-1', '/student')).toBe('/certificates/SEKO-1');
+    expect(resolveNotificationLink('/shop/orders/o1', '/student')).toBe('/shop/orders/o1');
+    expect(resolveNotificationLink('/student/progress', '/student')).toBe('/student/progress');
+    expect(resolveNotificationLink('/register/status', '/coach')).toBe('/register/status');
+  });
+
+  it('refuses external or empty links', () => {
+    expect(resolveNotificationLink(undefined, '/coach')).toBeNull();
+    expect(resolveNotificationLink('//evil.example', '/coach')).toBeNull();
+    expect(resolveNotificationLink('https://evil.example', '/coach')).toBeNull();
+  });
+});

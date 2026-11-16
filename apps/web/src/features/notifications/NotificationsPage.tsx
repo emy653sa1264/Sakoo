@@ -2,6 +2,8 @@ import type { NotificationType } from '@seko/shared';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Award,
+  BadgeCheck,
+  Banknote,
   Bell,
   BellOff,
   CalendarPlus,
@@ -11,19 +13,24 @@ import {
   FileWarning,
   Link2,
   Loader2,
+  Package,
   ShieldCheck,
   ShieldX,
   TrendingUp,
   UserPlus,
+  Video,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
 import { faInt, faRelative } from '@/lib/format';
+import { ROLE_BASE } from '@/lib/nav';
 import { cn } from '@/lib/utils';
+import { resolveNotificationLink } from './links';
 import { fetchNotifications, markAllRead, markRead, notificationKeys, PAGE_SIZE, type NotificationDto } from './api';
 
 const ICONS: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
@@ -37,6 +44,13 @@ const ICONS: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   progress_updated: { icon: TrendingUp, tone: 'bg-primary-50 text-primary' },
   badge_awarded: { icon: Award, tone: 'bg-saffron-50 text-saffron' },
   parent_linked: { icon: Link2, tone: 'bg-primary-50 text-primary' },
+  club_membership_status: { icon: Award, tone: 'bg-primary-50 text-primary' },
+  club_video_submitted: { icon: Video, tone: 'bg-warning-50 text-warning' },
+  club_certificate_issued: { icon: BadgeCheck, tone: 'bg-saffron-50 text-saffron' },
+  withdrawal_decided: { icon: Wallet, tone: 'bg-primary-50 text-primary' },
+  order_status_changed: { icon: Package, tone: 'bg-primary-50 text-primary' },
+  club_invite: { icon: UserPlus, tone: 'bg-primary-50 text-primary' },
+  tuition_received: { icon: Banknote, tone: 'bg-success-50 text-success' },
 };
 
 function Item({ n, onOpen }: { n: NotificationDto; onOpen: (n: NotificationDto) => void }) {
@@ -73,6 +87,8 @@ export default function NotificationsPage() {
   const [unread, setUnread] = useState(false);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const base = Object.values(ROLE_BASE).find((b) => pathname === b || pathname.startsWith(`${b}/`)) ?? '';
   const q = useInfiniteQuery({
     queryKey: notificationKeys.list(unread),
     queryFn: ({ pageParam }) => fetchNotifications(unread, pageParam),
@@ -92,7 +108,8 @@ export default function NotificationsPage() {
 
   const open = (n: NotificationDto) => {
     if (!n.read) one.mutate(n.id);
-    if (n.link?.startsWith('/') && !n.link.startsWith('//')) navigate(n.link);
+    const to = resolveNotificationLink(n.link, base);
+    if (to) navigate(to);
   };
 
   return (

@@ -40,6 +40,20 @@ describe('NotificationsPage', () => {
     expect(fetch.mock.calls.some(([u, i]) => String(u).includes('/notifications/a/read') && i?.method === 'POST')).toBe(true);
   });
 
+  it('maps role-neutral API links onto the current role area', async () => {
+    const parent = fakeAuth({ user: me({ roles: [{ role: 'parent', status: 'approved' }], activeRole: 'parent' }) });
+    mockFetch({
+      'GET /notifications': () => ({
+        items: [n('w', { type: 'withdrawal_decided', link: '/wallet', read: true })],
+        total: 1,
+        unreadCount: 0,
+      }),
+    });
+    renderPage(<NotificationsPage />, { path: '/parent/notifications', auth: parent });
+    await userEvent.click(await screen.findByRole('button', { name: /اعلان w/ }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/parent/wallet'));
+  });
+
   it('filters unread and marks all read', async () => {
     let readAll = false;
     const fetch = mockFetch({
