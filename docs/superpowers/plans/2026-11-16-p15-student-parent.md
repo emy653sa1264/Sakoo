@@ -28,3 +28,14 @@ Branch `p15-student-parent` from main `acece62`. TDD: failing test first for eve
 10. `/parent/profile`: account card, linked children with unlink (confirm dialog), «افزودن فرزند», sign out.
 11. Mobile top bar title: home items (`end`) only match exactly, plus `PAGE_TITLES` for extra pages (`/parent/link`, `/student/link-parent`, attendance, `/coach/messages`).
 12. Screenshots at 1440 / 390 / 360 with seeded data; tests + build.
+
+## Rulings
+- Ruling: messages are one thread per parent × coach (not per child), allowed only while the parent is linked to a student whose coach is that coach; otherwise 404 THREAD_NOT_FOUND — matches «پیام به مربی» on board 05 and the existing parent-link authz — cost if wrong: add `studentId` to the thread key.
+- Ruling: a `message_received` notification is sent only when the message is the first unread one in that thread, and opening or replying to a thread marks incoming messages read — avoids flooding the bell — cost if wrong: one condition.
+- Ruling: the unread count (`GET /messages/unread-count`) only counts threads the user may still open, so an unlinked child's coach cannot leave a badge that never clears — cost if wrong: a slightly heavier query.
+- Ruling: the coach inbox is a new nav item «پیام‌ها» (badge `unreadMessages`) plus a dashboard banner when there are unread messages — the inbox must be reachable to start a conversation, not only when something is unread; this adds one row to the board 04 sidebar — cost if wrong: remove one nav line.
+- Ruling: the parent home tuition card calls `GET /tuition?studentId=` (no API change) and shows the oldest unpaid month (all classes summed, «معوق» when it is a past month) or «پرداخت شده» — the smaller change — cost if wrong: one extra request per child view.
+- Ruling: due date on the card is day 10 of the month (API `TUITION_DUE_DAY`), not board 05's «۱ آذر» — the API rule is the authority — cost if wrong: one constant.
+- Ruling: student class cards take the fee status from `GET /tuition` (current month) and `nextSession` was added to `GET /student/classes` — reuse rather than a new endpoint — cost if wrong: none.
+- Ruling: the mobile top bar title comes from `pageTitle()` in nav.ts: extra pages have their own titles and role-home items match only exactly — fixes «خانه» on /parent/link and /student/link-parent — cost if wrong: one map.
+- Ruling: messages are sent with the button or Ctrl/⌘+Enter; Enter adds a new line — phones have no modifier keys and Persian messages are often multi-line — cost if wrong: one key handler.

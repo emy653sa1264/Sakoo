@@ -116,6 +116,14 @@ describe('parent ↔ coach messages', () => {
     await t.http().get(`/api/v1/parent/messages/threads/${coach.id}`).set(auth(otherParent.token)).expect(404);
   });
 
+  it('replying marks the incoming messages read', async () => {
+    await send(parent, `parent/messages/threads/${coach.id}`, { body: 'سلام' }).expect(201);
+    expect(await unread(coach)).toBe(1);
+    await send(coach, `coach/messages/threads/${parent.id}`, { body: 'سلام، بفرمایید' }).expect(201);
+    expect(await unread(coach)).toBe(0);
+    expect(await unread(parent)).toBe(1);
+  });
+
   it('unlinking the child closes the thread', async () => {
     await send(parent, `parent/messages/threads/${coach.id}`, { body: 'سلام' }).expect(201);
     await t.http().delete(`/api/v1/parent/children/${sara.id}`).set(auth(parent.token)).expect(204);

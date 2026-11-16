@@ -131,6 +131,8 @@ export class MessagesService {
     const pair = this.pair(side, me, p.id);
     const hadUnread = await this.messages.exists({ ...pair, recipientId: p.id, readAt: { $exists: false } });
     const doc = await this.messages.create({ ...pair, senderId: mine, recipientId: p.id, body });
+    // Replying means the sender has seen the thread.
+    await this.messages.updateMany({ ...pair, recipientId: mine, readAt: { $exists: false } }, { $set: { readAt: new Date() } });
     if (!hadUnread) {
       const sender = await this.roster.person(mine, side);
       this.notifications.notifyQuietly([p.id], {

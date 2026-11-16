@@ -66,12 +66,12 @@ function ThreadList({ side, threads, selected }: { side: Side; threads: Thread[]
               <Initials name={t.peerName} size={44} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-[15px] font-bold text-ink">{t.peerName}</span>
+                  <span className="min-w-0 truncate text-[15px] font-bold text-ink">{t.peerName}</span>
                   {t.lastMessage && <span className="shrink-0 text-[11px] text-ink-2">{stamp(t.lastMessage.createdAt)}</span>}
                 </span>
                 <span className="block truncate text-caption font-normal text-ink-2">{cfg.relation(firstNames(t.children))}</span>
                 <span className="mt-0.5 flex items-center justify-between gap-2">
-                  <span className={cn('truncate text-sm', t.unread ? 'font-bold text-ink' : 'text-ink-2')}>
+                  <span className={cn('min-w-0 truncate text-sm', t.unread ? 'font-bold text-ink' : 'text-ink-2')}>
                     {t.lastMessage ? `${t.lastMessage.fromMe ? 'شما: ' : ''}${t.lastMessage.body}` : 'هنوز پیامی نیست'}
                   </span>
                   {t.unread > 0 && (
@@ -182,6 +182,7 @@ function ThreadView({ side, peerId, fallback }: { side: Side; peerId: string; fa
         d ? { ...d, pages: d.pages.map((p, i) => (i === 0 ? { ...p, items: [...p.items, m] } : p)) } : d,
       );
       void qc.invalidateQueries({ queryKey: messageKeys.threads(side) });
+      void qc.invalidateQueries({ queryKey: messageKeys.unread });
     },
   });
 
@@ -257,7 +258,7 @@ export function MessagesView({ side }: { side: Side }) {
       <QueryGate isLoading={q.isLoading} error={q.error} retry={() => q.refetch()}>
         {threads.length || selected ? (
           <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-5">
-            <div className={cn(selected && 'hidden lg:block')}>
+            <div className={cn('min-w-0', selected && 'hidden lg:block')}>
               <ThreadList side={side} threads={threads} selected={selected} />
             </div>
             {selected ? (
