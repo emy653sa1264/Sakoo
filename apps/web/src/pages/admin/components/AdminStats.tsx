@@ -33,7 +33,7 @@ function Kpi({
       )}
       <div
         className={cn(
-          'mt-3 text-caption font-medium',
+          'mt-3 text-[12px] font-medium',
           noteTone === 'warning' && 'text-warning',
           noteTone === 'success' && 'text-success',
           noteTone === 'muted' && 'text-ink-2',

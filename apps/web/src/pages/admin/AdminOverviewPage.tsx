@@ -25,8 +25,8 @@ export default function AdminOverviewPage() {
       </header>
       <AdminStats />
       <div className="grid gap-5 md:grid-cols-2">
-        <WeeklyBars />
         <VideoReviewCard />
+        <WeeklyBars />
       </div>
     </div>
   );

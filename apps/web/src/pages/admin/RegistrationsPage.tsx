@@ -108,8 +108,8 @@ export default function RegistrationsPage() {
             disciplines={disciplines.data ?? []}
           />
           <div className="grid gap-5 md:grid-cols-2">
-            <WeeklyBars />
             <VideoReviewCard />
+            <WeeklyBars />
           </div>
         </div>
 
@@ -126,7 +126,7 @@ export default function RegistrationsPage() {
           </aside>
         ) : (
           <Sheet open={!!selectedId} onOpenChange={(o) => !o && select(undefined)}>
-            <SheetContent side="left" showCloseButton={false} className="w-full gap-0 overflow-y-auto bg-white p-0 sm:max-w-[480px]">
+            <SheetContent side="left" showCloseButton={false} className="gap-0 overflow-y-auto bg-white p-0 data-[side=left]:w-full data-[side=left]:sm:max-w-[480px]">
               <SheetTitle className="sr-only">پروندهٔ درخواست</SheetTitle>
               <SheetDescription className="sr-only">مدارک، چک‌لیست و تصمیم دربارهٔ درخواست</SheetDescription>
               {detail}

@@ -55,7 +55,8 @@ function docsOf(d: RegistrationDetail): ViewerDoc[] {
     const file = d.files.find((f) => f.id === d.data[field]);
     if (file) out.push({ key, file });
   }
-  return out;
+  // Documents first (board 06 opens on the certificate); the photo is also shown in the header.
+  return [...out.filter((x) => x.key !== 'photo'), ...out.filter((x) => x.key === 'photo')];
 }
 
 const RELATION: Record<string, string> = { father: 'پدر', mother: 'مادر' };

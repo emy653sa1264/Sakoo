@@ -38,13 +38,13 @@ describe('RegistrationDetailPanel', () => {
   it('pages through the documents with an authenticated preview', async () => {
     const { fn } = open();
     const viewer = await screen.findByRole('region', { name: 'مدارک' });
-    expect(within(viewer).getByText('عکس ۳×۴')).toBeInTheDocument();
-    expect(within(viewer).getByText(/۱ از ۲/)).toBeInTheDocument();
-    expect(await within(viewer).findByRole('img', { name: 'عکس ۳×۴' })).toHaveAttribute('src', 'blob:mock');
-    await userEvent.click(within(viewer).getByRole('button', { name: 'مدرک بعدی' }));
     expect(within(viewer).getByText('گواهی مربیگری')).toBeInTheDocument();
+    expect(within(viewer).getByText(/PDF · ۱ از ۲/)).toBeInTheDocument();
+    expect(await within(viewer).findByTitle('گواهی مربیگری')).toHaveAttribute('src', 'blob:mock');
+    await userEvent.click(within(viewer).getByRole('button', { name: 'مدرک بعدی' }));
+    expect(within(viewer).getByText('عکس ۳×۴')).toBeInTheDocument();
     expect(within(viewer).getByText(/۲ از ۲/)).toBeInTheDocument();
-    expect(await within(viewer).findByTitle('گواهی مربیگری')).toBeInTheDocument();
+    expect(await within(viewer).findByRole('img', { name: 'عکس ۳×۴' })).toHaveAttribute('src', 'blob:mock');
     const fileCalls = calls(fn).filter((c) => c.url.pathname.startsWith('/api/v1/files/'));
     expect(fileCalls.map((c) => c.url.pathname)).toEqual(expect.arrayContaining(['/api/v1/files/f-cert']));
   });

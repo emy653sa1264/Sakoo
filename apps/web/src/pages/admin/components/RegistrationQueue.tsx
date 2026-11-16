@@ -113,21 +113,21 @@ function Row({ r, selected, onSelect }: { r: RegistrationRow; selected: boolean;
         onClick={onSelect}
         aria-current={selected ? 'true' : undefined}
         className={cn(
-          'relative flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 text-start text-sm transition-colors hover:bg-surface/70 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary md:py-3',
+          'relative flex w-full flex-wrap items-center gap-x-3 gap-y-2 py-3.5 ps-[68px] pe-4 md:px-4 text-start text-sm transition-colors hover:bg-surface/70 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary md:py-3',
           GRID,
           selected && 'bg-primary-50 hover:bg-primary-50',
         )}
       >
         {selected && <span className="absolute inset-y-0 end-0 w-[3px] bg-primary" aria-hidden="true" />}
         <span className="order-1 flex min-w-0 flex-1 items-center gap-3 md:order-none">
-          <Initials id={r.id} name={r.name} />
+          <Initials id={r.id} name={r.name} className="absolute start-4 top-3.5 md:static" />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-bold text-ink">{r.name}</span>
             <span className="mt-0.5 block text-caption text-ink-2">کد پیگیری {faNum(r.trackingCode)}</span>
           </span>
         </span>
         <span className="order-3 basis-full md:hidden" aria-hidden="true" />
-        <span className={cn(meta, 'ps-[52px] md:ps-0')}>
+        <span className={meta}>
           <RoleCell role={r.role} />
         </span>
         <span className={cn(meta, 'truncate md:text-ink')}>{r.city || '—'}</span>
@@ -239,7 +239,7 @@ export function RegistrationQueue({
         </label>
       </div>
 
-      <div className={cn('hidden border-b border-line px-4 pb-2.5 text-caption font-medium text-ink-2', GRID)} aria-hidden="true">
+      <div className={cn('hidden border-b border-line px-4 pb-2.5 text-[13px] font-medium text-ink-2', GRID)} aria-hidden="true">
         <span>متقاضی</span>
         <span>نقش</span>
         <span>محل</span>
