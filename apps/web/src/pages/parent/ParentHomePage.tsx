@@ -93,6 +93,7 @@ function ChildOverview({ child }: { child: ChildSummary }) {
               {d.coach ? (
                 <CoachRow
                   name={d.coach.name}
+                  photoFileId={d.coach.photoFileId}
                   subtitle={`مربی ${first}`}
                   action={
                     <Button asChild variant="outline" size="sm">

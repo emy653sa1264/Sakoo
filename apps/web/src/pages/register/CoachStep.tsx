@@ -7,12 +7,22 @@ import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faNum } from '@/lib/format';
+import { publicFileUrl } from '@/lib/public-files';
 import { nameOf, useCoachSearch, useDisciplines, useProvinces, type CoachHit } from '@/lib/queries';
 import type { Draft } from '@/lib/registration';
 import { cn } from '@/lib/utils';
 
 const AVATAR_TONES = ['from-[#8C95F5] to-[#3D4BE0]', 'from-[#F6C454] to-[#E6A21A]', 'from-[#6FD6B4] to-[#1E9E78]', 'from-[#F59AA0] to-[#D9434E]'];
 const toneOf = (id: string) => AVATAR_TONES[[...id].reduce((s, c) => s + c.charCodeAt(0), 0) % AVATAR_TONES.length];
+
+/** Approved coach photo from the public files endpoint; the board-03 gradient circle when absent or broken. */
+function CoachPhoto({ fileId, tone }: { fileId?: string; tone: string }) {
+  const [failed, setFailed] = useState(false);
+  if (fileId && !failed) {
+    return <img src={publicFileUrl(fileId)} alt="" loading="lazy" onError={() => setFailed(true)} className="size-12 shrink-0 rounded-full bg-surface object-cover" />;
+  }
+  return <span aria-hidden="true" className={cn('size-12 shrink-0 rounded-full bg-gradient-to-b', tone)} />;
+}
 
 function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
@@ -138,7 +148,7 @@ export function CoachStep({ draft, error, onChange, mode, onModeChange }: CoachS
           {error && <p className="text-[13px] text-danger">{error}</p>}
 
           {!active ? (
-            <p className="rounded-card bg-surface p-4 text-center text-sm text-ink-2">حداقل دو حرف از نام مربی را بنویسید یا فیلتر بگذارید.</p>
+            <p className="rounded-card border border-dashed border-line bg-white p-4 text-center text-sm text-ink-2">حداقل دو حرف از نام مربی را بنویسید یا فیلتر بگذارید.</p>
           ) : search.isLoading ? (
             <div className="space-y-3" aria-hidden="true">
               <Skeleton className="h-[72px] rounded-card" />
@@ -163,7 +173,7 @@ export function CoachStep({ draft, error, onChange, mode, onModeChange }: CoachS
                       )}
                     >
                       <input type="radio" name="coach" className="sr-only" checked={on} onChange={() => choose(c)} aria-label={`${c.name}، کد ${faNum(c.coachCode)}`} />
-                      <span aria-hidden="true" className={cn('size-12 shrink-0 rounded-full bg-gradient-to-b', toneOf(c.userId))} />
+                      <CoachPhoto fileId={c.photoFileId} tone={toneOf(c.userId)} />
                       <span className="min-w-0 flex-1">
                         <span className="block font-bold text-ink">{c.name}</span>
                         <span className="mt-0.5 block truncate text-[13px] text-ink-2">
