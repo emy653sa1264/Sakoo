@@ -47,7 +47,7 @@ export default function StudentsPage() {
       ) : rows.length === 0 ? (
         <EmptyState icon={UserRoundSearch} className="bg-white" title="شاگردی با این مشخصات پیدا نشد" />
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((s) => {
             const rate = s.attendanceRate;
             return (

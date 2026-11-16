@@ -43,7 +43,7 @@ function BeltLevelForm({ s }: { s: StudentDetail }) {
   const beltOptions = [...BELTS, ...(s.belt && !(BELTS as readonly string[]).includes(s.belt) ? [s.belt] : [])];
   return (
     <form
-      className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         if (Object.keys(patch).length) save.mutate();
@@ -167,7 +167,7 @@ export default function StudentProfilePage() {
         </span>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr] lg:gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-5">
         <div className="space-y-4">
           <Panel title="مهارت‌ها" subtitle="کمان ۱۸۰ درجه؛ با رسیدن به ۱۰۰٪ نشان دیجیتال خودکار صادر می‌شود">
             {s.skills.length === 0 ? (

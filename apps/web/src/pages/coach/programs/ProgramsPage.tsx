@@ -34,7 +34,7 @@ export default function ProgramsPage() {
           action={newBtn}
         />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {q.data.map((p) => {
             const pct = Math.round((p.currentWeek / p.weeks) * 100);
             const assigned = p.classIds.length + p.studentIds.length > 0;

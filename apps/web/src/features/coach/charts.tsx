@@ -24,11 +24,16 @@ export function WeeklyBars({ data, className }: { data: { week: number; rate: nu
                 className="flex h-full flex-1 flex-col items-center justify-end"
                 aria-label={`هفتهٔ ${faNum(d.week)}: ${d.rate === null ? 'بدون ثبت' : faPercent(d.rate)}`}
               >
-                {i === last && d.rate !== null && <span className="mb-1 text-[12px] font-extrabold text-ink">{faPercent(d.rate)}</span>}
                 <span
-                  className={cn('block w-full max-w-[30px] rounded-t-[6px]', i === last ? 'bg-primary' : 'bg-[#AAB1F4]')}
-                  style={{ height: `${Math.max(d.rate ?? 0, d.rate === null ? 0 : 2) * (i === last ? 0.86 : 0.94)}%` }}
-                />
+                  className={cn('relative block w-full max-w-[30px] rounded-t-[6px]', i === last ? 'bg-primary' : 'bg-[#AAB1F4]')}
+                  style={{ height: `${d.rate === null ? 0 : Math.max(d.rate, 2)}%` }}
+                >
+                  {i === last && d.rate !== null && (
+                    <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[12px] font-extrabold whitespace-nowrap text-ink">
+                      {faPercent(d.rate)}
+                    </span>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

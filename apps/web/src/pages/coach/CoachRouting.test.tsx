@@ -33,7 +33,7 @@ describe('coach routing', () => {
   it('/coach renders the coach dashboard with the live student-request badge', async () => {
     api();
     renderAt('/coach', 'coach');
-    expect(await screen.findByRole('heading', { level: 1, name: /سلام علی/ }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /سلام علی/ })).toBeInTheDocument();
     const nav = screen.getAllByRole('navigation', { name: 'منوی اصلی' })[0];
     expect(await within(nav).findByLabelText('۳ مورد جدید')).toBeInTheDocument();
   });
@@ -48,6 +48,6 @@ describe('coach routing', () => {
   ])('%s gets a notification centre at %s', async (role, path) => {
     api();
     renderAt(path, role);
-    expect(await screen.findByRole('heading', { level: 1, name: 'اعلان‌ها' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'اعلان‌ها' })).toBeInTheDocument();
   });
 });

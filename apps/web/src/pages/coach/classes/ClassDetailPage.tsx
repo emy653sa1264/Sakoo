@@ -164,7 +164,7 @@ export default function ClassDetailPage() {
         </p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr] lg:gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-5">
         <div className="space-y-4">
           <Panel title="برنامهٔ کلاس">
             <ul className="space-y-3 text-sm">

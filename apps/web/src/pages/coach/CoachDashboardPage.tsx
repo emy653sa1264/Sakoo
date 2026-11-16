@@ -147,7 +147,7 @@ function NextClassCard({ d, className }: { d: CoachDashboard; className?: string
         <Button
           variant="secondary"
           size="lg"
-          className="flex-1 text-navy"
+          className="flex-1 text-navy disabled:bg-white/70 disabled:text-navy/60"
           disabled={!isToday || start.isPending}
           onClick={() => start.mutate({ classId: n.classId, date: n.date })}
           title={isToday ? undefined : 'حضور و غیاب فقط در روز کلاس ثبت می‌شود'}
@@ -192,12 +192,12 @@ function Kpi({
         <span className={cn('grid size-9 shrink-0 place-items-center rounded-[10px]', tone)}>
           <Icon className="size-[18px]" aria-hidden="true" />
         </span>
-        <span className="truncate text-[13px] font-semibold text-ink sm:text-sm">{label}</span>
-        {estimated && <Chip className="ms-auto h-6 px-2 text-[11px]">تخمینی</Chip>}
+        <span className="min-w-0 text-[13px] leading-snug font-semibold text-ink sm:text-sm">{label}</span>
       </div>
-      <div className="mt-4 flex items-baseline gap-1.5">
+      <div className="mt-4 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
         <span className="text-[30px] leading-none font-black text-ink sm:text-[40px]">{value}</span>
         {unit && <span className="text-[13px] font-medium text-ink-2">{unit}</span>}
+        {estimated && <Chip className="h-6 px-2 text-[11px]">تخمینی</Chip>}
       </div>
       {foot && (
         <div
@@ -499,7 +499,7 @@ function RevenueChart({ d, className }: { d: CoachDashboard; className?: string 
               type="button"
               aria-pressed={range === r}
               onClick={() => setRange(r)}
-              className={cn('h-8 rounded-[9px] px-3 text-[12.5px] font-semibold', range === r ? 'bg-white text-ink shadow-sm' : 'text-ink-2')}
+              className={cn('h-8 rounded-[9px] px-3 text-[12.5px] font-semibold whitespace-nowrap', range === r ? 'bg-white text-ink shadow-sm' : 'text-ink-2')}
             >
               {faNum(r)} ماه
             </button>
@@ -548,15 +548,15 @@ export default function CoachDashboardPage() {
     <div>
       <Header d={d} />
       <InvitesBanner />
-      <div className="grid gap-4 lg:grid-cols-[1.45fr_2fr] lg:gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,2fr)] lg:gap-5">
         <NextClassCard d={d} />
         <Kpis d={d} />
       </div>
-      <div className="mt-4 grid gap-4 lg:mt-5 lg:grid-cols-[1.4fr_1fr] lg:gap-5">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-5">
         <RevenueChart d={d} />
         <AttendanceChart d={d} />
       </div>
-      <div className="mt-4 grid gap-4 lg:mt-5 lg:grid-cols-[1.25fr_1.45fr_0.95fr] lg:gap-5">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.45fr)_minmax(0,0.95fr)] lg:gap-5">
         <TodayClasses d={d} />
         <NearBadge d={d} />
         <Attention d={d} />

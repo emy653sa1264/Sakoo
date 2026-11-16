@@ -124,7 +124,7 @@ export default function ProgramDetailPage() {
         subtitle={[p.disciplineName, p.level].filter(Boolean).join(' · ')}
         back={{ to: '/coach/programs', label: 'بازگشت به برنامه‌ها' }}
       />
-      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr] lg:gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-5">
         <div className="space-y-4">
           <div className="rounded-card border border-line/70 bg-white p-5">
             <div className="flex items-center justify-between gap-3">
@@ -146,6 +146,7 @@ export default function ProgramDetailPage() {
                 key={n}
                 type="button"
                 aria-pressed={w === n}
+                ref={week === null && n === p.currentWeek ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'center' }) : undefined}
                 aria-label={`هفتهٔ ${faNum(n)}`}
                 onClick={() => setWeek(n)}
                 className={cn(
