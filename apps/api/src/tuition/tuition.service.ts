@@ -8,6 +8,8 @@ import { WalletService } from '../wallet/wallet.service.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import type { PaymentDocument } from '../payments/payment.schema.js';
 import type { UserDocument } from '../users/user.schema.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { toPersianDigits } from '@seko/shared';
 import { AppException } from '../common/errors.js';
 import { addDays, jalaliMonthStart, tehranDate } from '../training/tehran.js';
 
@@ -28,7 +30,20 @@ export class TuitionService {
     private readonly wallet: WalletService,
     private readonly payments: PaymentsService,
     private readonly roster: RosterService,
+    private readonly notifications: NotificationsService,
   ) {}
+
+  private async notifyCoach(doc: TuitionPaymentDocument, amount: number) {
+    const student = await this.roster.person(doc.studentId, 'student');
+    const toman = toPersianDigits(amount.toLocaleString('en-US')).replace(/,/g, '٬');
+    this.notifications.notifyQuietly([doc.coachId], {
+      type: 'tuition_received',
+      title: 'شهریه دریافت شد',
+      body: `${student.name} — شهریهٔ ${periodName(doc.period)}: ${toman} تومان`,
+      link: '/coach/finance',
+      data: { tuitionId: doc.id, studentId: String(doc.studentId), period: doc.period },
+    });
+  }
 
   /** The student the caller may pay for: themself (student) or a linked child (parent). */
   async resolveStudent(user: UserDocument, studentId?: string): Promise<Types.ObjectId> {
@@ -79,6 +94,7 @@ export class TuitionService {
     }
     try {
       await this.transfer(claimed, user._id, cls.title);
+      await this.notifyCoach(claimed, claimed.amount);
     } catch (e) {
       await this.tuition.updateOne(
         { _id: doc._id, status: 'paid', method: 'wallet', payerId: user._id },
@@ -145,6 +161,7 @@ export class TuitionService {
         idempotencyKey: `payment:${p.id}`,
         ref: { type: 'tuition', id: mine.id },
       });
+      if (doc.paymentId !== p.id) await this.notifyCoach(mine, p.amount);
       return;
     }
     // Already paid another way: the gateway money goes back to the payer's wallet.

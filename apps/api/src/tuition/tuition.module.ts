@@ -9,6 +9,7 @@ import { TrainingModule } from '../training/training.module.js';
 import { WalletModule } from '../wallet/wallet.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { PaymentsService } from '../payments/payments.service.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles } from '../auth/roles.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
@@ -50,6 +51,7 @@ export class TuitionController {
     TrainingModule,
     WalletModule,
     PaymentsModule,
+    NotificationsModule,
   ],
   providers: [TuitionService],
   controllers: [TuitionController],

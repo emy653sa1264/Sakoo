@@ -1,0 +1,142 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { OnEvent } from '@nestjs/event-emitter';
+import { type Connection, Types } from 'mongoose';
+import { OrderStatusLabels, toPersianDigits } from '@seko/shared';
+import { NotificationsService } from './notifications.service.js';
+import {
+  DomainEvents,
+  type CoachInvitedEvent,
+  type OrderStatusChangedEvent,
+  type WithdrawalDecidedEvent,
+} from './domain-events.js';
+import { ClubEvents, type ClubMembershipStatusChangedEvent } from '../pro-clubs/membership.schema.js';
+
+const faGrouped = (n: number) => toPersianDigits(n.toLocaleString('en-US')).replace(/,/g, '٬');
+
+/**
+ * In-app notifications for clubs, certificates, withdrawals, shop orders and sport-club invites.
+ * Reads club titles straight from their collections so this module does not depend on the feature modules.
+ * Links are role-neutral web paths; the web maps them to the viewer's area.
+ */
+@Injectable()
+export class DomainNotificationsListener {
+  private readonly log = new Logger(DomainNotificationsListener.name);
+
+  constructor(
+    private readonly notifications: NotificationsService,
+    @InjectConnection() private readonly connection: Connection,
+  ) {}
+
+  private async safely(what: string, fn: () => Promise<unknown>) {
+    try {
+      await fn();
+    } catch (e) {
+      this.log.error(`${what} notification failed: ${e}`);
+    }
+  }
+
+  @OnEvent(ClubEvents.MembershipStatusChanged, { async: true })
+  onMembership(e: ClubMembershipStatusChangedEvent) {
+    return this.safely('club membership', async () => {
+      const club = await this.connection.collection('proclubs').findOne({ _id: new Types.ObjectId(e.clubId) }, { projection: { title: 1, slug: 1 } });
+      if (!club) return;
+      const data = { membershipId: e.membershipId, clubSlug: club.slug, status: e.status };
+      const link = `/clubs/${club.slug}`;
+      const member = (title: string, body: string) =>
+        this.notifications.notify(e.userId, { type: 'club_membership_status', title, body, link, data });
+      if (e.status === 'video_pending') {
+        return member(`پرداخت عضویت ${club.title} تأیید شد`, 'اکنون ویدیوی خود را بارگذاری کنید.');
+      }
+      if (e.status === 'under_review') {
+        const admins = await this.connection
+          .collection('users')
+          .find({ roles: { $elemMatch: { role: 'super_admin', status: 'approved' } } }, { projection: { _id: 1 } })
+          .toArray();
+        return this.notifications.notifyMany(
+          admins.map((a) => a._id),
+          {
+            type: 'club_video_submitted',
+            title: `ویدیوی جدید برای داوری — ${club.title}`,
+            link: `/admin/clubs?membership=${e.membershipId}`,
+            data: { membershipId: e.membershipId, clubSlug: club.slug },
+          },
+        );
+      }
+      if (e.status === 'approved' || e.status === 'rejected' || e.status === 'correction_required') {
+        const feedback = (await this.membership(e.membershipId))?.review?.feedback;
+        const titles = {
+          approved: `ویدیوی شما در ${club.title} تأیید شد`,
+          rejected: `درخواست شما در ${club.title} رد شد`,
+          correction_required: `ویدیوی ${club.title} نیاز به اصلاح دارد`,
+        } as const;
+        const fallback = {
+          approved: 'گواهی شما به‌زودی صادر می‌شود.',
+          rejected: 'می‌توانید دوباره ثبت‌نام کنید.',
+          correction_required: 'ویدیوی اصلاح‌شده را بارگذاری کنید.',
+        } as const;
+        return member(titles[e.status], feedback ? `نظر داور: ${feedback}` : fallback[e.status]);
+      }
+    });
+  }
+
+  private membership(id: string) {
+    return this.connection
+      .collection<{ review?: { feedback?: string } }>('clubmemberships')
+      .findOne({ _id: new Types.ObjectId(id) } as never, { projection: { review: 1 } });
+  }
+
+  @OnEvent(ClubEvents.CertificateIssued, { async: true })
+  onCertificate(e: { code: string; userId: string; membershipId: string }) {
+    return this.safely('certificate', () =>
+      this.notifications.notify(e.userId, {
+        type: 'club_certificate_issued',
+        title: 'گواهی شما صادر شد',
+        body: `شمارهٔ گواهی: ${e.code}`,
+        link: `/certificates/${e.code}`,
+        data: { code: e.code, membershipId: e.membershipId },
+      }),
+    );
+  }
+
+  @OnEvent(DomainEvents.WithdrawalDecided, { async: true })
+  onWithdrawal(e: WithdrawalDecidedEvent) {
+    return this.safely('withdrawal', () =>
+      this.notifications.notify(e.userId, {
+        type: 'withdrawal_decided',
+        title: e.status === 'approved' ? 'درخواست برداشت شما پرداخت شد' : 'درخواست برداشت شما رد شد',
+        body:
+          e.status === 'approved'
+            ? `مبلغ ${faGrouped(e.amount)} تومان به حساب شما واریز شد.`
+            : `مبلغ ${faGrouped(e.amount)} تومان به کیف پول برگشت.${e.note ? ` دلیل: ${e.note}` : ''}`,
+        link: '/wallet',
+        data: { withdrawalId: e.withdrawalId, status: e.status, amount: e.amount },
+      }),
+    );
+  }
+
+  @OnEvent(DomainEvents.OrderStatusChanged, { async: true })
+  onOrder(e: OrderStatusChangedEvent) {
+    return this.safely('order', () =>
+      this.notifications.notify(e.userId, {
+        type: 'order_status_changed',
+        title: `سفارش ${toPersianDigits(e.number)}: ${OrderStatusLabels[e.status]}`,
+        link: `/shop/orders/${e.orderId}`,
+        data: { orderId: e.orderId, number: e.number, status: e.status },
+      }),
+    );
+  }
+
+  @OnEvent(DomainEvents.CoachInvited, { async: true })
+  onInvite(e: CoachInvitedEvent) {
+    return this.safely('club invite', () =>
+      this.notifications.notify(e.coachId, {
+        type: 'club_invite',
+        title: 'دعوت به همکاری با باشگاه',
+        body: `${e.clubName} شما را به جمع مربیان خود دعوت کرده است.`,
+        link: '/coach/club-invites',
+        data: { clubId: e.clubId },
+      }),
+    );
+  }
+}

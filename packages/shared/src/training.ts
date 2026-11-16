@@ -16,6 +16,13 @@ export const NotificationType = {
   ProgressUpdated: 'progress_updated',
   BadgeAwarded: 'badge_awarded',
   ParentLinked: 'parent_linked',
+  ClubMembershipStatus: 'club_membership_status',
+  ClubVideoSubmitted: 'club_video_submitted',
+  ClubCertificateIssued: 'club_certificate_issued',
+  WithdrawalDecided: 'withdrawal_decided',
+  OrderStatusChanged: 'order_status_changed',
+  ClubInvite: 'club_invite',
+  TuitionReceived: 'tuition_received',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 

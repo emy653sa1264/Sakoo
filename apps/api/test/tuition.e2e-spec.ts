@@ -1,5 +1,5 @@
 import { createTestApp, TestApp } from './test-app.js';
-import { makeCoach, makeStudent, makeParent, classBody, auth } from './training-helpers.js';
+import { makeCoach, makeStudent, makeParent, classBody, auth, eventually } from './training-helpers.js';
 import { payOnMockGateway } from './club-helpers.js';
 import { WalletService } from '../src/wallet/wallet.service.js';
 import { Types } from 'mongoose';
@@ -45,6 +45,11 @@ describe('tuition (class fee → coach wallet)', () => {
     const h = (await t.http().get('/api/v1/wallet/transactions').set(auth(coach.token)).expect(200)).body;
     expect(h.items).toHaveLength(1);
     expect(h.items[0]).toMatchObject({ kind: 'tuition_income', amount: FEE });
+    await eventually(async () => {
+      const n = (await t.http().get('/api/v1/notifications').set(auth(coach.token)).expect(200)).body.items;
+      expect(n.filter((x: { type: string }) => x.type === 'tuition_received')).toHaveLength(1);
+      expect(n[0].body).toContain('سارا محمدی');
+    });
   });
 
   it('parallel first payments debit once', async () => {

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Notification, NotificationSchema } from './notification.schema.js';
 import { NotificationsService } from './notifications.service.js';
 import { NotificationsListener } from './notifications.listener.js';
+import { DomainNotificationsListener } from './domain.listener.js';
 import { Application, ApplicationSchema } from '../registrations/application.schema.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
@@ -50,7 +51,7 @@ export class NotificationsController {
       { name: Application.name, schema: ApplicationSchema },
     ]),
   ],
-  providers: [NotificationsService, NotificationsListener],
+  providers: [NotificationsService, NotificationsListener, DomainNotificationsListener],
   controllers: [NotificationsController],
   exports: [NotificationsService],
 })
