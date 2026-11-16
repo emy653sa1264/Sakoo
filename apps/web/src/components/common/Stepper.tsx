@@ -1,5 +1,4 @@
 import { Check } from 'lucide-react';
-import { Fragment } from 'react';
 import { faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -41,31 +40,31 @@ export function Stepper({ steps, current, variant = 'line', className }: Stepper
   }
 
   return (
-    <ol className={cn('flex w-full items-center gap-2', className)} aria-label="مراحل">
+    <ol className={cn('flex w-full items-center gap-1.5', className)} aria-label="مراحل">
       {steps.map((s, i) => {
         const st = stateOf(i, current);
         return (
-          <Fragment key={s}>
+          <li
+            key={s}
+            data-state={st}
+            aria-current={st === 'current' ? 'step' : undefined}
+            className={cn('flex items-center gap-1.5', i > 0 ? 'min-w-0 flex-1' : 'shrink-0')}
+          >
             {i > 0 && (
-              <span
-                aria-hidden="true"
-                className={cn('h-0.5 min-w-3 flex-1 rounded-pill', i <= current ? 'bg-success' : 'bg-line')}
-              />
+              <span aria-hidden="true" className={cn('h-0.5 min-w-2 flex-1 rounded-pill', i <= current ? 'bg-success' : 'bg-line')} />
             )}
-            <li data-state={st} aria-current={st === 'current' ? 'step' : undefined} className="flex shrink-0 items-center gap-2">
-              <span
-                className={cn(
-                  'grid size-8 place-items-center rounded-full text-[13px] font-bold',
-                  st === 'done' && 'bg-success text-white',
-                  st === 'current' && 'border-2 border-primary bg-white text-primary ring-4 ring-primary-50',
-                  st === 'upcoming' && 'border border-line bg-white text-ink-2',
-                )}
-              >
-                {st === 'done' ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : faNum(i + 1)}
-              </span>
-              <span className={cn('text-sm', st === 'current' ? 'font-bold text-ink' : 'font-medium text-ink-2')}>{s}</span>
-            </li>
-          </Fragment>
+            <span
+              className={cn(
+                'grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-bold',
+                st === 'done' && 'bg-success text-white',
+                st === 'current' && 'border-2 border-primary bg-white text-primary ring-[3px] ring-primary-50',
+                st === 'upcoming' && 'border border-line bg-white text-ink-2',
+              )}
+            >
+              {st === 'done' ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : faNum(i + 1)}
+            </span>
+            <span className={cn('shrink-0 text-[13px]', st === 'current' ? 'font-bold text-ink' : 'font-medium text-ink-2')}>{s}</span>
+          </li>
         );
       })}
     </ol>

@@ -13,7 +13,7 @@ const PALETTE: Record<LogoVariant, { arc: string; rest: string; base: string; te
 
 const SIZES: Record<LogoSize, { mark: number; text: string; gap: string }> = {
   sm: { mark: 30, text: 'text-[20px]', gap: 'gap-2' },
-  md: { mark: 44, text: 'text-[30px]', gap: 'gap-3' },
+  md: { mark: 50, text: 'text-[38px]', gap: 'gap-3' },
   lg: { mark: 60, text: 'text-[44px]', gap: 'gap-4' },
   xl: { mark: 96, text: 'text-[88px]', gap: 'gap-5' },
 };

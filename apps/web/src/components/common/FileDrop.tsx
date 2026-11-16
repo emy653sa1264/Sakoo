@@ -108,56 +108,77 @@ export function FileDrop({ kind, accept, title, hint, onUploaded, onCleared, max
       </label>
 
       {hasFile && (
-        <div
-          className={cn(
-            'flex items-center gap-3 rounded-card border bg-white p-3',
-            state.phase === 'error' ? 'border-danger/40' : 'border-line',
-          )}
-        >
-          <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-gradient-to-b from-[#C9CEE6] to-[#A9B0D3]">
-            {state.preview ? (
-              <img src={state.preview} alt="" className="size-full object-cover" />
-            ) : (
-              <FileText className="size-5 text-white" aria-hidden="true" />
-            )}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-3">
-              <span dir="auto" className="truncate text-sm font-bold text-ink">
-                {state.name}
-              </span>
-              {state.size !== undefined && <span className="shrink-0 text-[13px] text-ink-2">{faFileSize(state.size)}</span>}
-            </div>
-            {state.phase === 'error' ? (
-              <p role="alert" className="mt-1.5 flex items-center gap-1 text-[13px] text-danger">
-                <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-                {state.message}
-              </p>
-            ) : (
-              <Progress
-                value={state.pct}
-                className="mt-2 h-1.5 bg-line/60"
-                indicatorClassName="bg-success"
-                aria-label={`پیشرفت بارگذاری ${state.name}`}
-              />
-            )}
-          </div>
-          <span className="shrink-0">
-            {state.phase === 'uploading' && <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />}
-            {state.phase === 'done' && (
-              <button type="button" onClick={clear} aria-label="حذف فایل" className="group grid size-8 place-items-center rounded-full">
-                <Check className="size-4 text-success group-hover:hidden" aria-hidden="true" />
-                <X className="hidden size-4 text-ink-2 group-hover:block" aria-hidden="true" />
-              </button>
-            )}
-            {state.phase === 'error' && (
-              <button type="button" onClick={clear} aria-label="حذف فایل" className="grid size-8 place-items-center rounded-full text-ink-2">
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            )}
-          </span>
-        </div>
+        <FilePreviewRow
+          name={state.name!}
+          size={state.size}
+          preview={state.preview}
+          phase={state.phase as 'uploading' | 'done' | 'error'}
+          pct={state.phase === 'error' ? 0 : state.pct}
+          error={state.phase === 'error' ? state.message : undefined}
+          onClear={clear}
+        />
       )}
+    </div>
+  );
+}
+
+export interface FilePreviewRowProps {
+  name: string;
+  size?: number;
+  preview?: string;
+  phase: 'uploading' | 'done' | 'error';
+  pct: number;
+  error?: string;
+  onClear?: () => void;
+  className?: string;
+}
+
+/** Uploaded-file row: thumbnail, name, Persian size, progress / error (board 01 «عکس-۳x۴.jpg ۱٫۲ مگابایت»). */
+export function FilePreviewRow({ name, size, preview, phase, pct, error, onClear, className }: FilePreviewRowProps) {
+  return (
+    <div
+      className={cn(
+        'flex items-center gap-3 rounded-card border bg-white p-3',
+        phase === 'error' ? 'border-danger/40' : 'border-line',
+        className,
+      )}
+    >
+      <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-gradient-to-b from-[#C9CEE6] to-[#A9B0D3]">
+        {preview ? <img src={preview} alt="" className="size-full object-cover" /> : <FileText className="size-5 text-white" aria-hidden="true" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-3">
+          <span dir="auto" className="truncate text-sm font-bold text-ink">
+            {name}
+          </span>
+          {size !== undefined && <span className="shrink-0 text-[13px] text-ink-2">{faFileSize(size)}</span>}
+        </div>
+        {phase === 'error' ? (
+          <p role="alert" className="mt-1.5 flex items-center gap-1 text-[13px] text-danger">
+            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+            {error}
+          </p>
+        ) : (
+          <Progress value={pct} className="mt-2 h-1.5 bg-line/60" indicatorClassName="bg-success" aria-label={`پیشرفت بارگذاری ${name}`} />
+        )}
+      </div>
+      <span className="shrink-0">
+        {phase === 'uploading' && <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />}
+        {phase === 'done' &&
+          (onClear ? (
+            <button type="button" onClick={onClear} aria-label="حذف فایل" className="group grid size-8 place-items-center rounded-full">
+              <Check className="size-4 text-success group-hover:hidden" aria-hidden="true" />
+              <X className="hidden size-4 text-ink-2 group-hover:block" aria-hidden="true" />
+            </button>
+          ) : (
+            <Check className="size-4 text-success" aria-label="بارگذاری کامل شد" />
+          ))}
+        {phase === 'error' && onClear && (
+          <button type="button" onClick={onClear} aria-label="حذف فایل" className="grid size-8 place-items-center rounded-full text-ink-2">
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        )}
+      </span>
     </div>
   );
 }

@@ -16,7 +16,7 @@ export interface AuthContextValue {
   setActiveRole(role: Role): Promise<Me>;
 }
 
-const AuthContext = createContext<AuthContextValue | null>(null);
+export const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null);

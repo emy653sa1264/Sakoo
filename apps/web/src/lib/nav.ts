@@ -1,0 +1,211 @@
+import type { Role } from '@seko/shared';
+import {
+  Award,
+  BarChart3,
+  Bell,
+  BookOpen,
+  Building2,
+  CalendarDays,
+  ClipboardCheck,
+  ClipboardList,
+  CreditCard,
+  Dumbbell,
+  FileBadge,
+  Home,
+  KeyRound,
+  LayoutGrid,
+  Megaphone,
+  Menu,
+  MessageSquare,
+  Network,
+  Receipt,
+  Settings,
+  ShieldCheck,
+  Star,
+  Store,
+  TrendingUp,
+  User,
+  UserCog,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+
+export interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  /** Key into the layout `badges` map (count shown next to the item). */
+  badgeKey?: string;
+  /** Group heading shown above this item (first item of a group only). */
+  section?: string;
+  /** Exact-match active state (role home pages). */
+  end?: boolean;
+}
+
+export interface TabItem extends NavItem {
+  /** Opens the full navigation sheet instead of navigating. */
+  more?: boolean;
+}
+
+/** URL prefix of each role area. */
+export const ROLE_BASE: Record<Role, string> = {
+  coach: '/coach',
+  student: '/student',
+  parent: '/parent',
+  club_manager: '/club',
+  legal_entity: '/org',
+  super_admin: '/admin',
+};
+
+const wallet = (base: string): NavItem => ({ to: `${base}/wallet`, label: 'کیف پول', icon: Wallet });
+const platform = (base: string): NavItem[] => [
+  { to: `${base}/clubs`, label: 'کلوب حرفه‌ای‌ها', icon: Award, section: 'سکو' },
+  { to: '/shop', label: 'فروشگاه', icon: Store },
+];
+
+/** Full navigation per role (desktop sidebar + mobile «بیشتر» sheet). Boards 04 & 06, Jp.txt module lists. */
+export const NAV: Record<Role, NavItem[]> = {
+  coach: [
+    { to: '/coach', label: 'خانه', icon: Home, end: true },
+    { to: '/coach/classes', label: 'کلاس‌ها', icon: CalendarDays },
+    { to: '/coach/students', label: 'شاگردان', icon: Users, badgeKey: 'studentRequests' },
+    { to: '/coach/attendance', label: 'حضور و غیاب', icon: ClipboardCheck },
+    { to: '/coach/programs', label: 'برنامهٔ تمرینی', icon: ClipboardList },
+    { to: '/coach/progress', label: 'گزارش پیشرفت', icon: TrendingUp },
+    { to: '/coach/finance', label: 'گزارش مالی', icon: Receipt },
+    wallet('/coach'),
+    ...platform('/coach'),
+  ],
+  student: [
+    { to: '/student', label: 'خانه', icon: Home, end: true },
+    { to: '/student/training', label: 'تمرین', icon: ClipboardList },
+    { to: '/student/progress', label: 'پیشرفت', icon: TrendingUp },
+    { to: '/student/badges', label: 'نشان‌ها', icon: Award },
+    { to: '/student/classes', label: 'کلاس‌ها', icon: CalendarDays },
+    { to: '/student/payments', label: 'پرداخت‌ها', icon: CreditCard },
+    wallet('/student'),
+    { to: '/student/profile', label: 'پروفایل', icon: User },
+    ...platform('/student'),
+  ],
+  parent: [
+    { to: '/parent', label: 'خانه', icon: Home, end: true },
+    { to: '/parent/progress', label: 'پیشرفت', icon: TrendingUp },
+    { to: '/parent/payments', label: 'پرداخت', icon: CreditCard },
+    { to: '/parent/messages', label: 'پیام‌ها', icon: MessageSquare, badgeKey: 'unreadMessages' },
+    wallet('/parent'),
+    { to: '/parent/profile', label: 'پروفایل', icon: User },
+    { to: '/shop', label: 'فروشگاه', icon: Store, section: 'سکو' },
+  ],
+  club_manager: [
+    { to: '/club', label: 'خانه', icon: Home, end: true },
+    { to: '/club/coaches', label: 'مربیان', icon: UserCog },
+    { to: '/club/students', label: 'هنرجویان', icon: Users },
+    { to: '/club/classes', label: 'کلاس‌ها', icon: CalendarDays },
+    { to: '/club/programs', label: 'برنامه‌های تمرینی', icon: ClipboardList },
+    { to: '/club/attendance', label: 'حضور و غیاب', icon: ClipboardCheck },
+    { to: '/club/progress', label: 'گزارش پیشرفت', icon: TrendingUp },
+    { to: '/club/finance', label: 'گزارش مالی', icon: Receipt },
+    { to: '/club/registrations', label: 'ثبت‌نام‌ها', icon: FileBadge, badgeKey: 'pendingRegistrations' },
+    { to: '/club/announcements', label: 'اطلاعیه‌ها', icon: Megaphone },
+    { to: '/club/profile', label: 'پروفایل باشگاه', icon: Building2 },
+    wallet('/club'),
+    ...platform('/club'),
+  ],
+  legal_entity: [
+    { to: '/org', label: 'خانه', icon: Home, end: true },
+    { to: '/org/profile', label: 'پروفایل سازمان', icon: Building2 },
+    { to: '/org/members', label: 'اعضا', icon: Users },
+    { to: '/org/coaches', label: 'مربیان', icon: UserCog },
+    { to: '/org/clubs', label: 'باشگاه‌ها', icon: Network },
+    { to: '/org/classes', label: 'کلاس‌ها', icon: CalendarDays },
+    { to: '/org/programs', label: 'برنامه‌های ورزشی', icon: Dumbbell },
+    { to: '/org/performance', label: 'گزارش عملکرد', icon: TrendingUp },
+    { to: '/org/finance', label: 'گزارش مالی', icon: Receipt },
+    { to: '/org/notifications', label: 'اعلان‌ها', icon: Bell, badgeKey: 'unreadNotifications' },
+    { to: '/org/access', label: 'مدیریت دسترسی', icon: KeyRound },
+    wallet('/org'),
+    { to: '/shop', label: 'فروشگاه', icon: Store, section: 'سکو' },
+  ],
+  super_admin: [
+    { to: '/admin', label: 'نمای کلی', icon: BarChart3, end: true },
+    { to: '/admin/users', label: 'کاربران', icon: Users },
+    { to: '/admin/registrations', label: 'تأیید ثبت‌نام', icon: ShieldCheck, badgeKey: 'pendingRegistrations' },
+    { to: '/admin/clubs', label: 'کلوب‌های حرفه‌ای', icon: Star },
+    { to: '/admin/certificates', label: 'گواهی‌ها', icon: Award, badgeKey: 'pendingCertificates' },
+    { to: '/admin/shop', label: 'فروشگاه', icon: Store },
+    { to: '/admin/blog', label: 'بلاگ', icon: BookOpen },
+    { to: '/admin/reports', label: 'گزارش‌ها', icon: TrendingUp },
+  ],
+};
+
+/** Items pinned to the bottom of the sidebar. */
+export const NAV_FOOTER: Partial<Record<Role, NavItem[]>> = {
+  super_admin: [{ to: '/admin/settings', label: 'تنظیمات', icon: Settings }],
+};
+
+const more: TabItem = { to: '#more', label: 'بیشتر', icon: Menu, more: true };
+
+/** Mobile bottom tabs (board 05). */
+export const MOBILE_TABS: Record<Role, TabItem[]> = {
+  coach: [
+    { to: '/coach', label: 'خانه', icon: Home, end: true },
+    { to: '/coach/classes', label: 'کلاس‌ها', icon: CalendarDays },
+    { to: '/coach/students', label: 'شاگردان', icon: Users, badgeKey: 'studentRequests' },
+    { to: '/coach/finance', label: 'مالی', icon: Wallet },
+    more,
+  ],
+  student: [
+    { to: '/student', label: 'خانه', icon: Home, end: true },
+    { to: '/student/training', label: 'تمرین', icon: ClipboardList },
+    { to: '/student/progress', label: 'پیشرفت', icon: TrendingUp },
+    { to: '/student/badges', label: 'نشان‌ها', icon: Award },
+    { to: '/student/profile', label: 'پروفایل', icon: User },
+  ],
+  parent: [
+    { to: '/parent', label: 'خانه', icon: Home, end: true },
+    { to: '/parent/progress', label: 'پیشرفت', icon: TrendingUp },
+    { to: '/parent/payments', label: 'پرداخت', icon: CreditCard },
+    { to: '/parent/messages', label: 'پیام‌ها', icon: MessageSquare, badgeKey: 'unreadMessages' },
+    { to: '/parent/profile', label: 'پروفایل', icon: User },
+  ],
+  club_manager: [
+    { to: '/club', label: 'خانه', icon: Home, end: true },
+    { to: '/club/classes', label: 'کلاس‌ها', icon: CalendarDays },
+    { to: '/club/students', label: 'هنرجویان', icon: Users },
+    { to: '/club/finance', label: 'مالی', icon: Wallet },
+    more,
+  ],
+  legal_entity: [
+    { to: '/org', label: 'خانه', icon: Home, end: true },
+    { to: '/org/members', label: 'اعضا', icon: Users },
+    { to: '/org/clubs', label: 'باشگاه‌ها', icon: Network },
+    { to: '/org/performance', label: 'گزارش‌ها', icon: TrendingUp },
+    more,
+  ],
+  super_admin: [
+    { to: '/admin', label: 'نمای کلی', icon: LayoutGrid, end: true },
+    { to: '/admin/registrations', label: 'ثبت‌نام', icon: ShieldCheck, badgeKey: 'pendingRegistrations' },
+    { to: '/admin/users', label: 'کاربران', icon: Users },
+    { to: '/admin/certificates', label: 'گواهی‌ها', icon: Award, badgeKey: 'pendingCertificates' },
+    more,
+  ],
+};
+
+/** Public header links (board 02). */
+export const PUBLIC_NAV: { to: string; label: string }[] = [
+  { to: '/', label: 'خانه' },
+  { to: '/professional-clubs', label: 'کلوب حرفه‌ای‌ها' },
+  { to: '/shop', label: 'فروشگاه' },
+  { to: '/blog', label: 'بلاگ' },
+  { to: '/terms', label: 'قوانین سایت' },
+  { to: '/about', label: 'درباره ما' },
+];
+
+/** Landing path for a user: their active approved role area, else the registration status page. */
+export function homePathFor(user: { roles: { role: Role; status: string }[]; activeRole?: Role } | null): string {
+  if (!user) return '/login';
+  const approved = user.roles.filter((r) => r.status === 'approved').map((r) => r.role);
+  const role = user.activeRole && approved.includes(user.activeRole) ? user.activeRole : approved[0];
+  return role ? ROLE_BASE[role] : user.roles.length ? '/register/status' : '/register';
+}
