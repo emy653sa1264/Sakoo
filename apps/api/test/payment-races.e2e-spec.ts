@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Types } from 'mongoose';
 import { createTestApp, TestApp } from './test-app.js';
 import { adminLogin, auth, newUser } from './helpers.js';
@@ -5,6 +6,7 @@ import { createProClub, payOnMockGateway } from './club-helpers.js';
 import { makeCoach, makeStudent, classBody } from './training-helpers.js';
 import { ExpiryJob } from '../src/shop/expiry.job.js';
 import { PaymentsService } from '../src/payments/payments.service.js';
+import { PAYMENT_GATEWAY } from '../src/payments/gateway.js';
 
 const M = '/api/v1/professional-clubs/180/membership';
 const JOIN = { disciplineId: 'taekwondo', firstName: 'سارا', lastName: 'محمدی' };
@@ -157,6 +159,27 @@ describe('pending-payment races, reconciliation, club slug, refund kind', () => 
     beforeEach(async () => {
       await t.reset();
       user = await newUser(t, '09121812222');
+    });
+
+    it('a callback whose payment expires while the gateway is verifying still records the money (review p5)', async () => {
+      const top = (await t.http().post('/api/v1/wallet/topup').set(auth(user)).send({ amount: 70_000 }).expect(201)).body;
+      const gateway = t.app.get<{ verify: (trackId: string) => Promise<unknown> }>(PAYMENT_GATEWAY);
+      const realVerify = gateway.verify.bind(gateway);
+      const spy = vi.spyOn(gateway, 'verify').mockImplementation(async (trackId: string) => {
+        const result = await realVerify(trackId);
+        // The expiry job runs between the callback's read (pending) and its conditional write.
+        await ageAllPayments(31);
+        await t.app.get(PaymentsService).expireStale(new Date(Date.now() - 30 * 60_000));
+        return result;
+      });
+      try {
+        await t.http().get(await payOnMockGateway(t, top.redirectUrl.split('/').pop()!)).expect(302);
+      } finally {
+        spy.mockRestore();
+      }
+      const p = (await t.http().get(`/api/v1/payments/${top.paymentId}`).set(auth(user)).expect(200)).body;
+      expect(p.status).toBe('paid');
+      expect(await balance(user)).toBe(70_000);
     });
 
     it('re-runs the handler of a paid payment whose fulfilment did not complete, exactly once', async () => {

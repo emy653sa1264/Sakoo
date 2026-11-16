@@ -82,7 +82,9 @@ export class PaymentsService {
       const set = ok
         ? { status: 'paid', paidAt: new Date(), refNumber: result.refNumber }
         : { status: 'failed', failedAt: new Date() };
-      await this.payments.updateOne({ _id: payment._id, status: payment.status }, { $set: set });
+      // Pending and expired are both undecided: the expiry job may flip pending → expired while we verify, and the
+      // gateway's answer must still win. A concurrent callback that already decided (paid/failed) is left alone.
+      await this.payments.updateOne({ _id: payment._id, status: { $in: ['pending', 'expired'] } }, { $set: set });
       payment = (await this.payments.findById(payment._id))!;
     }
     if (payment.status === 'paid' && !payment.fulfilledAt) {
