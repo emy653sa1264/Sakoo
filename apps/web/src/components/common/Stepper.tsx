@@ -1,0 +1,73 @@
+import { Check } from 'lucide-react';
+import { Fragment } from 'react';
+import { faNum } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+export interface StepperProps {
+  steps: string[];
+  /** Zero-based index of the current step. */
+  current: number;
+  /** `line` (board 01, desktop) or `bar` (board 03, compact mobile forms). */
+  variant?: 'line' | 'bar';
+  className?: string;
+}
+
+type StepState = 'done' | 'current' | 'upcoming';
+const stateOf = (i: number, current: number): StepState => (i < current ? 'done' : i === current ? 'current' : 'upcoming');
+
+export function Stepper({ steps, current, variant = 'line', className }: StepperProps) {
+  if (variant === 'bar') {
+    return (
+      <div className={cn('w-full', className)}>
+        <ol className="flex gap-1.5" aria-label="مراحل">
+          {steps.map((s, i) => {
+            const st = stateOf(i, current);
+            return (
+              <li
+                key={s}
+                data-state={st}
+                aria-current={st === 'current' ? 'step' : undefined}
+                aria-label={s}
+                className={cn('h-1.5 flex-1 rounded-pill', st === 'upcoming' ? 'bg-line' : st === 'done' ? 'bg-success' : 'bg-primary')}
+              />
+            );
+          })}
+        </ol>
+        <p className="mt-2 text-caption text-ink-2">
+          {`قدم ${faNum(current + 1)} از ${faNum(steps.length)} · ${steps[current] ?? ''}`}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <ol className={cn('flex w-full items-center gap-2', className)} aria-label="مراحل">
+      {steps.map((s, i) => {
+        const st = stateOf(i, current);
+        return (
+          <Fragment key={s}>
+            {i > 0 && (
+              <span
+                aria-hidden="true"
+                className={cn('h-0.5 min-w-3 flex-1 rounded-pill', i <= current ? 'bg-success' : 'bg-line')}
+              />
+            )}
+            <li data-state={st} aria-current={st === 'current' ? 'step' : undefined} className="flex shrink-0 items-center gap-2">
+              <span
+                className={cn(
+                  'grid size-8 place-items-center rounded-full text-[13px] font-bold',
+                  st === 'done' && 'bg-success text-white',
+                  st === 'current' && 'border-2 border-primary bg-white text-primary ring-4 ring-primary-50',
+                  st === 'upcoming' && 'border border-line bg-white text-ink-2',
+                )}
+              >
+                {st === 'done' ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : faNum(i + 1)}
+              </span>
+              <span className={cn('text-sm', st === 'current' ? 'font-bold text-ink' : 'font-medium text-ink-2')}>{s}</span>
+            </li>
+          </Fragment>
+        );
+      })}
+    </ol>
+  );
+}
