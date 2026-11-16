@@ -13,3 +13,4 @@ coverage/
 # Production secrets
 deploy/.env.prod
 deploy/backups/
+desktop.ini
