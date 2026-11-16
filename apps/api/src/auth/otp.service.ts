@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import { Redis } from 'ioredis';
 import { REDIS } from '../common/redis.module.js';
@@ -14,6 +14,7 @@ export const OTP_MAX_ATTEMPTS = 5;
 
 @Injectable()
 export class OtpService {
+  private readonly log = new Logger('Otp');
   constructor(
     @Inject(REDIS) private readonly redis: Redis,
     @Inject(SMS_PROVIDER) private readonly sms: SmsProvider,
@@ -37,7 +38,14 @@ export class OtpService {
       .set(`otp:${purpose}:${mobile}`, code, 'EX', OTP_TTL_SECONDS)
       .del(`otp:att:${purpose}:${mobile}`)
       .exec();
-    await this.sms.sendOtp(mobile, code);
+    try {
+      await this.sms.sendOtp(mobile, code);
+    } catch (e) {
+      // The user never received this code: drop it so nothing undeliverable stays valid. The cooldown is lifted so they can retry; the hourly counter stays.
+      await this.redis.del(`otp:${purpose}:${mobile}`, `otp:cd:${mobile}`);
+      this.log.error(`OTP SMS to ${mobile.slice(0, 4)}*** failed: ${String(e)}`);
+      throw new AppException('SMS_UNAVAILABLE', 'ارسال پیامک ممکن نشد. چند دقیقهٔ دیگر دوباره تلاش کنید.', 502);
+    }
   }
 
   /** Burns the code on success. Throws OTP_INVALID / OTP_LOCKED / OTP_EXPIRED. */

@@ -124,6 +124,10 @@ const personas: Persona[] = [
 ];
 
 async function main() {
+  // Demo data pays club fees on the mock gateway page and must never touch a real gateway or send real SMS.
+  if (env().PAYMENT_DRIVER !== 'mock' || env().SMS_DRIVER !== 'mock') {
+    throw new Error('The demo seed needs PAYMENT_DRIVER=mock and SMS_DRIVER=mock.');
+  }
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
   const users = app.get(UsersService);
   const files = app.get(FilesService);

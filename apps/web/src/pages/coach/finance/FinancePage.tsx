@@ -163,7 +163,7 @@ function Kpis({ d }: { d: CoachFinance }) {
         value={faInt(s.overdueStudents)}
         unit="نفر"
         className={s.overdueStudents > 0 ? 'border-danger/30' : undefined}
-        foot={s.overdueStudents > 0 ? `مهلت پرداخت: ${faNum(s.dueDay)}ام هر ماه` : 'شهریهٔ معوقی ندارید'}
+        foot={s.overdueStudents > 0 ? `مهلت پرداخت: روز ${faNum(s.dueDay)} هر ماه` : 'شهریهٔ معوقی ندارید'}
         footTone={s.overdueStudents > 0 ? 'danger' : 'success'}
       />
     </section>

@@ -168,7 +168,12 @@ export async function api<T = unknown>(path: string, init: ApiInit = {}): Promis
   if (res.status === 401 && !isAuthPath(path)) {
     if (await refreshAfter401()) res = await send(path, init);
   }
-  if (!res.ok) throw await toApiError(res);
+  if (!res.ok) {
+    const err = await toApiError(res);
+    // An admin suspended this account mid-session: every call will fail, so end the session (→ login page).
+    if (err.code === 'ACCOUNT_SUSPENDED' && !isAuthPath(path)) for (const cb of [...expiredListeners]) cb();
+    throw err;
+  }
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;

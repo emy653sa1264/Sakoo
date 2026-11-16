@@ -107,4 +107,23 @@ describe('api()', () => {
     expect(expired).not.toHaveBeenCalled();
     off();
   });
+
+  it('ACCOUNT_SUSPENDED on a live session ends the session (fires onSessionExpired)', async () => {
+    setAccessToken('t');
+    const expired = vi.fn();
+    const off = onSessionExpired(expired);
+    mockFetch(() => json(403, { code: 'ACCOUNT_SUSPENDED', message: 'حساب کاربری شما مسدود شده است.' }));
+    await expect(api('/coach/dashboard')).rejects.toMatchObject({ status: 403, code: 'ACCOUNT_SUSPENDED' });
+    expect(expired).toHaveBeenCalledTimes(1);
+    off();
+  });
+
+  it('ACCOUNT_SUSPENDED from /auth/* (login form) does not fire onSessionExpired', async () => {
+    const expired = vi.fn();
+    const off = onSessionExpired(expired);
+    mockFetch(() => json(403, { code: 'ACCOUNT_SUSPENDED', message: 'x' }));
+    await expect(api('/auth/login', { method: 'POST', body: {} })).rejects.toMatchObject({ code: 'ACCOUNT_SUSPENDED' });
+    expect(expired).not.toHaveBeenCalled();
+    off();
+  });
 });
