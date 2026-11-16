@@ -1,5 +1,5 @@
 import { Global, Module, OnModuleDestroy, Inject } from '@nestjs/common';
-import Redis from 'ioredis';
+import { Redis } from 'ioredis';
 import { env } from '../config/env.js';
 
 export const REDIS = Symbol('REDIS');

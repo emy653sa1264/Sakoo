@@ -1,7 +1,7 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
-import Redis from 'ioredis';
+import { Redis } from 'ioredis';
 import { REDIS } from '../common/redis.module.js';
 import { Public } from '../auth/public.decorator.js';
 
@@ -13,7 +13,7 @@ export class HealthController {
   @Get()
   async check() {
     const mongo = await this.mongo.db?.admin().ping().then(() => 'up').catch(() => 'down');
-    const redis = await this.redis.ping().then((r) => (r === 'PONG' ? 'up' : 'down')).catch(() => 'down');
+    const redis = await this.redis.ping().then((r: string) => (r === 'PONG' ? 'up' : 'down')).catch(() => 'down');
     return { mongo: mongo ?? 'down', redis };
   }
 }
