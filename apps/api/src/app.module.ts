@@ -13,6 +13,7 @@ import { FilesModule } from './files/files.controller.js';
 import { RegistrationsModule } from './registrations/registrations.module.js';
 import { WalletModule } from './wallet/wallet.module.js';
 import { ShopModule } from './shop/shop.module.js';
+import { BlogModule } from './blog/blog.module.js';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { ShopModule } from './shop/shop.module.js';
     AuthModule,
     WalletModule,
     ShopModule,
+    BlogModule,
   ],
   controllers: [HealthController, AdminPingController],
 })
