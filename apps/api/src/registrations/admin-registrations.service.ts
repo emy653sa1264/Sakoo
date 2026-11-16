@@ -11,6 +11,7 @@ import { FilesService } from '../files/files.service.js';
 import { toFileDto } from '../files/file.schema.js';
 import { ReferenceService } from '../reference/reference.service.js';
 import { AppException } from '../common/errors.js';
+import { tehranDate, tehranInstant } from '../training/tehran.js';
 
 /** Documents each role must provide (the "۲ از ۲" column on board 06). */
 export const REQUIRED_DOCS: Record<ApplicantRole, ApplicationItemKey[]> = {
@@ -98,10 +99,10 @@ export class AdminRegistrationsService {
 
   async stats() {
     const now = new Date();
-    const startOfDay = new Date(now);
-    startOfDay.setHours(0, 0, 0, 0);
+    // «امروز» is the Tehran calendar day, whatever the server's time zone.
+    const startOfDay = tehranInstant(tehranDate(now), '00:00');
     const weekAgo = new Date(now.getTime() - 7 * 24 * HOUR);
-    const [pending, pendingOver48h, approvedToday, awaitingCorrection, unreadable, review, byRole] = await Promise.all([
+    const [pending, pendingOver48h, approvedToday, awaitingCorrection, unreadable, review, byRole, pendingWithdrawals] = await Promise.all([
       this.applications.countDocuments({ status: 'pending' }),
       this.applications.countDocuments({ status: 'pending', submittedAt: { $lt: new Date(now.getTime() - 48 * HOUR) } }),
       this.applications.countDocuments({ status: 'approved', decidedAt: { $gte: startOfDay } }),
@@ -112,14 +113,16 @@ export class AdminRegistrationsService {
         { $match: { 'items.status': 'rejected', 'items.key': { $ne: 'personal' } } },
         { $count: 'n' },
       ]),
-      this.applications.aggregate<{ avg: number }>([
+      this.applications.aggregate<{ avg: number; n: number }>([
         { $match: { decidedAt: { $gte: weekAgo }, status: { $in: ['approved', 'rejected', 'correction_required'] } } },
-        { $group: { _id: null, avg: { $avg: { $subtract: ['$decidedAt', '$submittedAt'] } } } },
+        { $group: { _id: null, avg: { $avg: { $subtract: ['$decidedAt', '$submittedAt'] } }, n: { $sum: 1 } } },
       ]),
       this.applications.aggregate<{ _id: ApplicantRole; n: number }>([
         { $match: { createdAt: { $gte: weekAgo } } },
         { $group: { _id: '$role', n: { $sum: 1 } } },
       ]),
+      // Admin nav badge «برداشت‌ها» (read directly: the wallet module is not a dependency here).
+      this.applications.db.collection('withdrawals').countDocuments({ status: 'pending' }),
     ]);
     const byRoleThisWeek: Record<ApplicantRole, number> = { student: 0, parent: 0, coach: 0, club_manager: 0, legal_entity: 0 };
     byRole.forEach((r) => (byRoleThisWeek[r._id] = r.n));
@@ -128,6 +131,8 @@ export class AdminRegistrationsService {
       pendingOver48h,
       approvedToday,
       avgReviewMinutes: Math.round((review[0]?.avg ?? 0) / 60_000),
+      reviewedThisWeek: review[0]?.n ?? 0,
+      pendingWithdrawals,
       awaitingCorrection,
       unreadableDocs: unreadable[0]?.n ?? 0,
       byRoleThisWeek,
