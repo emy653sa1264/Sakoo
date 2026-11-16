@@ -131,6 +131,17 @@ describe('shop', () => {
       expect(tx.body.items[0]).toMatchObject({ kind: 'shop_order', amount: -3_200_000, ref: { type: 'order', id: res.body.order.id } });
     });
 
+    it('order numbering coexists with certificate serials in `counters` (unique `key` index)', async () => {
+      // pro-clubs keeps a unique index on counters.key; a keyless counter doc would occupy the single null slot.
+      await t.mongo.collection('counters').createIndex({ key: 1 }, { unique: true });
+      await t.mongo.collection('counters').insertOne({ key: 'certificate:SK-180', seq: 426 } as never);
+      const a = await createProduct();
+      await fund(2_000_000);
+      await order([{ productId: a.id, qty: 1 }], 'wallet').expect(201);
+      const c = await t.mongo.collection('counters').findOne({ _id: 'shop_order' as never });
+      expect(c).toMatchObject({ key: 'shop_order', seq: 1 });
+    });
+
     it('insufficient balance → 402, order cancelled and stock released', async () => {
       const a = await createProduct();
       await fund(100_000);

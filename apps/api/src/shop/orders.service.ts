@@ -42,9 +42,10 @@ export class OrdersService {
   ) {}
 
   private async nextNumber(): Promise<string> {
+    // `counters` is shared with certificate serials, which keep a unique index on `key`: always carry one.
     const c = await this.connection
-      .collection<{ _id: string; seq: number }>('counters')
-      .findOneAndUpdate({ _id: 'shop_order' }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after' });
+      .collection<{ _id: string; key?: string; seq: number }>('counters')
+      .findOneAndUpdate({ _id: 'shop_order' }, { $inc: { seq: 1 }, $set: { key: 'shop_order' } }, { upsert: true, returnDocument: 'after' });
     return String(100_000 + (c?.seq ?? 0));
   }
 
