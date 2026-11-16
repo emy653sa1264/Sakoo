@@ -107,6 +107,14 @@ export class MessagesService {
       });
   }
 
+  /** Incoming messages of the thread, and their bell notifications, become read. */
+  private async markThreadRead(pair: object, mine: Types.ObjectId, peerId: Id) {
+    await Promise.all([
+      this.messages.updateMany({ ...pair, recipientId: mine, readAt: { $exists: false } }, { $set: { readAt: new Date() } }),
+      this.notifications.markReadWhere(mine, 'message_received', { senderId: String(peerId) }),
+    ]);
+  }
+
   /** One page (newest first, returned oldest → newest); opening it marks incoming messages read. */
   async thread(side: Side, me: Id, peerId: string, q: { before?: string; limit: number }) {
     const p = await this.peer(side, me, peerId);
@@ -117,7 +125,7 @@ export class MessagesService {
       this.messages.find(filter).sort({ _id: -1 }).limit(q.limit + 1).lean(),
       this.roster.person(p.id, other(side)),
     ]);
-    await this.messages.updateMany({ ...pair, recipientId: mine, readAt: { $exists: false } }, { $set: { readAt: new Date() } });
+    await this.markThreadRead(pair, mine, p.id);
     return {
       peer: { id: String(p.id), name: person.name, children: p.children },
       items: page.slice(0, q.limit).reverse().map((m) => toMessageDto(m, mine)),
@@ -132,7 +140,7 @@ export class MessagesService {
     const hadUnread = await this.messages.exists({ ...pair, recipientId: p.id, readAt: { $exists: false } });
     const doc = await this.messages.create({ ...pair, senderId: mine, recipientId: p.id, body });
     // Replying means the sender has seen the thread.
-    await this.messages.updateMany({ ...pair, recipientId: mine, readAt: { $exists: false } }, { $set: { readAt: new Date() } });
+    await this.markThreadRead(pair, mine, p.id);
     if (!hadUnread) {
       const sender = await this.roster.person(mine, side);
       this.notifications.notifyQuietly([p.id], {

@@ -9,6 +9,7 @@ import { Initials, PageTitle, QueryGate } from '@/features/family/ui';
 import { faDate, faInt, faNum, faTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { fetchThread, fetchThreads, messageKeys, sendMessage, type Message, type Side, type Thread, type ThreadPage } from './api';
+import { notificationKeys } from '@/features/notifications/api';
 
 const MAX = 1000;
 
@@ -167,11 +168,13 @@ function ThreadView({ side, peerId, fallback }: { side: Side; peerId: string; fa
     getNextPageParam: (last) => (last.hasMore ? last.items[0]?.id : undefined),
     refetchInterval: 30_000,
   });
-  // Opening the thread marks incoming messages read on the server: refresh the list and the badge.
+  // Opening the thread marks incoming messages (and their bell notifications) read on the server:
+  // refresh the list, the badge and the bell.
   useEffect(() => {
     if (q.dataUpdatedAt) {
       void qc.invalidateQueries({ queryKey: messageKeys.threads(side) });
       void qc.invalidateQueries({ queryKey: messageKeys.unread });
+      void qc.invalidateQueries({ queryKey: notificationKeys.all });
     }
   }, [q.dataUpdatedAt, qc, side]);
 
@@ -183,6 +186,7 @@ function ThreadView({ side, peerId, fallback }: { side: Side; peerId: string; fa
       );
       void qc.invalidateQueries({ queryKey: messageKeys.threads(side) });
       void qc.invalidateQueries({ queryKey: messageKeys.unread });
+      void qc.invalidateQueries({ queryKey: notificationKeys.all });
     },
   });
 

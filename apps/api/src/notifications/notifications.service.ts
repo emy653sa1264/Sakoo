@@ -66,6 +66,12 @@ export class NotificationsService {
     return toNotificationDto(n);
   }
 
+  /** Marks the user's unread notifications of one type whose `data` matches (e.g. a message thread once opened). */
+  async markReadWhere(userId: Id, type: NotificationType, data: Record<string, unknown>) {
+    const match = Object.fromEntries(Object.entries(data).map(([k, v]) => [`data.${k}`, v]));
+    await this.notifications.updateMany({ userId: oid(userId), type, readAt: { $exists: false }, ...match }, { $set: { readAt: new Date() } });
+  }
+
   async markAllRead(userId: Id) {
     const r = await this.notifications.updateMany({ userId: oid(userId), readAt: { $exists: false } }, { $set: { readAt: new Date() } });
     return { updated: r.modifiedCount };

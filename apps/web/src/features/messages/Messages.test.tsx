@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { fakeAuth, me, mockFetch, renderPage } from '@/test/render';
 import ParentMessagesPage from '@/pages/parent/ParentMessagesPage';
 import CoachMessagesPage from '@/pages/coach/messages/CoachMessagesPage';
+import { NotificationBell } from '@/features/notifications/NotificationBell';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -67,6 +68,27 @@ describe('ParentMessagesPage', () => {
     expect(await within(thread).findByText('ممنون از شما')).toBeInTheDocument();
     expect(box).toHaveValue('');
     expect(fetch).toHaveBeenCalled();
+  });
+
+  it('refreshes the notification bell once the thread is opened (its message notifications are read)', async () => {
+    let unread = 1;
+    mockFetch({
+      'GET /parent/messages/threads': () => threads,
+      'GET /parent/messages/threads/c1': () => {
+        unread = 0;
+        return page;
+      },
+      'GET /notifications/unread-count': () => ({ count: unread }),
+    });
+    renderPage(
+      <>
+        <NotificationBell role="parent" />
+        <ParentMessagesPage />
+      </>,
+      { path: '/parent/messages?coach=c1', auth: parent },
+    );
+    await screen.findByRole('log', { name: /گفت‌وگو با علی رضایی/ });
+    await waitFor(() => expect(screen.getByRole('link', { name: 'اعلان‌ها' })).toBeInTheDocument());
   });
 
   it('shows an empty state when no child is linked to a coach', async () => {

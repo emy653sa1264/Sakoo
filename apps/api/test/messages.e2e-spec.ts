@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { createTestApp, TestApp } from './test-app.js';
 import { makeCoach, makeStudent, makeParent, auth, eventually } from './training-helpers.js';
 
@@ -130,5 +131,24 @@ describe('parent ↔ coach messages', () => {
     await t.http().get(`/api/v1/parent/messages/threads/${coach.id}`).set(auth(parent.token)).expect(404);
     await send(coach, `coach/messages/threads/${parent.id}`, { body: 'سلام' }).expect(404);
     expect((await t.http().get('/api/v1/coach/messages/threads').set(auth(coach.token)).expect(200)).body).toEqual([]);
+  });
+
+  it('opening a thread marks its message notifications read (p5 integration: bell matches the inbox)', async () => {
+    await send(parent, `parent/messages/threads/${coach.id}`, { body: 'سلام' }).expect(201);
+    const bell = async () => (await t.http().get('/api/v1/notifications?unread=true').set(auth(coach.token)).expect(200)).body.items.filter((i: any) => i.type === 'message_received');
+    await eventually(async () => expect(await bell()).toHaveLength(1));
+    // An unrelated notification of another type stays unread.
+    await t.mongo.collection('notifications').insertOne({ userId: new Types.ObjectId(coach.id), type: 'tuition_received', title: 'x', createdAt: new Date(), updatedAt: new Date() });
+    await t.http().get(`/api/v1/coach/messages/threads/${parent.id}`).set(auth(coach.token)).expect(200);
+    expect(await bell()).toHaveLength(0);
+    expect((await t.http().get('/api/v1/notifications?unread=true').set(auth(coach.token)).expect(200)).body.unreadCount).toBe(1);
+  });
+
+  it('replying also clears the replier’s message notifications from that peer', async () => {
+    await send(coach, `coach/messages/threads/${parent.id}`, { body: 'سلام' }).expect(201);
+    const bell = async () => (await t.http().get('/api/v1/notifications?unread=true').set(auth(parent.token)).expect(200)).body.items.filter((i: any) => i.type === 'message_received');
+    await eventually(async () => expect(await bell()).toHaveLength(1));
+    await send(parent, `parent/messages/threads/${coach.id}`, { body: 'ممنون' }).expect(201);
+    expect(await bell()).toHaveLength(0);
   });
 });
