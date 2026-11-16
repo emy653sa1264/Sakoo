@@ -86,7 +86,7 @@ const personas: Persona[] = [
     decide: 'approve',
     coachCode: '7356',
     input: (f) => ({
-      role: 'coach', ...base('مریم', 'کاظمی', 410000800), photoFileId: f.photo, certificateFileId: f.doc,
+      role: 'coach', ...base('مریم', 'کاظمی', 410001000), photoFileId: f.photo, certificateFileId: f.doc,
       disciplines: ['karate'], provinceId: 'fars', cityId: 'fars-shiraz',
     }),
   },
