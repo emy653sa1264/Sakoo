@@ -4,7 +4,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
 import { z } from 'zod';
-import { FilesService, MAX_UPLOAD_BYTES } from './files.service.js';
+import { FilesService, MAX_VIDEO_BYTES } from './files.service.js';
 import { StoredFile, StoredFileSchema, toFileDto } from './file.schema.js';
 import { LocalStorageAdapter, STORAGE } from './storage.adapter.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -12,14 +12,14 @@ import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 import { AppException } from '../common/errors.js';
 
-const KindQuery = z.object({ kind: z.enum(['photo', 'document']) });
+const KindQuery = z.object({ kind: z.enum(['photo', 'document', 'video']) });
 
 @Controller('files')
 export class FilesController {
   constructor(private readonly files: FilesService) {}
 
   @Post()
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: MAX_VIDEO_BYTES, files: 1 } }))
   async upload(@CurrentUser() user: UserDocument, @Query() query: unknown, @UploadedFile() file?: Express.Multer.File) {
     const { kind } = parse(KindQuery, query);
     if (!file) throw new AppException('FILE_REQUIRED', 'فایلی انتخاب نشده است.', 400);

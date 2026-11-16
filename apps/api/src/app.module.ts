@@ -13,6 +13,8 @@ import { FilesModule } from './files/files.controller.js';
 import { RegistrationsModule } from './registrations/registrations.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { TrainingModule } from './training/training.module.js';
+import { ProClubsModule } from './pro-clubs/pro-clubs.module.js';
+import { SportClubsModule } from './sport-clubs/sport-clubs.module.js';
 
 @Module({
   imports: [
@@ -23,6 +25,8 @@ import { TrainingModule } from './training/training.module.js';
     ReferenceModule,
     FilesModule,
     RegistrationsModule,
+    ProClubsModule,
+    SportClubsModule,
     UsersModule,
     AuthModule,
     NotificationsModule,
