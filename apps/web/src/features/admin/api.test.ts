@@ -4,6 +4,7 @@ import {
   fetchAllRegistrations,
   fetchFileBlob,
   fetchRegistrations,
+  fetchVideoQueueStats,
   rejectRegistration,
   requestCorrection,
 } from './api';
@@ -40,6 +41,16 @@ describe('admin api', () => {
     const fetch = mockFetch(() => json(200, { items: [], total: 0, counts: {} }));
     await fetchRegistrations({ status: 'pending', role: 'coach', q: '', sort: 'newest', page: 2, provinceId: 'fars' });
     expect(fetch.mock.calls[0][0]).toBe('/api/v1/admin/registrations?status=pending&role=coach&sort=newest&page=2&provinceId=fars&limit=20');
+  });
+
+  it('reads the club-180 video queue from the memberships under review', async () => {
+    const fetch = mockFetch(() =>
+      json(200, { items: [{ id: 'm1', video: { fileId: 'f1', submittedAt: '2026-11-14T08:00:00.000Z' }, updatedAt: '2026-11-14T08:00:01.000Z' }], total: 3, page: 1, limit: 1 }),
+    );
+    expect(await fetchVideoQueueStats()).toEqual({ queued: 3, oldestAt: '2026-11-14T08:00:00.000Z' });
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/admin/club-memberships?status=under_review&limit=1');
+    mockFetch(() => json(200, { items: [], total: 0, page: 1, limit: 1 }));
+    expect(await fetchVideoQueueStats()).toEqual({ queued: 0, oldestAt: null });
   });
 
   it('posts decisions to the exact routes', async () => {

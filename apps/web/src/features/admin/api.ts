@@ -51,10 +51,16 @@ export const fetchProvinces = () => api<NamedItem[]>('/reference/provinces');
 export const fetchDisciplines = () => api<NamedItem[]>('/reference/disciplines');
 
 /**
- * MOCK — the API has no club-180 video review endpoint yet (board 06 KPI card 4 and the bottom-left card).
- * Replace with `api('/admin/club-videos/stats')` once the Club 180 track ships it.
+ * Club-180 videos waiting for review (board 06 KPI card 4), from the pro-clubs admin memberships list.
+ * The list is sorted by updatedAt ascending, so the first item is the oldest submission.
  */
-export const fetchVideoQueueStats = (): Promise<VideoQueueStats> => Promise.resolve({ queued: null, oldestAt: null });
+export async function fetchVideoQueueStats(): Promise<VideoQueueStats> {
+  const res = await api<{ items: { video?: { submittedAt: string }; updatedAt: string }[]; total: number }>(
+    '/admin/club-memberships?status=under_review&limit=1',
+  );
+  const first = res.items[0];
+  return { queued: res.total, oldestAt: first ? (first.video?.submittedAt ?? first.updatedAt) : null };
+}
 
 /* ---------- authenticated file download ---------- */
 

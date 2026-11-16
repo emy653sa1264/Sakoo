@@ -83,7 +83,7 @@ export interface NamedItem {
   name: string;
 }
 
-/** Club-180 video review queue (no API yet — see `fetchVideoQueueStats`). */
+/** Club-180 video review queue (see `fetchVideoQueueStats`). */
 export interface VideoQueueStats {
   queued: number | null;
   oldestAt: string | null;

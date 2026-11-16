@@ -81,7 +81,7 @@ export function AdminStats({ className }: { className?: string }) {
         label="ویدیوی کلوب ۱۸۰"
         value={v?.queued == null ? '—' : faNum(v.queued)}
         unit="در صف داوری"
-        note={v?.oldestAt ? `قدیمی‌ترین: ${faRelative(v.oldestAt)}` : 'داوری ویدیو به‌زودی'}
+        note={v?.oldestAt ? `قدیمی‌ترین: ${faRelative(v.oldestAt)}` : v?.queued === 0 ? 'صف داوری خالی است' : 'داوری ویدیو به‌زودی'}
       />
     </section>
   );
