@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Model, Types, isValidObjectId } from 'mongoose';
+import { type Model, Types, isValidObjectId } from 'mongoose';
 import { randomInt } from 'node:crypto';
 import {
   ApplicationItemKey,

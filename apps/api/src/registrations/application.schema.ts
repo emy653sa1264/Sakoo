@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Schema as MSchema, Types } from 'mongoose';
+import { type HydratedDocument, Schema as MSchema, Types } from 'mongoose';
 import type { ApplicantRole, ApplicationItemKey, RegistrationStatus, RoleApplicationInput } from '@seko/shared';
 
 export type ItemStatus = 'ok' | 'rejected' | 'pending';

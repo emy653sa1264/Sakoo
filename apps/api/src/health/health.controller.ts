@@ -1,6 +1,6 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
-import { Connection } from 'mongoose';
+import type { Connection } from 'mongoose';
 import { Redis } from 'ioredis';
 import { REDIS } from '../common/redis.module.js';
 import { Public } from '../auth/public.decorator.js';

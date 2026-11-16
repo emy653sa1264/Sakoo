@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { type Model, Types } from 'mongoose';
 import { hash, verify } from '@node-rs/argon2';
 import { normalizeMobile } from '@seko/shared';
 import { User, UserDocument, RoleEntry } from './user.schema.js';

@@ -1,4 +1,10 @@
 import 'reflect-metadata';
+
+try {
+  process.loadEnvFile();
+} catch {
+  /* no .env file: rely on the real environment */
+}
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { configureApp } from './main.config.js';

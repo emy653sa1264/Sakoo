@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types, isValidObjectId } from 'mongoose';
+import { type Model, Types, isValidObjectId } from 'mongoose';
 import { randomInt } from 'node:crypto';
 import { ApplicantRole, ApplicationItemKey, RegistrationStatus, normalizePersianText, toAsciiDigits } from '@seko/shared';
 import { Application, ApplicationDocument } from './application.schema.js';
