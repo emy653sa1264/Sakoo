@@ -15,8 +15,11 @@ export function resolveNotificationLink(link: string | undefined, base: string, 
   if (club) return `/professional-clubs/${club[1]}`;
   if (link === '/wallet') return `${base}/wallet`;
   if (link === '/coach/club-invites') return '/coach/invites';
-  // Tuition lands in the coach wallet; /coach/finance is still a placeholder.
-  if (link === '/coach/finance') return '/coach/wallet';
+  // Tuition reminders (p14): the payer's payments page; parents open the child the fee belongs to.
+  if (link === '/payments') {
+    if (base === '/parent' && typeof data?.studentId === 'string') return `/parent/payments?child=${encodeURIComponent(data.studentId)}`;
+    return `${base}/payments`;
+  }
   const review = /^\/admin\/clubs\?membership=([^&#]+)$/.exec(link);
   if (review) return `/admin/clubs/${review[1]}`;
   return link;

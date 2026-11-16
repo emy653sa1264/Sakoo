@@ -1,6 +1,7 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  BellRing,
   Building2,
   Check,
   Clock3,
@@ -21,6 +22,7 @@ import { coachKeys, fetchDashboard, fetchInvites, openSession, type CoachDashboa
 import { RevenueLine, WeeklyBars } from '@/features/coach/charts';
 import { faRange } from '@/features/coach/labels';
 import { Chip, LoadError, Loading, Panel, PersonAvatar } from '@/features/coach/ui';
+import { financeKeys, sendReminder } from '@/features/finance/api';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { faInt, faNum, faPercent, faRelative, faWeekdayDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -214,6 +216,39 @@ function Kpi({
   );
 }
 
+/** Board 04 «ارسال یادآور پرداخت»: reminds every overdue fee at once (one per fee per 24 h on the API). */
+function RemindAll() {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: () => sendReminder({ all: true }),
+    onSuccess: (r) => {
+      toast.success(r.sent ? `یادآور پرداخت برای ${faInt(r.sent)} مورد ارسال شد.` : 'امروز برای همه یادآور فرستاده شده است.');
+      void qc.invalidateQueries({ queryKey: financeKeys.all });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : 'ارسال یادآور ممکن نشد.'),
+  });
+  if (m.isSuccess) {
+    return (
+      <span className="inline-flex items-center gap-1 text-success">
+        <Check className="size-3.5" aria-hidden="true" />
+        {m.data.sent ? `یادآور برای ${faInt(m.data.sent)} مورد ارسال شد` : 'یادآور امروز ارسال شده است'}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => m.mutate()}
+      disabled={m.isPending}
+      aria-busy={m.isPending || undefined}
+      className="inline-flex items-center gap-1 font-bold text-danger underline-offset-4 hover:underline disabled:opacity-60"
+    >
+      <BellRing className="size-3.5" aria-hidden="true" />
+      ارسال یادآور پرداخت
+    </button>
+  );
+}
+
 function Kpis({ d, className }: { d: CoachDashboard; className?: string }) {
   const s = d.stats;
   const att = s.attendanceRate;
@@ -289,9 +324,7 @@ function Kpis({ d, className }: { d: CoachDashboard; className?: string }) {
           owed.estimated ? (
             'پس از فعال‌شدن صورت‌حساب شهریه نمایش داده می‌شود'
           ) : owed.students > 0 ? (
-            <Link to="/coach/students" className="hover:underline">
-              پیگیری شاگردان بدهکار
-            </Link>
+            <RemindAll />
           ) : (
             'شهریهٔ معوقی ندارید'
           )
