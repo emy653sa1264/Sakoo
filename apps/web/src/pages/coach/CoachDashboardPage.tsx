@@ -219,6 +219,7 @@ function Kpis({ d, className }: { d: CoachDashboard; className?: string }) {
   const s = d.stats;
   const att = s.attendanceRate;
   const rev = s.revenue;
+  const owed = s.overdueTuition;
   const monthName = d.revenueMonthly.at(-1)?.monthName ?? '';
   const prevMonth = d.revenueMonthly.at(-2)?.monthName ?? '';
   const signed = (n: number) => faNum(`${n >= 0 ? '+' : '-'}${Math.abs(n)}`);
@@ -268,7 +269,7 @@ function Kpis({ d, className }: { d: CoachDashboard; className?: string }) {
         estimated={rev.estimated}
         foot={
           rev.deltaPercent === null ? (
-            'برآورد از شهریه × هنرجوی کلاس‌ها'
+            rev.estimated ? 'برآورد از شهریه × هنرجوی کلاس‌ها' : 'شهریه‌های دریافتی این ماه'
           ) : (
             <>
               <TrendingUp className={cn('size-3.5', rev.deltaPercent < 0 && 'rotate-180')} aria-hidden="true" />
@@ -282,10 +283,17 @@ function Kpis({ d, className }: { d: CoachDashboard; className?: string }) {
         icon={AlertTriangle}
         tone="bg-danger-50 text-danger"
         label="شهریهٔ معوق"
-        value="—"
+        value={owed.estimated ? '—' : faNum(Math.round((owed.toman / 1_000_000) * 10) / 10)}
+        unit={owed.estimated ? undefined : 'میلیون تومان'}
         className="border-danger/30"
-        foot="پس از فعال‌شدن صورت‌حساب شهریه نمایش داده می‌شود"
-        footTone="muted"
+        foot={
+          owed.estimated
+            ? 'پس از فعال‌شدن صورت‌حساب شهریه نمایش داده می‌شود'
+            : owed.students > 0
+              ? `${faInt(owed.students)} هنرجو بدهکار`
+              : 'شهریهٔ معوقی ندارید'
+        }
+        footTone={owed.estimated ? 'muted' : owed.students > 0 ? 'danger' : 'success'}
       />
     </section>
   );
@@ -489,7 +497,7 @@ function RevenueChart({ d, className }: { d: CoachDashboard; className?: string 
   return (
     <Panel
       title="روند درآمد ماهانه"
-      subtitle="میلیون تومان · تخمین از شهریهٔ کلاس‌ها"
+      subtitle={d.stats.revenue.estimated ? 'میلیون تومان · تخمین از شهریهٔ کلاس‌ها' : 'میلیون تومان · شهریه‌های دریافتی'}
       className={className}
       action={
         <div role="group" aria-label="بازهٔ زمانی" className="flex rounded-control bg-surface p-1">

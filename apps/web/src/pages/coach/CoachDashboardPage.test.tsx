@@ -40,6 +40,23 @@ describe('CoachDashboardPage (board 04)', () => {
     expect(screen.getByRole('link', { name: /برنامهٔ هفتگی ووشو/ })).toHaveAttribute('href', '/coach/programs/p1');
   });
 
+  it('shows real overdue tuition from the tuition API', async () => {
+    const base = dashboardFixture();
+    setup({ stats: { ...base.stats, overdueTuition: { estimated: false, students: 3, toman: 1_350_000 } } });
+    renderPage(<CoachDashboardPage />, { path: '/coach', auth });
+    const kpis = await screen.findByRole('region', { name: 'شاخص‌های کلیدی' });
+    const card = within(kpis).getByText('شهریهٔ معوق').closest('div')!.parentElement!;
+    expect(within(card).getByText('۱٫۴')).toBeInTheDocument();
+    expect(within(card).getByText('۳ هنرجو بدهکار')).toBeInTheDocument();
+  });
+
+  it('labels revenue as received tuition once it is no longer an estimate', async () => {
+    const base = dashboardFixture();
+    setup({ stats: { ...base.stats, revenue: { estimated: false, toman: 2_000_000, deltaPercent: null } } });
+    renderPage(<CoachDashboardPage />, { path: '/coach', auth });
+    expect(await screen.findByText('میلیون تومان · شهریه‌های دریافتی')).toBeInTheDocument();
+  });
+
   it('opens today’s session and goes to attendance taking', async () => {
     const fetch = setup();
     renderPage(<CoachDashboardPage />, { path: '/coach', auth });
