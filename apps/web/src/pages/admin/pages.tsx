@@ -3,12 +3,18 @@ import { lazy, type ReactNode } from 'react';
 // Each admin page is its own chunk; only super admins ever download them.
 const AdminOverviewPage = lazy(() => import('./AdminOverviewPage'));
 const RegistrationsPage = lazy(() => import('./RegistrationsPage'));
+const ClubReviewQueuePage = lazy(() => import('./clubs/ClubReviewQueuePage'));
+const ClubReviewPage = lazy(() => import('./clubs/ClubReviewPage'));
+const CertificatesAdminPage = lazy(() => import('./clubs/CertificatesAdminPage'));
 
 /**
- * Real admin pages keyed by path under /admin. Every other admin nav item (users, clubs, certificates,
+ * Real admin pages keyed by path under /admin. Every other admin nav item (users,
  * shop, blog, reports, withdrawals, settings) intentionally renders the «به‌زودی» PlaceholderPage.
  */
 export const ADMIN_PAGES: Record<string, ReactNode> = {
   '': <AdminOverviewPage />,
   registrations: <RegistrationsPage />,
+  clubs: <ClubReviewQueuePage />,
+  'clubs/:id': <ClubReviewPage />,
+  certificates: <CertificatesAdminPage />,
 };

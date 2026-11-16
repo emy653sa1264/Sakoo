@@ -1,6 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Clapperboard, Eye } from 'lucide-react';
+import { Clapperboard, Play } from 'lucide-react';
+import { Link } from 'react-router';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { adminKeys, fetchStats } from '@/features/admin/api';
+import { clubKeys, fetchAdminMemberships } from '@/features/clubs/api';
+import { dayMonth } from '@/features/clubs/steps';
 import { ROLE_LABEL, ROLE_ORDER } from '@/features/admin/labels';
 import { faInt } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -38,33 +42,53 @@ export function WeeklyBars({ className }: { className?: string }) {
   );
 }
 
-/**
- * «داوری ویدیوی کلوب ۱۸۰» — placeholder until the Club 180 track adds a video review API.
- * Keeps the board-06 layout slot with an honest «به‌زودی» state instead of fake data.
- */
+/** «داوری ویدیوی کلوب ۱۸۰» (board 06): the oldest submission waiting for review, linking to its review page. */
 export function VideoReviewCard({ className }: { className?: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: [...clubKeys.admin, 'oldest'],
+    queryFn: () => fetchAdminMemberships('under_review', 1, 1),
+  });
+  const m = data?.items[0];
   return (
     <section className={cn('rounded-card border border-line/70 bg-white p-5 shadow-card sm:p-6', className)} aria-labelledby="video-title">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h2 id="video-title" className="text-base font-extrabold text-ink">
             داوری ویدیوی کلوب ۱۸۰
           </h2>
-          <p className="mt-1 text-caption text-ink-2">ویدیوی ارسالی اعضای کلوب اینجا داوری می‌شود</p>
+          <p className="mt-1 truncate text-caption text-ink-2">
+            {m ? `${m.holderName} · ارسال ${dayMonth(m.video?.submittedAt ?? m.updatedAt)}` : 'ویدیوی ارسالی اعضای کلوب اینجا داوری می‌شود'}
+          </p>
         </div>
-        <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-primary-50 px-3 text-[12px] font-semibold text-primary">
-          <Eye className="size-3.5" aria-hidden="true" />
-          به‌زودی
-        </span>
+        {m && <StatusBadge status="under_review" className="h-7 text-[12px]" />}
       </div>
-      <div className="mt-4 grid aspect-[16/8] place-items-center rounded-card bg-navy text-white/70">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <span className="grid size-14 place-items-center rounded-full bg-white/10">
-            <Clapperboard className="size-6" aria-hidden="true" />
+      {m ? (
+        <Link
+          to={`/admin/clubs/${m.id}`}
+          aria-label={`داوری ویدیوی ${m.holderName}`}
+          className="group relative mt-4 grid aspect-[16/8] place-items-center overflow-hidden rounded-card bg-navy text-white focus-visible:ring-3 focus-visible:ring-primary/50 focus-visible:outline-none"
+        >
+          <svg viewBox="0 0 400 200" className="absolute inset-0 size-full" aria-hidden="true" preserveAspectRatio="none">
+            <path d="M70 185 A130 130 0 0 1 330 185" fill="none" stroke="white" strokeOpacity="0.25" strokeWidth="1.5" strokeDasharray="6 6" />
+            <line x1="30" y1="185" x2="370" y2="185" stroke="white" strokeOpacity="0.3" />
+          </svg>
+          <span className="relative grid size-14 place-items-center rounded-full bg-white/15 transition-colors group-hover:bg-white/25">
+            <Play className="size-6 fill-white" aria-hidden="true" />
           </span>
-          <span className="text-sm">هنوز ویدیویی در صف داوری نیست</span>
+          <span className="absolute inset-x-4 bottom-3 text-center text-[12px] text-white/70">
+            {data && data.total > 1 ? `${faInt(data.total)} ویدیو در صف داوری` : 'تنها ویدیوی صف داوری'}
+          </span>
+        </Link>
+      ) : (
+        <div className="mt-4 grid aspect-[16/8] place-items-center rounded-card bg-navy text-white/70">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <span className="grid size-14 place-items-center rounded-full bg-white/10">
+              <Clapperboard className="size-6" aria-hidden="true" />
+            </span>
+            <span className="text-sm">{isLoading ? 'در حال بارگذاری…' : 'هنوز ویدیویی در صف داوری نیست'}</span>
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }
