@@ -1,0 +1,160 @@
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { z } from 'zod';
+import {
+  CertificateRevokeInput,
+  ClubJoinInput,
+  ClubPaymentVerifyInput,
+  ClubReviewInput,
+  ClubStatus,
+  ClubVideoInput,
+  ProClubInput,
+  ProClubPatch,
+} from '@seko/shared';
+import { ProClubsService } from './pro-clubs.service.js';
+import { MembershipsService } from './memberships.service.js';
+import { CertificatesService } from './certificates.service.js';
+import { toProClubDto } from './pro-club.schema.js';
+import { Public } from '../auth/public.decorator.js';
+import { Roles } from '../auth/roles.decorator.js';
+import { CurrentUser } from '../auth/current-user.decorator.js';
+import type { UserDocument } from '../users/user.schema.js';
+import { parse } from '../common/zod.js';
+
+/** Public catalog + the signed-in user's own membership (any account may join; no approved role needed). */
+@Controller('professional-clubs')
+export class ProClubsController {
+  constructor(
+    private readonly clubs: ProClubsService,
+    private readonly memberships: MembershipsService,
+  ) {}
+
+  @Public()
+  @Get()
+  async list() {
+    return (await this.clubs.listPublished()).map(toProClubDto);
+  }
+
+  @Public()
+  @Get(':slug')
+  async one(@Param('slug') slug: string) {
+    return toProClubDto(await this.clubs.findPublished(slug));
+  }
+
+  @Get(':slug/membership')
+  async mine(@CurrentUser() user: UserDocument, @Param('slug') slug: string) {
+    const club = await this.clubs.findPublished(slug);
+    const m = await this.memberships.findMine(user, club);
+    return m ? this.memberships.dto(m, club) : { status: 'not_registered' };
+  }
+
+  @Post(':slug/membership')
+  async join(@CurrentUser() user: UserDocument, @Param('slug') slug: string, @Body() body: unknown) {
+    const club = await this.clubs.findPublished(slug);
+    return this.memberships.dto(await this.memberships.join(user, club, parse(ClubJoinInput, body)), club);
+  }
+
+  @Post(':slug/membership/payment')
+  async pay(@CurrentUser() user: UserDocument, @Param('slug') slug: string) {
+    const club = await this.clubs.findPublished(slug);
+    const { membership, ...payment } = await this.memberships.startPayment(user, club);
+    return { ...this.memberships.dto(membership, club), ...payment };
+  }
+
+  @Post(':slug/membership/payment/verify')
+  @HttpCode(200)
+  async verifyPayment(@CurrentUser() user: UserDocument, @Param('slug') slug: string, @Body() body: unknown) {
+    const club = await this.clubs.findPublished(slug);
+    const { trackId } = parse(ClubPaymentVerifyInput, body);
+    return this.memberships.dto(await this.memberships.verifyPayment(user, club, trackId), club);
+  }
+
+  @Post(':slug/membership/video')
+  @HttpCode(200)
+  async video(@CurrentUser() user: UserDocument, @Param('slug') slug: string, @Body() body: unknown) {
+    const club = await this.clubs.findPublished(slug);
+    const { fileId } = parse(ClubVideoInput, body);
+    return this.memberships.dto(await this.memberships.submitVideo(user, club, fileId), club);
+  }
+}
+
+const MembershipQuery = z.object({
+  status: z.enum(Object.values(ClubStatus) as [ClubStatus, ...ClubStatus[]]).optional(),
+  clubId: z.string().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+@Controller('admin')
+@Roles('super_admin')
+export class AdminProClubsController {
+  constructor(
+    private readonly clubs: ProClubsService,
+    private readonly memberships: MembershipsService,
+    private readonly certificates: CertificatesService,
+  ) {}
+
+  @Get('professional-clubs')
+  async list() {
+    return (await this.clubs.listAll()).map(toProClubDto);
+  }
+
+  @Post('professional-clubs')
+  async create(@Body() body: unknown) {
+    return toProClubDto(await this.clubs.create(parse(ProClubInput, body)));
+  }
+
+  @Patch('professional-clubs/:id')
+  async update(@Param('id') id: string, @Body() body: unknown) {
+    return toProClubDto(await this.clubs.update(id, parse(ProClubPatch, body)));
+  }
+
+  @Get('club-memberships')
+  listMemberships(@Query() query: unknown) {
+    return this.memberships.list(parse(MembershipQuery, query));
+  }
+
+  @Get('club-memberships/:id')
+  membership(@Param('id') id: string) {
+    return this.memberships.detail(id);
+  }
+
+  @Post('club-memberships/:id/review')
+  @HttpCode(200)
+  review(@Param('id') id: string, @CurrentUser() admin: UserDocument, @Body() body: unknown) {
+    return this.memberships.review(id, admin, parse(ClubReviewInput, body));
+  }
+
+  @Post('club-memberships/:id/certificate')
+  issue(@Param('id') id: string, @CurrentUser() admin: UserDocument) {
+    return this.certificates.issue(id, admin);
+  }
+
+  @Post('certificates/:code/revoke')
+  @HttpCode(200)
+  revoke(@Param('code') code: string, @Body() body: unknown) {
+    return this.certificates.revoke(code, parse(CertificateRevokeInput, body).reason);
+  }
+}
+
+@Controller()
+export class CertificatesController {
+  constructor(private readonly certificates: CertificatesService) {}
+
+  @Get('me/certificates')
+  mine(@CurrentUser() user: UserDocument) {
+    return this.certificates.mine(user);
+  }
+
+  @Get('certificates/:code')
+  one(@CurrentUser() user: UserDocument, @Param('code') code: string) {
+    return this.certificates.forViewer(code, user);
+  }
+
+  /** Public verification by certificate number or QR scan (no sign-in). Exposes no private data. */
+  @Public()
+  @Get('verify/:code')
+  verify(@Param('code') code: string) {
+    return this.certificates.verify(code);
+  }
+}
+
