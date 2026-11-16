@@ -23,6 +23,7 @@ export const NotificationType = {
   OrderStatusChanged: 'order_status_changed',
   ClubInvite: 'club_invite',
   TuitionReceived: 'tuition_received',
+  TuitionReminder: 'tuition_reminder',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 
