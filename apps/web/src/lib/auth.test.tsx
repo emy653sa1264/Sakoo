@@ -1,6 +1,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { AuthProvider, useAuth } from './auth';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { api, setAccessToken } from './api';
+import { saveDraft, loadDraft, emptyDraft } from './registration';
 
 const ME = {
   id: 'u1',
@@ -105,5 +107,58 @@ describe('AuthProvider', () => {
     expect(screen.getByTestId('status')).toHaveTextContent('authenticated');
     const loginCall = fetch.mock.calls.find((c) => String(c[0]) === '/api/v1/auth/login') as unknown as [string, RequestInit];
     expect(JSON.parse(String(loginCall[1].body))).toEqual({ mobile: '09121234567', password: 'secret123' });
+  });
+
+  describe('signing out leaves nothing for the next person on this device', () => {
+    const signedInFetch = (refresh: { ok: boolean }) =>
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === '/api/v1/auth/refresh') return refresh.ok ? json(200, { accessToken: 'tok', user: ME }) : json(401, {});
+        if (url === '/api/v1/auth/me') return json(200, ME);
+        if (url === '/api/v1/auth/logout') return json(204);
+        return json(401, {});
+      });
+
+    function setup() {
+      const qc = new QueryClient();
+      qc.setQueryData(['registrations', 'mine'], [{ id: 'app-of-u1' }]);
+      saveDraft('u1', emptyDraft('student'), 1);
+      let auth!: ReturnType<typeof useAuth>;
+      function Grab() {
+        auth = useAuth();
+        return null;
+      }
+      render(
+        <QueryClientProvider client={qc}>
+          <AuthProvider>
+            <Grab />
+            <Probe />
+          </AuthProvider>
+        </QueryClientProvider>,
+      );
+      return { qc, auth: () => auth };
+    }
+
+    it('logout clears cached server data and registration drafts', async () => {
+      vi.stubGlobal('fetch', signedInFetch({ ok: true }));
+      const { qc, auth } = setup();
+      await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
+      await act(() => auth().logout());
+      expect(qc.getQueryData(['registrations', 'mine'])).toBeUndefined();
+      expect(loadDraft('u1')).toBeNull();
+    });
+
+    it('session expiry clears cached server data too', async () => {
+      const refresh = { ok: true };
+      vi.stubGlobal('fetch', signedInFetch(refresh));
+      const { qc } = setup();
+      await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
+      qc.setQueryData(['registrations', 'mine'], [{ id: 'app-of-u1' }]);
+      refresh.ok = false;
+      await act(async () => {
+        await api('/classes').catch(() => {});
+      });
+      expect(qc.getQueryData(['registrations', 'mine'])).toBeUndefined();
+    });
   });
 });

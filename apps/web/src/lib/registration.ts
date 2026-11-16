@@ -273,12 +273,15 @@ export function buildPayload(draft: Draft): Record<string, unknown> {
 }
 
 /* ---------- draft storage (per-viewer convenience) ---------- */
+// Drafts live only for this browser session (sessionStorage) and never contain the national id,
+// so a shared phone does not keep someone's identity data. All drafts are wiped on sign-out.
 
-const draftKey = (userId: string) => `seko.registerDraft.${userId}`;
+const DRAFT_PREFIX = 'seko.registerDraft.';
+const draftKey = (userId: string) => `${DRAFT_PREFIX}${userId}`;
 
 export function saveDraft(userId: string, draft: Draft, step: number): void {
   try {
-    localStorage.setItem(draftKey(userId), JSON.stringify({ draft, step }));
+    sessionStorage.setItem(draftKey(userId), JSON.stringify({ draft: { ...draft, nationalId: '' }, step }));
   } catch {
     /* storage unavailable */
   }
@@ -286,7 +289,7 @@ export function saveDraft(userId: string, draft: Draft, step: number): void {
 
 export function loadDraft(userId: string): { draft: Draft; step: number } | null {
   try {
-    const raw = localStorage.getItem(draftKey(userId));
+    const raw = sessionStorage.getItem(draftKey(userId));
     if (!raw) return null;
     const v = JSON.parse(raw) as { draft: Draft; step: number };
     return v && v.draft && typeof v.step === 'number' ? v : null;
@@ -297,8 +300,21 @@ export function loadDraft(userId: string): { draft: Draft; step: number } | null
 
 export function clearDraft(userId: string): void {
   try {
-    localStorage.removeItem(draftKey(userId));
+    sessionStorage.removeItem(draftKey(userId));
   } catch {
     /* storage unavailable */
+  }
+}
+
+/** Removes every registration draft on this device (sign-out), including ones older builds kept in localStorage. */
+export function clearAllDrafts(): void {
+  for (const store of [() => sessionStorage, () => localStorage]) {
+    try {
+      const s = store();
+      const keys = Array.from({ length: s.length }, (_, i) => s.key(i)).filter((k): k is string => !!k?.startsWith(DRAFT_PREFIX));
+      keys.forEach((k) => s.removeItem(k));
+    } catch {
+      /* storage unavailable */
+    }
   }
 }

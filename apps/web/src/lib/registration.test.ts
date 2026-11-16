@@ -1,5 +1,5 @@
 import { RoleApplicationInput } from '@seko/shared';
-import { buildPayload, clearDraft, docsInStep, emptyDraft, loadDraft, saveDraft, stepsFor, validateStep, type Draft } from './registration';
+import { buildPayload, clearAllDrafts, clearDraft, docsInStep, emptyDraft, loadDraft, saveDraft, stepsFor, validateStep, type Draft } from './registration';
 
 const coachDraft = (over: Partial<Draft> = {}): Draft => ({
   ...emptyDraft('coach'),
@@ -77,11 +77,34 @@ describe('buildPayload', () => {
 });
 
 describe('draft storage', () => {
-  it('saves, loads and clears a per-user draft', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('saves, loads and clears a per-user draft (national id is never stored)', () => {
     saveDraft('u1', coachDraft(), 2);
-    expect(loadDraft('u1')).toEqual({ draft: coachDraft(), step: 2 });
+    expect(loadDraft('u1')).toEqual({ draft: { ...coachDraft(), nationalId: '' }, step: 2 });
     expect(loadDraft('u2')).toBeNull();
     clearDraft('u1');
     expect(loadDraft('u1')).toBeNull();
+  });
+
+  it('keeps drafts only for this browser session, never in localStorage', () => {
+    saveDraft('u1', coachDraft(), 1);
+    expect(localStorage.length).toBe(0);
+    expect(JSON.stringify(sessionStorage.getItem('seko.registerDraft.u1'))).not.toContain(coachDraft().nationalId);
+  });
+
+  it('clearAllDrafts removes every user draft, including legacy localStorage ones', () => {
+    saveDraft('u1', coachDraft(), 1);
+    saveDraft('u2', coachDraft(), 1);
+    localStorage.setItem('seko.registerDraft.old', '{}');
+    localStorage.setItem('seko.other', 'keep');
+    clearAllDrafts();
+    expect(loadDraft('u1')).toBeNull();
+    expect(loadDraft('u2')).toBeNull();
+    expect(localStorage.getItem('seko.registerDraft.old')).toBeNull();
+    expect(localStorage.getItem('seko.other')).toBe('keep');
   });
 });

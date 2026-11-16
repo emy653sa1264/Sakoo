@@ -25,6 +25,7 @@ const REFERENCE = {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   upload.mockImplementation(async (_k: string, f: File) => ({ id: `id-${f.name}`, mime: f.type, size: f.size, originalName: f.name }));
 });
 afterEach(() => {
@@ -106,7 +107,7 @@ describe('RegistrationWizard — coach', () => {
       certificateFileId: 'id-cert.pdf',
     });
     expect(auth.refreshMe).toHaveBeenCalled();
-    expect(localStorage.getItem('seko.registerDraft.u1')).toBeNull();
+    expect(sessionStorage.getItem('seko.registerDraft.u1')).toBeNull();
   });
 
   it('allows at most three disciplines', async () => {
@@ -122,7 +123,7 @@ describe('RegistrationWizard — coach', () => {
   it('shows the server error on submit', async () => {
     const u = user();
     mockFetch({ ...REFERENCE, 'POST /registrations': () => apiError(409, 'APPLICATION_EXISTS', 'درخواست شما برای این نقش در حال بررسی است.') });
-    localStorage.setItem(
+    sessionStorage.setItem(
       'seko.registerDraft.u1',
       JSON.stringify({
         step: 3,
@@ -179,7 +180,7 @@ describe('RegistrationWizard — student', () => {
   it('accepts a 4-digit coach code instead', async () => {
     const u = user();
     mockFetch(REFERENCE);
-    localStorage.setItem(
+    sessionStorage.setItem(
       'seko.registerDraft.u1',
       JSON.stringify({
         step: 2,

@@ -1,6 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import type { Role } from '@seko/shared';
 import { api, onSessionExpired, refreshSession, setAccessToken, type AuthResponse, type Me } from './api';
+import { clearAllDrafts } from './registration';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
 
@@ -22,17 +24,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
 
+  // Optional so the provider also works without react-query (e.g. isolated tests).
+  const queryClient = useContext(QueryClientContext);
+  const userId = useRef<string | null>(null);
+
+  /** Drops every per-user trace on this device: cached server data and registration drafts. */
+  const forgetUserData = useCallback(() => {
+    queryClient?.clear();
+    clearAllDrafts();
+  }, [queryClient]);
+
   const signedIn = useCallback((me: Me) => {
+    if (userId.current && userId.current !== me.id) queryClient?.clear();
+    userId.current = me.id;
     setUser(me);
     setStatus('authenticated');
     return me;
-  }, []);
+  }, [queryClient]);
 
   const signedOut = useCallback(() => {
     setAccessToken(null);
+    if (userId.current) forgetUserData();
+    userId.current = null;
     setUser(null);
     setStatus('anonymous');
-  }, []);
+  }, [forgetUserData]);
 
   useEffect(() => {
     let cancelled = false;
