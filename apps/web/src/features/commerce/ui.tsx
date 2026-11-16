@@ -16,10 +16,9 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { TONE_CLASS, type StatusTone } from '@/components/common/StatusBadge';
-import { useFileBlob } from '@/features/admin/useFileBlob';
-import { useAuth } from '@/lib/auth';
+import { publicFileUrl } from '@/lib/public-files';
 import { cn } from '@/lib/utils';
 
 /** Pill with icon + colour + text (board 01: status is never colour alone). */
@@ -98,16 +97,15 @@ export function ArtTile({ seed, className, children }: { seed: string; className
 }
 
 /**
- * A stored image. `GET /files/:id` needs a bearer token, so images load as blobs for signed-in viewers only;
- * anonymous visitors (and missing images) see the tinted placeholder tile.
+ * A published image (product photo, blog cover) from the token-free `GET /public/files/:id` route (p13), so
+ * anonymous visitors see it too. Missing or private files fall back to the tinted placeholder tile.
  */
 export function StoredImage({ fileId, seed, alt, className, children }: { fileId?: string; seed: string; alt: string; className?: string; children?: ReactNode }) {
-  const { status } = useAuth();
-  const { url } = useFileBlob(status === 'authenticated' ? fileId : undefined);
-  if (!url) return <ArtTile seed={seed} className={className}>{children}</ArtTile>;
+  const [failed, setFailed] = useState<string>();
+  if (!fileId || failed === fileId) return <ArtTile seed={seed} className={className}>{children}</ArtTile>;
   return (
     <div className={cn('relative overflow-hidden bg-surface', className)}>
-      <img src={url} alt={alt} className="absolute inset-0 size-full object-cover" />
+      <img src={publicFileUrl(fileId)} alt={alt} loading="lazy" onError={() => setFailed(fileId)} className="absolute inset-0 size-full object-cover" />
       {children}
     </div>
   );
