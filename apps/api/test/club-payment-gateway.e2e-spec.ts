@@ -10,9 +10,9 @@ describe('MockClubPaymentGateway', () => {
 
   it('refuses to start or verify payments in production', async () => {
     const gw = new MockClubPaymentGateway();
-    const { trackId } = await gw.request({ amount: 1000, orderId: 'x', description: 'd' });
+    const { trackId } = await gw.request({ amount: 1000 });
     env().NODE_ENV = 'production';
-    await expect(gw.request({ amount: 1000, orderId: 'y', description: 'd' })).rejects.toThrow(/production/);
+    await expect(gw.request({ amount: 1000 })).rejects.toThrow(/production/);
     await expect(gw.verify(trackId)).rejects.toThrow(/production/);
   });
 });
