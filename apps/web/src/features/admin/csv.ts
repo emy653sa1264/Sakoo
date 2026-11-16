@@ -1,7 +1,10 @@
 import { ROLE_LABEL, STATUS_LONG } from './labels';
 import type { RegistrationRow } from './types';
 
-const cell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+/** A leading ' stops Excel/Sheets from evaluating user text (e.g. a name starting with "=") as a formula. */
+const defuse = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
+const quote = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+const cell = (v: string) => quote(defuse(v));
 
 /** RFC 4180 CSV with a UTF-8 BOM so Excel opens Persian text correctly. */
 export function toCsv(rows: string[][]): string {
