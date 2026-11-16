@@ -15,6 +15,8 @@ export class SportClub {
   @Prop() description?: string;
   /** Approved coaches (user ids) working at this club. A coach may work at several clubs. */
   @Prop({ type: [Types.ObjectId], default: [], index: true }) coachIds: Types.ObjectId[];
+  /** Coaches invited by code who have not accepted yet. Their students stay hidden until they accept. */
+  @Prop({ type: [Types.ObjectId], default: [], index: true }) pendingCoachIds: Types.ObjectId[];
 }
 export type SportClubDocument = HydratedDocument<SportClub>;
 export const SportClubSchema = SchemaFactory.createForClass(SportClub);

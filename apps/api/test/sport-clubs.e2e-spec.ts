@@ -11,6 +11,14 @@ async function approved(t: TestApp, admin: string, mobile: string, input: (token
   return { token, id: me.body.id as string, coachCode: me.body.roles.find((r: { coachCode?: string }) => r.coachCode)?.coachCode as string | undefined };
 }
 
+/** The invited coach accepts every pending club invite (consent step). */
+async function acceptAll(t: TestApp, coachToken: string) {
+  const invites = await t.http().get('/api/v1/coach/club-invites').set(auth(coachToken)).expect(200);
+  for (const i of invites.body as { clubId: string }[]) {
+    await t.http().post(`/api/v1/coach/club-invites/${i.clubId}/accept`).set(auth(coachToken)).expect(200);
+  }
+}
+
 const clubManager = (t: TestApp, provinceId = 'fars', cityId = 'fars-shiraz') => async (token: string) => ({
   role: 'club_manager', firstName: 'رضا', lastName: 'آرین', nationalId: NID[2], termsAccepted: true,
   photoFileId: await uploadFile(t, token, 'photo'), licenseFileId: await uploadFile(t, token, 'document'), provinceId, cityId,
@@ -47,6 +55,7 @@ describe('club manager: profile and roster', () => {
     student = await approved(t, admin, '09121000003', (tk) => studentInput(t, tk, coach.coachCode!));
   });
 
+  const acceptInvite = (tk: string) => acceptAll(t, tk);
   const putProfile = (body: unknown = PROFILE, tk = manager.token) => t.http().put('/api/v1/club/profile').set(auth(tk)).send(body as object);
 
   it('profile is 404 until created; PUT creates then updates it', async () => {
@@ -72,8 +81,11 @@ describe('club manager: profile and roster', () => {
     await putProfile().expect(200);
     await t.http().get('/api/v1/club/coaches').set(auth(manager.token)).expect(200).expect([]);
     const added = await t.http().post('/api/v1/club/coaches').set(auth(manager.token)).send({ coachCode: coach.coachCode }).expect(201);
-    expect(added.body).toMatchObject({ id: coach.id, name: 'علی رضایی', coachCode: coach.coachCode, studentCount: 1 });
+    expect(added.body).toMatchObject({ id: coach.id, name: 'علی رضایی', coachCode: coach.coachCode, status: 'pending', studentCount: 0 });
     expect(added.body.disciplines).toEqual([{ id: 'taekwondo', name: 'تکواندو' }, { id: 'wushu', name: 'ووشو' }]);
+    await acceptInvite(coach.token);
+    const listed = await t.http().get('/api/v1/club/coaches').set(auth(manager.token)).expect(200);
+    expect(listed.body).toEqual([expect.objectContaining({ id: coach.id, status: 'active', studentCount: 1 })]);
 
     const dup = await t.http().post('/api/v1/club/coaches').set(auth(manager.token)).send({ coachCode: coach.coachCode }).expect(409);
     expect(dup.body.code).toBe('COACH_ALREADY_IN_CLUB');
@@ -93,6 +105,41 @@ describe('club manager: profile and roster', () => {
     await t.http().delete(`/api/v1/club/coaches/${coach.id}`).set(auth(manager.token)).expect(204);
     await t.http().delete(`/api/v1/club/coaches/${coach.id}`).set(auth(manager.token)).expect(404);
     expect((await t.http().get('/api/v1/club/students').set(auth(manager.token)).expect(200)).body).toEqual([]);
+  });
+
+  it('adding a coach by code is only an invitation: no student data until the coach accepts', async () => {
+    await putProfile().expect(200);
+    await t.http().post('/api/v1/club/coaches').set(auth(manager.token)).send({ coachCode: coach.coachCode }).expect(201);
+    // Before consent the manager sees the invite, but none of the coach's students.
+    expect((await t.http().get('/api/v1/club/students').set(auth(manager.token)).expect(200)).body).toEqual([]);
+    expect((await t.http().get('/api/v1/club/profile').set(auth(manager.token)).expect(200)).body).toMatchObject({ coachCount: 0, studentCount: 0 });
+
+    const invites = await t.http().get('/api/v1/coach/club-invites').set(auth(coach.token)).expect(200);
+    expect(invites.body).toEqual([expect.objectContaining({ name: 'باشگاه آرین', cityName: 'شیراز' })]);
+    const clubId = invites.body[0].clubId as string;
+    // Only the invited coach can answer; others get 404.
+    const otherCoach = await approved(t, admin, '09121000011', (tk) => coachInput(t, tk));
+    await t.http().post(`/api/v1/coach/club-invites/${clubId}/accept`).set(auth(otherCoach.token)).expect(404);
+    await t.http().post(`/api/v1/coach/club-invites/${clubId}/accept`).set(auth(student.token)).expect(403);
+
+    await t.http().post(`/api/v1/coach/club-invites/${clubId}/decline`).set(auth(coach.token)).expect(204);
+    expect((await t.http().get('/api/v1/club/coaches').set(auth(manager.token)).expect(200)).body).toEqual([]);
+    const gone = await t.http().post(`/api/v1/coach/club-invites/${clubId}/accept`).set(auth(coach.token)).expect(404);
+    expect(gone.body.code).toBe('CLUB_INVITE_NOT_FOUND');
+    expect((await t.http().get('/api/v1/club/students').set(auth(manager.token)).expect(200)).body).toEqual([]);
+
+    // A fresh invite, accepted, exposes the roster.
+    await t.http().post('/api/v1/club/coaches').set(auth(manager.token)).send({ coachCode: coach.coachCode }).expect(201);
+    await t.http().post(`/api/v1/coach/club-invites/${clubId}/accept`).set(auth(coach.token)).expect(200);
+    expect((await t.http().get('/api/v1/club/students').set(auth(manager.token)).expect(200)).body).toHaveLength(1);
+    expect((await t.http().get('/api/v1/coach/club-invites').set(auth(coach.token)).expect(200)).body).toEqual([]);
+  });
+
+  it('a pending invite can be withdrawn by the manager', async () => {
+    await putProfile().expect(200);
+    await t.http().post('/api/v1/club/coaches').set(auth(manager.token)).send({ coachCode: coach.coachCode }).expect(201);
+    await t.http().delete(`/api/v1/club/coaches/${coach.id}`).set(auth(manager.token)).expect(204);
+    expect((await t.http().get('/api/v1/coach/club-invites').set(auth(coach.token)).expect(200)).body).toEqual([]);
   });
 
   it('roster endpoints need a profile first', async () => {
@@ -142,6 +189,7 @@ describe('legal entity: clubs in their province', () => {
     const farsMgr = await approved(t, admin, '09122000005', clubManager(t));
     farsClubId = (await t.http().put('/api/v1/club/profile').set(auth(farsMgr.token)).send(PROFILE).expect(200)).body.id;
     await t.http().post('/api/v1/club/coaches').set(auth(farsMgr.token)).send({ coachCode: coach.coachCode }).expect(201);
+    await acceptAll(t, coach.token);
     const tehranMgr = await approved(t, admin, '09122000006', clubManager(t, 'tehran', 'tehran-tehran'));
     tehranClubId = (
       await t.http().put('/api/v1/club/profile').set(auth(tehranMgr.token))

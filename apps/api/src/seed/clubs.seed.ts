@@ -93,7 +93,7 @@ export async function seedClubs(app: INestApplicationContext, superAdmin: UserDo
   const base = (firstName: string, lastName: string, n: number) => ({ firstName, lastName, nationalId: nationalId(n), termsAccepted: true as const });
 
   // Same personas as seed.ts (no-ops when it already ran).
-  await persona('09120000001', (f) => ({
+  const coach = await persona('09120000001', (f) => ({
     role: 'coach', ...base('علی', 'رضایی', 228019476), photoFileId: f.photo, certificateFileId: f.doc,
     disciplines: ['taekwondo', 'wushu'], provinceId: 'fars', cityId: 'fars-shiraz',
   }), COACH_CODE);
@@ -143,6 +143,9 @@ export async function seedClubs(app: INestApplicationContext, superAdmin: UserDo
       description: 'باشگاه تخصصی رشته‌های رزمی',
     });
     await sportClubs.addCoach(manager, COACH_CODE).catch(() => undefined);
+    // Dev data: the seeded coach consents to the invitation right away.
+    const club = await sportClubs.profile(manager);
+    await sportClubs.answerInvite(coach, club.id, true).catch(() => undefined);
   }
 
   return 'clubs: 180 club, SK-180-0427, 1 under review, club manager + legal entity (fars)';

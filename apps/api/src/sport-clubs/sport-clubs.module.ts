@@ -74,6 +74,30 @@ export class OrgController {
   }
 }
 
+/** A coach's pending invitations from sport clubs; the club sees the coach's students only after acceptance. */
+@Controller('coach/club-invites')
+@Roles('coach')
+export class CoachClubInvitesController {
+  constructor(private readonly clubs: SportClubsService) {}
+
+  @Get()
+  list(@CurrentUser() user: UserDocument) {
+    return this.clubs.invitesFor(user);
+  }
+
+  @Post(':clubId/accept')
+  @HttpCode(200)
+  accept(@CurrentUser() user: UserDocument, @Param('clubId') clubId: string) {
+    return this.clubs.answerInvite(user, clubId, true);
+  }
+
+  @Post(':clubId/decline')
+  @HttpCode(204)
+  async decline(@CurrentUser() user: UserDocument, @Param('clubId') clubId: string) {
+    await this.clubs.answerInvite(user, clubId, false);
+  }
+}
+
 @Module({
   imports: [
     MongooseModule.forFeature([
@@ -83,7 +107,7 @@ export class OrgController {
     UsersModule,
   ],
   providers: [SportClubsService],
-  controllers: [ClubManagerController, OrgController],
+  controllers: [ClubManagerController, OrgController, CoachClubInvitesController],
   exports: [SportClubsService],
 })
 export class SportClubsModule {}

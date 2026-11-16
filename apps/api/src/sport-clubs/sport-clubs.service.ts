@@ -63,24 +63,61 @@ export class SportClubsService {
     return this.coachRows(await this.myClub(manager));
   }
 
+  /** Invites a coach by code. The coach must accept before the club sees their students (consent step). */
   async addCoach(manager: UserDocument, coachCode: string) {
     const club = await this.myClub(manager);
     const coach = await this.users
       .findOne({ roles: { $elemMatch: { role: 'coach', status: 'approved', coachCode } } })
       .exec();
     if (!coach) throw new AppException('COACH_NOT_FOUND', 'مربی تأییدشده‌ای با این کد یافت نشد.', 404);
-    const res = await this.clubs.updateOne({ _id: club._id, coachIds: { $ne: coach._id } }, { $push: { coachIds: coach._id } });
+    const res = await this.clubs.updateOne(
+      { _id: club._id, coachIds: { $ne: coach._id }, pendingCoachIds: { $ne: coach._id } },
+      { $push: { pendingCoachIds: coach._id } },
+    );
     if (!res.matchedCount) throw new AppException('COACH_ALREADY_IN_CLUB', 'این مربی قبلاً به باشگاه اضافه شده است.', 409);
-    const [row] = await this.coachRows({ ...club.toObject(), coachIds: [coach._id] } as SportClub);
+    const [row] = await this.coachRows({ coachIds: [], pendingCoachIds: [coach._id] });
     return row;
   }
 
   async removeCoach(manager: UserDocument, coachId: string) {
     const club = await this.myClub(manager);
-    const res = isValidObjectId(coachId)
-      ? await this.clubs.updateOne({ _id: club._id, coachIds: new Types.ObjectId(coachId) }, { $pull: { coachIds: new Types.ObjectId(coachId) } })
+    const id = isValidObjectId(coachId) ? new Types.ObjectId(coachId) : null;
+    const res = id
+      ? await this.clubs.updateOne(
+          { _id: club._id, $or: [{ coachIds: id }, { pendingCoachIds: id }] },
+          { $pull: { coachIds: id, pendingCoachIds: id } },
+        )
       : { matchedCount: 0 };
     if (!res.matchedCount) throw new AppException('COACH_NOT_IN_CLUB', 'این مربی در باشگاه شما نیست.', 404);
+  }
+
+  // ── coach: club invitations ────────────────────────────────────────────
+
+  async invitesFor(coach: UserDocument) {
+    const clubs = await this.clubs.find({ pendingCoachIds: coach._id }).sort({ createdAt: -1 }).exec();
+    return clubs.map((c) => this.inviteDto(c));
+  }
+
+  async answerInvite(coach: UserDocument, clubId: string, accept: boolean) {
+    const id = isValidObjectId(clubId) ? new Types.ObjectId(clubId) : null;
+    const update = accept
+      ? { $pull: { pendingCoachIds: coach._id }, $addToSet: { coachIds: coach._id } }
+      : { $pull: { pendingCoachIds: coach._id } };
+    const club = id
+      ? await this.clubs.findOneAndUpdate({ _id: id, pendingCoachIds: coach._id }, update, { returnDocument: 'after' }).exec()
+      : null;
+    if (!club) throw new AppException('CLUB_INVITE_NOT_FOUND', 'دعوتی از این باشگاه برای شما یافت نشد.', 404);
+    return this.inviteDto(club);
+  }
+
+  private inviteDto(c: SportClubDocument) {
+    return {
+      clubId: c.id as string,
+      name: c.name,
+      provinceName: this.ref.provinceName(c.provinceId),
+      cityName: this.ref.cityName(c.cityId),
+      disciplines: this.disciplines(c.disciplines),
+    };
   }
 
   async students(manager: UserDocument, q: { coachId?: string; q?: string }) {
@@ -128,7 +165,7 @@ export class SportClubsService {
     const org = await this.orgOf(user);
     const club = isValidObjectId(id) ? await this.clubs.findOne({ _id: id, provinceId: org.provinceId }).exec() : null;
     if (!club) throw clubNotFound();
-    const coaches = await this.coachRows(club);
+    const coaches = await this.coachRows({ coachIds: club.coachIds });
     // Oversight view: coach names, codes and counts only — no user ids, no student personal data.
     const coachView = coaches.map((c) => ({ name: c.name, coachCode: c.coachCode, disciplines: c.disciplines, studentCount: c.studentCount }));
     return { ...(await this.profileDto(club)), coaches: coachView };
@@ -167,25 +204,31 @@ export class SportClubsService {
     return ids.map((id) => ({ id, name: this.ref.disciplineName(id) ?? id }));
   }
 
-  private async coachRows(club: Pick<SportClub, 'coachIds'>) {
+  /** Active coaches (with student counts) followed by invited coaches who have not accepted (no student data). */
+  private async coachRows(club: Pick<SportClub, 'coachIds'> & { pendingCoachIds?: Types.ObjectId[] }) {
+    const pending = club.pendingCoachIds ?? [];
     const coaches = await this.users
-      .find({ _id: { $in: club.coachIds }, roles: { $elemMatch: { role: 'coach', status: 'approved' } } })
+      .find({ _id: { $in: [...club.coachIds, ...pending] }, roles: { $elemMatch: { role: 'coach', status: 'approved' } } })
       .exec();
     const appIds = coaches.map((c) => c.roles.find((r) => r.role === 'coach')?.applicationId).filter(Boolean);
     const apps = await this.applications.find({ _id: { $in: appIds } }).exec();
     const appById = new Map(apps.map((a) => [a.id as string, a]));
     const students = await this.studentRows(club.coachIds);
-    return coaches.map((c) => {
+    const isPending = new Set(pending.map(String));
+    const rows = coaches.map((c) => {
       const role = c.roles.find((r) => r.role === 'coach')!;
       const data = appById.get(String(role.applicationId))?.data as { firstName?: string; lastName?: string; disciplines?: string[] } | undefined;
+      const status = isPending.has(c.id as string) ? ('pending' as const) : ('active' as const);
       return {
         id: c.id as string,
         name: data?.firstName ? `${data.firstName} ${data.lastName}` : fullName(c),
         coachCode: role.coachCode,
         disciplines: this.disciplines(data?.disciplines ?? []),
-        studentCount: students.filter((s) => s.coachId === c.id).length,
+        status,
+        studentCount: status === 'active' ? students.filter((s) => s.coachId === c.id).length : 0,
       };
     });
+    return rows.sort((a, b) => (a.status === b.status ? 0 : a.status === 'active' ? -1 : 1));
   }
 
   /** Approved students linked to any of `coachIds` (latest approved application per student). */
