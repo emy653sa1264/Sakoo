@@ -70,6 +70,13 @@ describe('StudentPaymentsPage (tuition)', () => {
     await waitFor(() => expect(goToGateway).toHaveBeenCalledWith('/api/v1/payments/mock-gateway/t9'));
   });
 
+  it('shows the API period name with Persian digits', async () => {
+    mockFetch({ 'GET /tuition': () => [row({ periodName: 'آبان 1405' })] });
+    renderPage(<StudentPaymentsPage />, { path: '/student/payments', auth: student });
+    const due = await screen.findByRole('article', { name: /آبان ۱۴۰۵/ });
+    expect(within(due).getByText('آبان ۱۴۰۵ · مربی: رضا کریمی')).toBeInTheDocument();
+  });
+
   it('explains when there is nothing to pay', async () => {
     mockFetch({ 'GET /tuition': () => [] });
     renderPage(<StudentPaymentsPage />, { path: '/student/payments', auth: student });

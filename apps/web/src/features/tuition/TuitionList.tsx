@@ -6,7 +6,7 @@ import { FormAlert } from '@/components/auth/fields';
 import { Button } from '@/components/ui/button';
 import { goToGateway } from '@/features/commerce/redirect';
 import { QueryGate } from '@/features/family/ui';
-import { faDate, faMoney } from '@/lib/format';
+import { faDate, faMoney, faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { fetchTuition, payTuition, tuitionKeys, type TuitionRow } from './api';
 
@@ -24,14 +24,15 @@ function FeeCard({ row, studentId }: { row: TuitionRow; studentId?: string }) {
     onError: (e: Error) => setError(e.message),
   });
   const paid = row.status === 'paid';
-  const label = `${row.classTitle} — ${row.periodName}`;
+  const period = faNum(row.periodName);
+  const label = `${row.classTitle} — ${period}`;
   return (
     <article aria-label={label} className="min-w-0 rounded-card border border-line/70 bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-base font-bold text-ink">{row.classTitle}</h2>
           <p className="mt-0.5 text-caption font-normal text-ink-2">
-            {row.periodName}
+            {period}
             {row.coachName ? ` · مربی: ${row.coachName}` : ''}
           </p>
         </div>
