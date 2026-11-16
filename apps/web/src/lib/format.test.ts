@@ -1,4 +1,22 @@
-import { faDate, faMillions, faMoney, faNum, faPercent, faRelative, faWeekdayDate, faFileSize } from './format';
+import { faDate, faMillions, faMoney, faNum, faPercent, faRelative, faWeekdayDate, faFileSize, parseFaNumber } from './format';
+
+describe('parseFaNumber', () => {
+  it('reads Persian, Arabic-Indic and Latin digits', () => {
+    expect(parseFaNumber('۴۵')).toBe(45);
+    expect(parseFaNumber('٤٥')).toBe(45);
+    expect(parseFaNumber('45')).toBe(45);
+    expect(parseFaNumber(' ۱٬۲۵۰ ')).toBe(1250);
+    expect(parseFaNumber('1,250')).toBe(1250);
+    expect(parseFaNumber('۲٫۵')).toBe(2.5);
+    expect(parseFaNumber('٢.٥')).toBe(2.5);
+  });
+  it('returns NaN for empty or non-numeric text', () => {
+    expect(parseFaNumber('')).toBeNaN();
+    expect(parseFaNumber('  ')).toBeNaN();
+    expect(parseFaNumber('۱۲a')).toBeNaN();
+    expect(parseFaNumber('-')).toBeNaN();
+  });
+});
 
 describe('faNum', () => {
   it('converts latin digits in mixed strings', () => {

@@ -42,6 +42,7 @@ function Result({ tone, icon: Icon, title, text, children }: { tone: 'success' |
 /** Where the user should go next. */
 function useNextLinks(p: PaymentDto) {
   const { user } = useAuth();
+  const [params] = useSearchParams();
   const home = homePathFor(user);
   const roleArea = Object.values(ROLE_BASE).includes(home) && home !== ROLE_BASE.super_admin;
   const wallet = roleArea ? `${home}/wallet` : undefined;
@@ -54,6 +55,10 @@ function useNextLinks(p: PaymentDto) {
     return { to: `${home}/payments`, label: p.status === 'paid' ? 'مشاهدهٔ شهریه‌ها' : 'بازگشت به شهریه‌ها' };
   }
   if (p.purpose === 'club_fee') {
+    const slug = p.clubSlug ?? params.get('club');
+    if (slug) {
+      return { to: `/professional-clubs/${encodeURIComponent(slug)}/join`, label: p.status === 'paid' ? 'ادامهٔ عضویت در کلوب' : p.status === 'pending' ? 'بازگشت به کلوب' : 'پرداخت دوباره' };
+    }
     const mine = `${home}/clubs`;
     const to = Object.values(NAV).some((items) => items.some((i) => i.to === mine)) ? mine : '/professional-clubs';
     return { to, label: p.status === 'paid' ? 'ادامهٔ عضویت در کلوب' : 'بازگشت به کلوب‌ها' };

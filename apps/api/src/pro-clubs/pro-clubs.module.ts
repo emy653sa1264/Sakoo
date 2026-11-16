@@ -39,5 +39,6 @@ export class ProClubsModule implements OnModuleInit {
 
   onModuleInit() {
     this.payments.registerHandler('club_fee', (p) => this.memberships.onPaymentPaid(p));
+    this.payments.registerExpiryHandler('club_fee', (p) => this.memberships.onPaymentExpired(p));
   }
 }

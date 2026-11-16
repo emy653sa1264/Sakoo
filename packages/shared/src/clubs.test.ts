@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeCertificateCode, formatCertificateCode, ClubReviewInput, ProClubInput } from './clubs';
+import { normalizeCertificateCode, formatCertificateCode, ClubReviewInput, ProClubInput, ProClubPatch } from './clubs';
 
 describe('certificate codes', () => {
   it('normalizes case, spaces, Persian digits and dash variants', () => {
@@ -30,5 +30,17 @@ describe('club inputs', () => {
     expect(ProClubInput.safeParse({ ...base, fee: -1 }).success).toBe(false);
     expect(ProClubInput.safeParse({ ...base, slug: 'Bad Slug' }).success).toBe(false);
     expect(ProClubInput.safeParse({ ...base, certificatePrefix: 'sk 180' }).success).toBe(false);
+  });
+});
+
+describe('ProClubPatch', () => {
+  it('keeps only the fields sent (no defaults that would unpublish the club or wipe its lists)', () => {
+    expect(ProClubPatch.parse({ fee: 5 })).toEqual({ fee: 5 });
+    expect(ProClubPatch.parse({ published: true })).toEqual({ published: true });
+    expect(ProClubPatch.safeParse({}).success).toBe(false);
+  });
+  it('create still applies the defaults', () => {
+    const r = ProClubInput.parse({ slug: 'x', title: 'کلوب', description: 'توضیح کلوب برای تست', fee: 0, certificatePrefix: 'SK-1', level: 'سطح' });
+    expect(r).toMatchObject({ requirements: [], videoStandards: [], reviewDays: 7, published: false });
   });
 });

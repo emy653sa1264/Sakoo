@@ -1,14 +1,12 @@
-import { normalizeSheba, toAsciiDigits } from '@seko/shared';
-import { faNum } from '@/lib/format';
+import { normalizeSheba } from '@seko/shared';
+import { faNum, parseFaNumber } from '@/lib/format';
 
 /**
  * Whole Toman from user text. Accepts Persian/Arabic/Latin digits and the separators `٬ , space`.
  * Returns null for empty, decimals, signs or any other character.
  */
 export function parseToman(input: string): number | null {
-  const s = toAsciiDigits(input).replace(/[,٬\s]/g, '');
-  if (!/^\d+$/.test(s)) return null;
-  const n = Number(s);
+  const n = parseFaNumber(input);
   return Number.isSafeInteger(n) ? n : null;
 }
 

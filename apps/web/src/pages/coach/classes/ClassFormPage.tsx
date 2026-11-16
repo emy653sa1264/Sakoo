@@ -1,4 +1,4 @@
-import { ClassInput, toAsciiDigits } from '@seko/shared';
+import { ClassInput } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -16,6 +16,7 @@ import {
 } from '@/features/coach/api';
 import { WEEKDAYS } from '@/features/coach/labels';
 import { LoadError, Loading, PageHeader, Panel } from '@/features/coach/ui';
+import { faNum, parseFaNumber } from '@/lib/format';
 import { useDisciplines } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -29,7 +30,7 @@ interface FormState {
   fee: string;
 }
 
-const EMPTY: FormState = { title: '', disciplineId: '', level: '', location: '', schedule: [], capacity: '20', fee: '' };
+const EMPTY: FormState = { title: '', disciplineId: '', level: '', location: '', schedule: [], capacity: faNum(20), fee: '' };
 const DEFAULT_SLOT = { start: '16:00', end: '17:30' };
 
 const fromClass = (c: ClassDetail): FormState => ({
@@ -38,14 +39,11 @@ const fromClass = (c: ClassDetail): FormState => ({
   level: c.level ?? '',
   location: c.location ?? '',
   schedule: c.schedule.map((s) => ({ ...s })),
-  capacity: String(c.capacity),
-  fee: String(c.feeToman),
+  capacity: faNum(c.capacity),
+  fee: faNum(c.feeToman),
 });
 
-const num = (s: string) => {
-  const t = toAsciiDigits(s).replace(/[,٬\s]/g, '');
-  return t === '' ? NaN : Number(t);
-};
+const num = parseFaNumber;
 
 function toBody(f: FormState): ClassInputBody {
   return {

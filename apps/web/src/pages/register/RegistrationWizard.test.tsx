@@ -62,7 +62,7 @@ describe('RegistrationWizard — coach', () => {
     await u.click(screen.getByRole('button', { name: 'ادامه به‌عنوان مربی' }));
 
     // info: validation first
-    expect(await screen.findByText('قدم ۲ از ۴ · اطلاعات')).toBeInTheDocument();
+    expect(await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'قدم ۲ از ۴، اطلاعات')).toBeInTheDocument();
     await u.click(screen.getByRole('button', { name: 'ادامه' }));
     expect(screen.getAllByText('این فیلد الزامی است.')).toHaveLength(3);
     expect(screen.getByText('حداقل یک رشته را انتخاب کنید.')).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe('RegistrationWizard — coach', () => {
     await u.click(screen.getByRole('button', { name: 'ادامه' }));
 
     // docs: gated until required files are uploaded
-    expect(await screen.findByText('قدم ۳ از ۴ · مدارک')).toBeInTheDocument();
+    expect(await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'قدم ۳ از ۴، مدارک')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'ادامه پس از اتمام بارگذاری' })).toBeDisabled();
     await u.upload(screen.getByLabelText('عکس ۳×۴'), new File(['p'], 'me.jpg', { type: 'image/jpeg' }));
     await u.upload(screen.getByLabelText('گواهی مربیگری'), new File(['c'], 'cert.pdf', { type: 'application/pdf' }));
@@ -169,8 +169,12 @@ describe('RegistrationWizard — student', () => {
     await u.click(await screen.findByRole('button', { name: 'ادامه' }));
 
     expect(await screen.findByRole('heading', { name: 'مربی خود را پیدا کنید' })).toBeInTheDocument();
+    // Before typing, the hint box is a white card so it stands out on the grey phone background (board 03).
+    expect(screen.getByText('حداقل دو حرف از نام مربی را بنویسید یا فیلتر بگذارید.')).toHaveClass('bg-white');
     await u.type(screen.getByRole('searchbox', { name: 'جستجوی مربی' }), 'رضایی');
     await u.click(await screen.findByRole('radio', { name: /علی رضایی/ }, { timeout: 2000 }));
+    const results = screen.getByRole('list', { name: 'نتایج جستجوی مربی' });
+    expect(results.querySelector('img')).toHaveAttribute('src', '/api/v1/public/files/p');
     expect(fetch.mock.calls.some((c) => String(c[0]).includes('/coaches/search?q='))).toBe(true);
     await u.click(screen.getByRole('button', { name: 'انتخاب علی رضایی' }));
     expect(await screen.findByRole('heading', { name: 'اطلاعات را یک بار مرور کنید' })).toBeInTheDocument();

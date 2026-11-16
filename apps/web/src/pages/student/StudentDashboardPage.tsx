@@ -88,6 +88,7 @@ export default function StudentDashboardPage() {
                 <>
                   <CoachRow
                     name={d.coach.name}
+                    photoFileId={coach.data?.photoFileId}
                     subtitle={[coach.data?.disciplines.join('، '), d.coach.coachCode ? `کد ${faNum(d.coach.coachCode)}` : null].filter(Boolean).join(' · ')}
                   />
                   {coach.data?.city && <p className="mt-3 text-caption font-normal text-ink-2">{coach.data.city}</p>}

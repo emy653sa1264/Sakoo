@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { assignProgram, coachKeys, fetchClasses, fetchProgram, updateProgram, type ProgramDetail, type ProgramItem } from '@/features/coach/api';
 import { LoadError, Loading, PageHeader, Panel } from '@/features/coach/ui';
-import { faDate, faInt, faNum } from '@/lib/format';
+import { faDate, faInt, faNum, parseFaNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const strip = ({ week, title, detail, durationMin }: ProgramItem) => ({
@@ -108,7 +108,7 @@ export default function ProgramDetailPage() {
     e.preventDefault();
     const t = title.trim();
     if (t.length < 2) return;
-    const m = Number(minutes.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
+    const m = parseFaNumber(minutes);
     patch.mutate([...p.items.map(strip), { week: w, title: t, ...(m > 0 ? { durationMin: Math.min(240, Math.round(m)) } : {}) }], {
       onSuccess: () => {
         setTitle('');

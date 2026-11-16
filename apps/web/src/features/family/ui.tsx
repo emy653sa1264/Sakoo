@@ -1,7 +1,8 @@
 import type { AttendanceStatus } from '@seko/shared';
 import { AlertCircle, Award, CalendarCheck, Check, Clock, Lock, Star, TrendingUp, X, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { publicFileUrl } from '@/lib/public-files';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -79,8 +80,24 @@ const AVATAR_TONES = [
   'from-[#D9DCEA] to-[#B4B9CF]',
 ];
 
-/** Coloured initials circle (private photos need a bearer token; see decisions log). */
-export function Initials({ name, size = 44, className }: { name: string; size?: number; className?: string }) {
+/**
+ * Coloured initials circle. Pass `photoFileId` only for published files (approved coach photos): it loads from
+ * the public files endpoint and falls back to the initials if the image fails. Student photos stay private.
+ */
+export function Initials({ name, size = 44, className, photoFileId }: { name: string; size?: number; className?: string; photoFileId?: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (photoFileId && failed !== photoFileId) {
+    return (
+      <img
+        src={publicFileUrl(photoFileId)}
+        alt=""
+        loading="lazy"
+        onError={() => setFailed(photoFileId)}
+        className={cn('shrink-0 rounded-full bg-surface object-cover', className)}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return (
@@ -247,10 +264,10 @@ export function BadgeGrid({ badges, limit, compact }: { badges: BadgesDto; limit
 
 /* ---------- coach ---------- */
 
-export function CoachRow({ name, subtitle, action }: { name: string; subtitle?: string; action?: ReactNode }) {
+export function CoachRow({ name, subtitle, action, photoFileId }: { name: string; subtitle?: string; action?: ReactNode; photoFileId?: string }) {
   return (
     <div className="flex items-center gap-3">
-      <Initials name={name} size={48} />
+      <Initials name={name} size={48} photoFileId={photoFileId} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[15px] font-bold text-ink">{name}</div>
         {subtitle && <div className="truncate text-caption font-normal text-ink-2">{subtitle}</div>}

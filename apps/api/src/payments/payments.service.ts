@@ -18,6 +18,7 @@ const notFound = () => new AppException('PAYMENT_NOT_FOUND', 'پرداخت یا�
 export class PaymentsService {
   private readonly log = new Logger('Payments');
   private readonly handlers = new Map<PaymentPurpose, PaymentHandler>();
+  private readonly expiryHandlers = new Map<PaymentPurpose, PaymentHandler>();
 
   constructor(
     @InjectModel(Payment.name) private readonly payments: Model<Payment>,
@@ -29,8 +30,19 @@ export class PaymentsService {
     this.handlers.set(purpose, handler);
   }
 
+  /**
+   * Modules whose purpose holds a claim while a payment is pending (club fee: membership payment_pending) release it
+   * here when that payment expires. MUST be conditional on the claim still belonging to this payment.
+   */
+  registerExpiryHandler(purpose: PaymentPurpose, handler: PaymentHandler) {
+    this.expiryHandlers.set(purpose, handler);
+  }
+
   /** Creates a pending payment and asks the gateway for a payment page. */
-  async start(user: UserDocument, input: { purpose: PaymentPurpose; amount: number; description: string; refId?: string }) {
+  async start(
+    user: UserDocument,
+    input: { purpose: PaymentPurpose; amount: number; description: string; refId?: string; clubSlug?: string },
+  ) {
     const payment = await this.payments.create({ ...input, userId: user._id, gateway: this.gateway.name, status: 'pending' });
     try {
       // Zibal needs an absolute callback; the web origin proxies /api to this server.
@@ -84,14 +96,15 @@ export class PaymentsService {
     return payment;
   }
 
-  private async fulfil(payment: PaymentDocument) {
+  private async fulfil(payment: PaymentDocument): Promise<boolean> {
     const handler = this.handlers.get(payment.purpose);
     if (!handler) {
       this.log.error(`no handler for payment purpose ${payment.purpose} (${payment.id})`);
-      return;
+      return false;
     }
     await handler(payment);
-    await this.payments.updateOne({ _id: payment._id }, { $set: { fulfilledAt: new Date() } });
+    const r = await this.payments.updateOne({ _id: payment._id, fulfilledAt: { $exists: false } }, { $set: { fulfilledAt: new Date() } });
+    return r.modifiedCount > 0;
   }
 
   async findForUser(id: string, user: UserDocument): Promise<PaymentDocument> {
@@ -109,10 +122,48 @@ export class PaymentsService {
     return { items, total, page, limit };
   }
 
-  /** Marks gateway payments still pending since before `cutoff` as expired. Returns how many. */
+  /**
+   * Marks gateway payments still pending since before `cutoff` as expired (each with a conditional update, so a
+   * racing callback wins), then lets the purpose module release its claim. Returns how many expired.
+   */
   async expireStale(cutoff: Date): Promise<number> {
-    const r = await this.payments.updateMany({ status: 'pending', createdAt: { $lt: cutoff } }, { $set: { status: 'expired' } });
-    return r.modifiedCount;
+    const stale = await this.payments.find({ status: 'pending', createdAt: { $lt: cutoff } }).limit(500);
+    let n = 0;
+    for (const p of stale) {
+      const r = await this.payments.updateOne({ _id: p._id, status: 'pending' }, { $set: { status: 'expired' } });
+      if (!r.modifiedCount) continue;
+      n++;
+      const handler = this.expiryHandlers.get(p.purpose);
+      if (!handler) continue;
+      try {
+        p.status = 'expired';
+        await handler(p);
+      } catch (e) {
+        this.log.error(`expiry handler failed for payment ${p.id}`, e as Error);
+      }
+    }
+    return n;
+  }
+
+  /**
+   * Reconciliation: paid payments (paid before `paidBefore`, so in-flight callbacks are left alone) whose purpose
+   * handler never completed get it run again. Handlers are idempotent, so overlapping runs are safe.
+   * Returns how many were fulfilled.
+   */
+  async reconcile(paidBefore: Date): Promise<number> {
+    const stuck = await this.payments
+      .find({ status: 'paid', fulfilledAt: { $exists: false }, paidAt: { $lt: paidBefore } })
+      .sort({ paidAt: 1 })
+      .limit(200);
+    let n = 0;
+    for (const p of stuck) {
+      try {
+        if (await this.fulfil(p)) n++;
+      } catch (e) {
+        this.log.error(`reconciliation failed for payment ${p.id}`, e as Error);
+      }
+    }
+    return n;
   }
 
   /** Paid payment for a purpose+ref, if any (lets a purpose module check before taking money twice). */

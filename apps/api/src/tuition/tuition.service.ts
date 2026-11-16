@@ -151,7 +151,8 @@ export class TuitionService {
         ? doc
         : await this.tuition.findOneAndUpdate(
             { _id: doc._id, status: 'pending' },
-            { $set: { status: 'paid', method: 'gateway', paymentId: p.id, payerId: p.userId, paidAt: new Date() } },
+            // The amount actually paid wins: the class fee may have changed while this payment was pending.
+            { $set: { status: 'paid', method: 'gateway', paymentId: p.id, payerId: p.userId, paidAt: new Date(), amount: p.amount } },
             { returnDocument: 'after' },
           );
     if (mine) {
@@ -166,7 +167,7 @@ export class TuitionService {
     }
     // Already paid another way: the gateway money goes back to the payer's wallet.
     await this.wallet.credit(p.userId, p.amount, {
-      kind: 'adjustment',
+      kind: 'refund',
       description: `بازگشت پرداخت تکراری شهریهٔ ${periodName(doc.period)}`,
       idempotencyKey: `payment-refund:${p.id}`,
       ref: { type: 'tuition', id: doc.id },

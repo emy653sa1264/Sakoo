@@ -27,7 +27,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
-import { faInt, faRelative } from '@/lib/format';
+import { faInt, faNum, faRelative } from '@/lib/format';
 import { ROLE_BASE } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 import { resolveNotificationLink } from './links';
@@ -74,7 +74,7 @@ function Item({ n, onOpen }: { n: NotificationDto; onOpen: (n: NotificationDto) 
             <span className={cn('text-[15px] text-ink', n.read ? 'font-semibold' : 'font-extrabold')}>{n.title}</span>
             <span className="shrink-0 text-caption font-normal text-ink-2">{faRelative(n.createdAt)}</span>
           </span>
-          {n.body && <span className="mt-1 block text-sm text-ink-2">{n.body}</span>}
+          {n.body && <span className="mt-1 block text-sm text-ink-2">{faNum(n.body)}</span>}
         </span>
         {!n.read && <span className="mt-2 size-2 shrink-0 rounded-full bg-primary" aria-label="خوانده‌نشده" />}
       </button>

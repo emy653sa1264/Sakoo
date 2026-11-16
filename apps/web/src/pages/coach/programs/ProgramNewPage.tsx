@@ -1,4 +1,3 @@
-import { toAsciiDigits } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ClipboardList, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -8,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { coachKeys, createProgram, fetchTemplates, type ProgramCreateBody } from '@/features/coach/api';
 import { LoadError, Loading, PageHeader } from '@/features/coach/ui';
-import { faInt } from '@/lib/format';
+import { faInt, parseFaNumber } from '@/lib/format';
 import { useDisciplines } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -41,7 +40,7 @@ export default function ProgramNewPage() {
   const active = discipline ?? tabs[0]?.[0] ?? null;
   const shown = list.filter((t) => !active || t.disciplineId === active);
   const chosen = list.find((t) => t.id === picked);
-  const n = (s: string) => Number(toAsciiDigits(s));
+  const n = parseFaNumber;
   const blankValid =
     blank.title.trim().length >= 2 &&
     !!blank.disciplineId &&

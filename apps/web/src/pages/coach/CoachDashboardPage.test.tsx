@@ -46,8 +46,18 @@ describe('CoachDashboardPage (board 04)', () => {
     renderPage(<CoachDashboardPage />, { path: '/coach', auth });
     const kpis = await screen.findByRole('region', { name: 'شاخص‌های کلیدی' });
     const card = within(kpis).getByText('شهریهٔ معوق').closest('div')!.parentElement!;
-    expect(within(card).getByText('۱٫۴')).toBeInTheDocument();
-    expect(within(card).getByText('۳ هنرجو بدهکار')).toBeInTheDocument();
+    // Board 04: the big number is the students who owe, then «شاگرد · N میلیون», then a red follow-up link.
+    expect(within(card).getByText('۳')).toBeInTheDocument();
+    expect(within(card).getByText('شاگرد · ۱٫۴ میلیون')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'پیگیری شاگردان بدهکار' })).toHaveAttribute('href', '/coach/students');
+  });
+
+  it('the hero CTA is the white board-04 button', async () => {
+    setup();
+    renderPage(<CoachDashboardPage />, { path: '/coach', auth });
+    const cta = await screen.findByRole('button', { name: 'ثبت حضور و غیاب' });
+    expect(cta).toHaveClass('bg-white', 'text-navy');
+    expect(screen.getByRole('link', { name: 'برنامهٔ جلسه' })).toHaveClass('bg-transparent');
   });
 
   it('labels revenue as received tuition once it is no longer an estimate', async () => {

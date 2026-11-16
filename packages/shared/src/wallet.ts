@@ -44,6 +44,8 @@ export const WalletEntryKind = {
   ShopRefund: 'shop_refund',
   Withdrawal: 'withdrawal',
   WithdrawalRefund: 'withdrawal_refund',
+  /** Gateway money returned to the payer's wallet (duplicate or superseded payment). */
+  Refund: 'refund',
   Adjustment: 'adjustment',
 } as const;
 export type WalletEntryKind = (typeof WalletEntryKind)[keyof typeof WalletEntryKind];
@@ -57,6 +59,7 @@ export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
   shop_refund: 'بازگشت وجه سفارش',
   withdrawal: 'برداشت از کیف پول',
   withdrawal_refund: 'بازگشت درخواست برداشت',
+  refund: 'بازگشت وجه پرداخت',
   adjustment: 'اصلاح موجودی',
 };
 

@@ -1,4 +1,3 @@
-import { toAsciiDigits } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, Check, ChevronRight, Download, FileText, Loader2, Video, X } from 'lucide-react';
 import { useState } from 'react';
@@ -12,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useFileBlob } from '@/features/admin/useFileBlob';
 import { clubKeys, fetchAdminMembership, issueCertificate, reviewMembership, useClub } from '@/features/clubs/api';
 import type { MembershipDetail, ReviewScores } from '@/features/clubs/types';
-import { faDate, faFileSize, faNum, faTime } from '@/lib/format';
+import { faDate, faFileSize, faNum, faTime, parseFaNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Initials } from '../components/RegistrationQueue';
 
@@ -80,8 +79,9 @@ function DecisionForm({ m, onDone }: { m: MembershipDetail; onDone: (next: Parti
 
   const parsed = Object.fromEntries(
     SCORES.map(({ key }) => {
-      const t = toAsciiDigits(scores[key]).trim();
-      return [key, t === '' ? undefined : /^\d{1,2}$/.test(t) && Number(t) <= 10 ? Number(t) : NaN];
+      if (scores[key].trim() === '') return [key, undefined];
+      const v = parseFaNumber(scores[key]);
+      return [key, Number.isInteger(v) && v <= 10 ? v : NaN];
     }),
   ) as Record<keyof ReviewScores, number | undefined>;
 

@@ -35,7 +35,11 @@ export function Stepper({ steps, current, variant = 'line', doneTone = 'success'
           })}
         </ol>
         <p className={cn('mt-2 text-caption', doneTone === 'primary' ? 'font-bold text-primary' : 'text-ink-2')}>
-          {`قدم ${faNum(current + 1)} از ${faNum(steps.length)} · ${steps[current] ?? ''}`}
+          {`قدم ${faNum(current + 1)} از ${faNum(steps.length)}`}
+          {/* A drawn bar, not «·»: a dot right after a Persian digit reads as a zero (۴ · → ۴۰). */}
+          <span className="sr-only">، </span>
+          <span data-separator aria-hidden="true" className="mx-2 inline-block h-3 w-px translate-y-0.5 bg-current opacity-40" />
+          {steps[current] ?? ''}
         </p>
       </div>
     );
