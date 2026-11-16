@@ -17,13 +17,14 @@ const typeLabel = (mime: string) => (mime === 'application/pdf' ? 'PDF' : mime.s
 function Preview({ doc }: { doc: ViewerDoc }) {
   const label = DOC_LABEL[doc.key];
   const { url, isLoading, error } = useFileBlob(doc.file.id);
+  const [broken, setBroken] = useState(false);
   if (isLoading)
     return (
       <div className="grid h-full place-items-center text-primary" role="status" aria-label="در حال دریافت مدرک">
         <Loader2 className="size-6 animate-spin" aria-hidden="true" />
       </div>
     );
-  if (error || !url)
+  if (error || !url || broken)
     return (
       <div className="grid h-full place-items-center px-6 text-center text-sm text-danger">
         <span className="flex flex-col items-center gap-2">
@@ -35,7 +36,7 @@ function Preview({ doc }: { doc: ViewerDoc }) {
   return (
     <>
       {doc.file.mime.startsWith('image/') ? (
-        <img src={url} alt={label} className="size-full object-contain" />
+        <img src={url} alt={label} onError={() => setBroken(true)} className="size-full object-contain" />
       ) : doc.file.mime === 'application/pdf' ? (
         <iframe src={url} title={label} className="size-full border-0 bg-white" />
       ) : (
