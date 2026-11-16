@@ -53,6 +53,10 @@ function monthBounds(start: string) {
 }
 
 /** Coach finance report (tuition received, per class, unpaid fees) and payment reminders. */
+/** Reminder SMS in flight at once. */
+export const REMINDER_SMS_CONCURRENCY = 2;
+type SmsJob = { mobile: string; text: string };
+
 @Injectable()
 export class CoachFinanceService {
   private readonly log = new Logger(CoachFinanceService.name);
@@ -210,7 +214,10 @@ export class CoachFinanceService {
     // One message per student (and their parents), listing every fee reminded now.
     const byStudent = new Map<string, UnpaidRow[]>();
     for (const row of claimed) byStudent.set(row.studentId, [...(byStudent.get(row.studentId) ?? []), row]);
-    for (const rows of byStudent.values()) await this.deliver(rows);
+    const texts: SmsJob[] = [];
+    for (const rows of byStudent.values()) texts.push(...(await this.deliver(rows)));
+    // In the background, a few at a time: «همه» can mean dozens of messages and Kavenegar rate-limits bursts.
+    void this.sendSms(texts);
     const sent = claimed.length;
     const skipped = targets.length - sent;
     if (!('all' in input) && skipped) {
@@ -235,7 +242,18 @@ export class CoachFinanceService {
     }
   }
 
-  private async deliver(rows: UnpaidRow[]) {
+  private async sendSms(jobs: SmsJob[]) {
+    const queue = [...jobs];
+    const worker = async () => {
+      for (let job = queue.shift(); job; job = queue.shift()) {
+        await this.sms.sendText(job.mobile, job.text).catch((e) => this.log.error(`reminder SMS failed: ${e}`));
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(REMINDER_SMS_CONCURRENCY, queue.length) }, worker));
+  }
+
+  /** Notifies the student and linked parents in-app; returns the SMS to send. */
+  private async deliver(rows: UnpaidRow[]): Promise<SmsJob[]> {
     const [row] = rows;
     const studentId = new Types.ObjectId(row.studentId);
     const parentIds = (await this.links.find({ studentId }, { parentId: 1 }).lean()).map((l) => l.parentId);
@@ -254,6 +272,6 @@ export class CoachFinanceService {
     });
     const mobiles = (await this.users.find({ _id: { $in: recipients } }, { mobile: 1 }).lean()).map((u) => u.mobile);
     const sms = `سکو: ${text} پرداخت از بخش «پرداخت‌ها».`;
-    for (const m of mobiles) this.sms.sendText(m, sms).catch((e) => this.log.error(`reminder SMS failed: ${e}`));
+    return mobiles.map((mobile) => ({ mobile, text: sms }));
   }
 }

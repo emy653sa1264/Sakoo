@@ -5,10 +5,15 @@ import { hash, verify } from '@node-rs/argon2';
 import { normalizeMobile } from '@seko/shared';
 import { User, UserDocument, RoleEntry } from './user.schema.js';
 import { AppException } from '../common/errors.js';
+import { LoginDay } from './login-day.schema.js';
+import { tehranDate } from '../training/tehran.js';
 
 @Injectable()
 export class UsersService {
-  constructor(@InjectModel(User.name) private readonly users: Model<User>) {}
+  constructor(
+    @InjectModel(User.name) private readonly users: Model<User>,
+    @InjectModel(LoginDay.name) private readonly loginDays: Model<LoginDay>,
+  ) {}
 
   findByMobile(mobile: string): Promise<UserDocument | null> {
     const m = normalizeMobile(mobile);
@@ -35,7 +40,13 @@ export class UsersService {
   }
 
   async touchLogin(id: Types.ObjectId): Promise<void> {
-    await this.users.updateOne({ _id: id }, { $set: { lastLoginAt: new Date() } });
+    const now = new Date();
+    await Promise.all([
+      this.users.updateOne({ _id: id }, { $set: { lastLoginAt: now } }),
+      this.loginDays.updateOne({ userId: id, day: tehranDate(now) }, { $setOnInsert: { userId: id, day: tehranDate(now) } }, { upsert: true }).catch((e: { code?: number }) => {
+        if (e.code !== 11000) throw e; // two sign-ins in the same instant: the other one recorded the day
+      }),
+    ]);
   }
 
   private dummyHash?: Promise<string>;

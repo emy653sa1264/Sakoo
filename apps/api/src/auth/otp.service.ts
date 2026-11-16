@@ -11,6 +11,11 @@ export const OTP_TTL_SECONDS = 120;
 export const OTP_COOLDOWN_SECONDS = 60;
 export const OTP_MAX_PER_HOUR = 5;
 export const OTP_MAX_ATTEMPTS = 5;
+/** Set after a definite SMS failure, cleared by the next success; while set, undeliverable requests answer 502 too. */
+const SMS_DOWN_KEY = 'sms:down';
+const SMS_DOWN_SECONDS = 300;
+
+const isTimeout = (e: unknown) => ['TimeoutError', 'AbortError'].includes((e as { name?: string } | null)?.name ?? '');
 
 @Injectable()
 export class OtpService {
@@ -20,8 +25,11 @@ export class OtpService {
     @Inject(SMS_PROVIDER) private readonly sms: SmsProvider,
   ) {}
 
-  /** Generates and sends a code. Callers decide whether to call this (e.g. skip for unknown login mobiles). */
-  async send(mobile: string, purpose: OtpPurpose): Promise<void> {
+  /**
+   * Generates and sends a code. `deliver: false` (a login request for a number with no account) applies the same
+   * cooldown, hourly cap and outage answer but sends nothing, so responses never reveal whether an account exists.
+   */
+  async send(mobile: string, purpose: OtpPurpose, opts: { deliver?: boolean } = {}): Promise<void> {
     const cooldown = await this.redis.set(`otp:cd:${mobile}`, '1', 'EX', OTP_COOLDOWN_SECONDS, 'NX');
     if (cooldown !== 'OK') {
       throw new AppException('OTP_COOLDOWN', 'برای ارسال دوباره کد، یک دقیقه صبر کنید.', 429);
@@ -32,6 +40,10 @@ export class OtpService {
     if (count > OTP_MAX_PER_HOUR) {
       throw new AppException('OTP_RATE_LIMIT', 'تعداد درخواست کد بیش از حد مجاز است. بعداً تلاش کنید.', 429);
     }
+    if (opts.deliver === false) {
+      if (await this.redis.exists(SMS_DOWN_KEY)) throw await this.liftAndFail(mobile);
+      return;
+    }
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     await this.redis
       .multi()
@@ -40,12 +52,25 @@ export class OtpService {
       .exec();
     try {
       await this.sms.sendOtp(mobile, code);
+      await this.redis.del(SMS_DOWN_KEY);
     } catch (e) {
-      // The user never received this code: drop it so nothing undeliverable stays valid. The cooldown is lifted so they can retry; the hourly counter stays.
-      await this.redis.del(`otp:${purpose}:${mobile}`, `otp:cd:${mobile}`);
-      this.log.error(`OTP SMS to ${mobile.slice(0, 4)}*** failed: ${String(e)}`);
-      throw new AppException('SMS_UNAVAILABLE', 'ارسال پیامک ممکن نشد. چند دقیقهٔ دیگر دوباره تلاش کنید.', 502);
+      const masked = `${mobile.slice(0, 4)}***`;
+      if (isTimeout(e)) {
+        // The gateway may have accepted the SMS before the timeout: keep the code and the cooldown, as if it went out.
+        this.log.warn(`OTP SMS to ${masked} timed out; treating it as sent`);
+        return;
+      }
+      // A definite failure: the user never received this code, so drop it and let them retry; the hourly counter stays.
+      this.log.error(`OTP SMS to ${masked} failed: ${String(e)}`);
+      await this.redis.multi().del(`otp:${purpose}:${mobile}`).set(SMS_DOWN_KEY, '1', 'EX', SMS_DOWN_SECONDS).exec();
+      throw await this.liftAndFail(mobile);
     }
+  }
+
+  /** Lifts the cooldown (nothing was sent) and returns the outage error. */
+  private async liftAndFail(mobile: string): Promise<AppException> {
+    await this.redis.del(`otp:cd:${mobile}`);
+    return new AppException('SMS_UNAVAILABLE', 'ارسال پیامک ممکن نشد. چند دقیقهٔ دیگر دوباره تلاش کنید.', 502);
   }
 
   /** Burns the code on success. Throws OTP_INVALID / OTP_LOCKED / OTP_EXPIRED. */

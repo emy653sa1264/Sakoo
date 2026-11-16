@@ -35,8 +35,8 @@ export class OtpController {
     const { mobile, purpose } = parse(RequestBody, body);
     // Same response whether or not the number has an account (no enumeration).
     // Signup conflicts are reported only after the caller proves they own the number (see verify).
-    if (purpose === 'login' && !(await this.users.findByMobile(mobile))) return;
-    await this.otp.send(mobile, purpose);
+    const deliver = purpose !== 'login' || !!(await this.users.findByMobile(mobile));
+    await this.otp.send(mobile, purpose, { deliver });
   }
 
   @Post('otp/verify')

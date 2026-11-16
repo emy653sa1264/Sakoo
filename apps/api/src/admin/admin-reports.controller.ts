@@ -65,6 +65,15 @@ export class AdminReportsController {
       .toArray();
   }
 
+  /** Distinct users with a sign-in on any Tehran day in [from, to]. */
+  private async activeUsers(from: string, to: string): Promise<number> {
+    const [row] = await this.db
+      .collection('login_days')
+      .aggregate<{ n: number }>([{ $match: { day: { $gte: from, $lte: to } } }, { $group: { _id: '$userId' } }, { $count: 'n' }])
+      .toArray();
+    return row?.n ?? 0;
+  }
+
   @Get()
   async report(@Query() query: unknown) {
     const q = parse(RangeQuery, query);
@@ -80,14 +89,15 @@ export class AdminReportsController {
     const [regs, newUsers, tuition, shop, topups, wReq, wPaid, memberships, certificates, activeUsers] = await Promise.all([
       this.byDay('applications', 'submittedAt', start, end, {}, undefined, { role: '$role', status: '$status' }),
       this.byDay('users', 'createdAt', start, end),
-      this.byDay('tuition_payments', 'paidAt', start, end, { status: 'paid' }, 'amount'),
+      // The coach finance page's source: every paid fee credits the coach exactly one `tuition_income` entry.
+      this.byDay('wallet_entries', 'createdAt', start, end, { kind: 'tuition_income' }, 'amount'),
       this.byDay('orders', 'paidAt', start, end, { status: { $in: PAID_ORDER } }, 'total'),
       this.byDay('wallet_entries', 'createdAt', start, end, { kind: 'topup' }, 'amount'),
       this.byDay('withdrawals', 'createdAt', start, end, {}, 'amount'),
       this.byDay('withdrawals', 'decidedAt', start, end, { status: 'approved' }, 'amount'),
       this.byDay('clubmemberships', 'createdAt', start, end),
       this.byDay('certificates', 'issuedAt', start, end),
-      this.db.collection('users').countDocuments({ lastLoginAt: { $gte: start, $lt: end } }),
+      this.activeUsers(from, to),
     ]);
 
     // Jalali months covering the range, oldest first.

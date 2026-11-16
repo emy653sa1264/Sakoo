@@ -71,6 +71,8 @@ describe('admin reports', () => {
     await db.collection('wallet_entries').insertMany([
       { userId: uid, seq: 1, amount: 100_000, balanceAfter: 100_000, kind: 'topup', description: 'x', idempotencyKey: 'a', createdAt: d('2026-11-03T08:00:00Z') },
       { userId: uid, seq: 2, amount: 5_000, balanceAfter: 105_000, kind: 'adjustment', description: 'x', idempotencyKey: 'b', createdAt: d('2026-11-03T09:00:00Z') },
+      // The coach's credit for the paid fee above (the report counts these, like the coach finance page).
+      { userId: uid, seq: 3, amount: 300_000, balanceAfter: 405_000, kind: 'tuition_income', description: 'x', idempotencyKey: 'c', createdAt: d('2026-11-02T08:00:00Z') },
     ]);
     await db.collection('withdrawals').insertMany([
       { userId: uid, amount: 60_000, sheba: 'x', accountHolder: 'x', status: 'approved', createdAt: d('2026-11-04T08:00:00Z'), decidedAt: d('2026-11-04T09:00:00Z') },
@@ -82,6 +84,8 @@ describe('admin reports', () => {
     await db.collection('users').updateMany({}, { $set: { createdAt: d('2020-01-01T00:00:00Z'), lastLoginAt: d('2020-01-01T00:00:00Z') } });
     const u = await createUser(t, '09120000602');
     await db.collection('users').updateOne({ _id: u._id }, { $set: { createdAt: d('2026-10-20T08:00:00Z'), lastLoginAt: d('2026-11-06T08:00:00Z') } });
+    await db.collection('login_days').deleteMany({}); // drop today's admin sign-in, which falls inside the range
+    await db.collection('login_days').insertOne({ userId: u._id, day: '2026-11-06' });
 
     const r = await get('?from=2026-09-23&to=2026-11-21').expect(200);
     const b = r.body;
