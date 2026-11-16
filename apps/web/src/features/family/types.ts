@@ -132,3 +132,17 @@ export interface ChildDashboard {
   nextSession: NextMeeting | null;
   tuition: null;
 }
+
+export interface StudentClass {
+  id: string;
+  title: string;
+  disciplineName: string;
+  level?: string;
+  location?: string;
+  /** weekday 0 = Saturday. */
+  schedule: { weekday: number; start: string; end: string }[];
+  feeToman: number;
+  coachId: string;
+  coachName: string;
+  nextSession: NextMeeting | null;
+}

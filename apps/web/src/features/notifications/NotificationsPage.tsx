@@ -6,6 +6,7 @@ import {
   Banknote,
   Bell,
   BellRing,
+  MessageSquare,
   BellOff,
   CalendarPlus,
   CheckCheck,
@@ -53,6 +54,7 @@ const ICONS: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   club_invite: { icon: UserPlus, tone: 'bg-primary-50 text-primary' },
   tuition_received: { icon: Banknote, tone: 'bg-success-50 text-success' },
   tuition_reminder: { icon: BellRing, tone: 'bg-warning-50 text-warning' },
+  message_received: { icon: MessageSquare, tone: 'bg-primary-50 text-primary' },
 };
 
 function Item({ n, onOpen }: { n: NotificationDto; onOpen: (n: NotificationDto) => void }) {

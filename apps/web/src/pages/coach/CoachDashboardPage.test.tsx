@@ -112,6 +112,16 @@ describe('CoachDashboardPage (board 04)', () => {
     expect(await screen.findByRole('link', { name: /دعوت باشگاه آرین/ })).toHaveAttribute('href', '/coach/invites');
   });
 
+  it('links to unread parent messages', async () => {
+    mockFetch({
+      'GET /coach/dashboard': () => dashboardFixture(),
+      'GET /coach/club-invites': () => [],
+      'GET /messages/unread-count': () => ({ count: 3 }),
+    });
+    renderPage(<CoachDashboardPage />, { path: '/coach', auth });
+    expect(await screen.findByRole('link', { name: /۳ پیام خوانده‌نشده از والدین/ })).toHaveAttribute('href', '/coach/messages');
+  });
+
   it('shows an empty next-class state for a coach with no classes', async () => {
     setup({ nextSession: null, today: [], todayClassCount: 0 });
     renderPage(<CoachDashboardPage />, { path: '/coach', auth });

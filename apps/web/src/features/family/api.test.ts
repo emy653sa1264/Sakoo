@@ -14,10 +14,10 @@ describe('family api', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it('mocks the missing child program endpoint without a network call', async () => {
-    const fetch = mockFetch({});
-    await expect(fetchChildProgram('s1')).resolves.toBeNull();
-    expect(fetch).not.toHaveBeenCalled();
+  it("fetches a child's program from the parent endpoint", async () => {
+    const fetch = mockFetch({ 'GET /parent/children/s1/program': () => [] });
+    await expect(fetchChildProgram('s1')).resolves.toEqual([]);
+    expect(String(fetch.mock.calls[0][0])).toContain('/parent/children/s1/program');
   });
 
   it('scopes parent keys per child', () => {

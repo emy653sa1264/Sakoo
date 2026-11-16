@@ -41,9 +41,21 @@ describe('student and parent routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'شهریه و پرداخت‌ها' }, { timeout: 5000 })).toBeInTheDocument();
   });
 
-  it('/student/classes stays a placeholder', async () => {
-    mockFetch({});
+  it('/student/classes is a real page', async () => {
+    mockFetch({ 'GET /student/classes': () => [], 'GET /tuition': () => [] });
     renderAt('/student/classes', 'student');
-    expect(await screen.findByText('این بخش به‌زودی آماده می‌شود', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText('هنوز در کلاسی ثبت نشده‌اید', {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it('/parent/messages is a real page', async () => {
+    mockFetch({ 'GET /parent/messages/threads': () => [] });
+    renderAt('/parent/messages', 'parent');
+    expect(await screen.findByText('هنوز گفت‌وگویی نیست', {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it('/parent/profile is a real page', async () => {
+    mockFetch({ 'GET /parent/children': () => [] });
+    renderAt('/parent/profile', 'parent');
+    expect(await screen.findByRole('button', { name: /خروج از حساب/ }, { timeout: 5000 })).toBeInTheDocument();
   });
 });

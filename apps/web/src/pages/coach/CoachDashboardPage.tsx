@@ -13,6 +13,7 @@ import {
   Users,
   Wallet,
   type LucideIcon,
+  MessageSquare,
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -24,6 +25,7 @@ import { faRange } from '@/features/coach/labels';
 import { Chip, LoadError, Loading, Panel, PersonAvatar } from '@/features/coach/ui';
 import { financeKeys, sendReminder } from '@/features/finance/api';
 import { NotificationBell } from '@/features/notifications/NotificationBell';
+import { useUnreadMessages } from '@/features/messages/api';
 import { faInt, faNum, faPercent, faRelative, faWeekdayDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -582,6 +584,22 @@ function InvitesBanner() {
   );
 }
 
+/* ---------- unread parent messages ---------- */
+
+function MessagesBanner() {
+  const { data: n } = useUnreadMessages();
+  if (!n) return null;
+  return (
+    <Link to="/coach/messages" className="mb-5 flex items-center gap-3 rounded-card border border-primary/20 bg-primary-50 p-4 text-ink">
+      <span className="grid size-10 shrink-0 place-items-center rounded-control bg-white text-primary">
+        <MessageSquare className="size-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1 text-sm font-bold">{faInt(n)} پیام خوانده‌نشده از والدین</span>
+      <span className="text-sm font-bold text-primary">مشاهده</span>
+    </Link>
+  );
+}
+
 /** Coach home (board 04): next action first, then four numbers, then trends and lists. */
 export default function CoachDashboardPage() {
   const q = useQuery({ queryKey: coachKeys.dashboard(), queryFn: fetchDashboard, refetchInterval: 120_000 });
@@ -592,6 +610,7 @@ export default function CoachDashboardPage() {
     <div>
       <Header d={d} />
       <InvitesBanner />
+      <MessagesBanner />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,2fr)] lg:gap-5">
         <NextClassCard d={d} />
         <Kpis d={d} />

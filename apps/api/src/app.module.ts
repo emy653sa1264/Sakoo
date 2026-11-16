@@ -20,6 +20,7 @@ import { ShopModule } from './shop/shop.module.js';
 import { BlogModule } from './blog/blog.module.js';
 import { TuitionModule } from './tuition/tuition.module.js';
 import { FinanceModule } from './finance/finance.module.js';
+import { MessagesModule } from './messages/messages.module.js';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { FinanceModule } from './finance/finance.module.js';
     BlogModule,
     TuitionModule,
     FinanceModule,
+    MessagesModule,
   ],
   controllers: [HealthController, AdminPingController],
 })

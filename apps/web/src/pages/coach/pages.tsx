@@ -15,6 +15,7 @@ const ProgramNewPage = lazy(() => import('./programs/ProgramNewPage'));
 const ProgramDetailPage = lazy(() => import('./programs/ProgramDetailPage'));
 const InvitesPage = lazy(() => import('./invites/InvitesPage'));
 const FinancePage = lazy(() => import('./finance/FinancePage'));
+const CoachMessagesPage = lazy(() => import('./messages/CoachMessagesPage'));
 
 /**
  * Real coach pages keyed by path under /coach (`wallet` and the platform links come from the shared role pages).
@@ -35,4 +36,5 @@ export const COACH_PAGES: Record<string, ReactNode> = {
   'programs/:id': <ProgramDetailPage />,
   invites: <InvitesPage />,
   finance: <FinancePage />,
+  messages: <CoachMessagesPage />,
 };

@@ -24,6 +24,7 @@ export const NotificationType = {
   ClubInvite: 'club_invite',
   TuitionReceived: 'tuition_received',
   TuitionReminder: 'tuition_reminder',
+  MessageReceived: 'message_received',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 

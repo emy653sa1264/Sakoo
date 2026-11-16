@@ -6,12 +6,14 @@ const ParentProgressPage = lazy(() => import('./ParentProgressPage'));
 const ParentAttendancePage = lazy(() => import('./ParentAttendancePage'));
 const ParentLinkChildPage = lazy(() => import('./ParentLinkChildPage'));
 const ParentPaymentsPage = lazy(() => import('./ParentPaymentsPage'));
+const ParentMessagesPage = lazy(() => import('./ParentMessagesPage'));
+const ParentProfilePage = lazy(() => import('./ParentProfilePage'));
 
 const page = (el: ReactNode) => <Suspense fallback={<PageFallback />}>{el}</Suspense>;
 
 /**
- * Real parent pages keyed by path under /parent. messages and profile stay on the placeholder
- * (commerce / notifications tracks). `attendance` and `link` are reached from the home page and child switcher.
+ * Real parent pages keyed by path under /parent. `attendance` and `link` are reached from the home page,
+ * the child switcher and the profile.
  */
 export const PARENT_PAGES: Record<string, ReactNode> = {
   '': page(<ParentHomePage />),
@@ -19,4 +21,6 @@ export const PARENT_PAGES: Record<string, ReactNode> = {
   attendance: page(<ParentAttendancePage />),
   link: page(<ParentLinkChildPage />),
   payments: page(<ParentPaymentsPage />),
+  messages: page(<ParentMessagesPage />),
+  profile: page(<ParentProfilePage />),
 };

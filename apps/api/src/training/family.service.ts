@@ -92,6 +92,7 @@ export class FamilyService {
       feeToman: c.feeToman,
       coachId: String(c.coachId),
       coachName: coaches.get(String(c.coachId))?.name ?? '',
+      nextSession: nextMeeting([c]),
     }));
   }
 
@@ -273,5 +274,10 @@ export class FamilyService {
 
   async childBadges(parentId: Id, studentId: string) {
     return this.badges(await this.assertChild(parentId, studentId));
+  }
+
+  /** The linked child's programs, same shape as `GET /student/program`. */
+  async childPrograms(parentId: Id, studentId: string) {
+    return this.programsOf(await this.assertChild(parentId, studentId));
   }
 }

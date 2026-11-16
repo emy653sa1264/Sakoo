@@ -10,6 +10,7 @@ const StudentAttendancePage = lazy(() => import('./StudentAttendancePage'));
 const StudentLinkParentPage = lazy(() => import('./StudentLinkParentPage'));
 const StudentProfilePage = lazy(() => import('./StudentProfilePage'));
 const StudentPaymentsPage = lazy(() => import('./StudentPaymentsPage'));
+const StudentClassesPage = lazy(() => import('./StudentClassesPage'));
 
 /** Fallback while a lazy page chunk loads (inside the dashboard layout). */
 export const PageFallback = () => (
@@ -22,8 +23,8 @@ export const PageFallback = () => (
 const page = (el: ReactNode) => <Suspense fallback={<PageFallback />}>{el}</Suspense>;
 
 /**
- * Real student pages keyed by path under /student. Not listed: classes (wallet comes from routes/commerce)
- * stay on the «به‌زودی» placeholder. `attendance` and `link-parent` are reached from home and profile.
+ * Real student pages keyed by path under /student (wallet comes from routes/commerce).
+ * `attendance` and `link-parent` are reached from home and profile.
  */
 export const STUDENT_PAGES: Record<string, ReactNode> = {
   '': page(<StudentDashboardPage />),
@@ -34,4 +35,5 @@ export const STUDENT_PAGES: Record<string, ReactNode> = {
   'link-parent': page(<StudentLinkParentPage />),
   profile: page(<StudentProfilePage />),
   payments: page(<StudentPaymentsPage />),
+  classes: page(<StudentClassesPage />),
 };

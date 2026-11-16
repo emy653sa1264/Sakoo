@@ -11,6 +11,7 @@ import { ADMIN_PAGES } from '@/pages/admin/pages';
 import { COACH_PAGES } from '@/pages/coach/pages';
 import { NOTIFICATIONS_ELEMENT } from '@/features/notifications/route';
 import { PARENT_PAGES } from '@/pages/parent/pages';
+import { ParentShell } from '@/pages/parent/ParentShell';
 import { STUDENT_PAGES } from '@/pages/student/pages';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { clubAuthRoutes, clubPublicRoutes, SHARED_ROLE_PAGES } from '@/pages/clubs/routes';
@@ -129,6 +130,8 @@ export const routes: RouteObject[] = [
                   <Suspense fallback={<FullPageLoader />}>
                     <CoachShell />
                   </Suspense>
+                ) : role === 'parent' ? (
+                  <ParentShell />
                 ) : (
                   <DashboardLayout role={role} />
                 ),

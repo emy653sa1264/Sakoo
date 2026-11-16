@@ -16,7 +16,7 @@ import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { displayName, useAuth } from '@/lib/auth';
 import { faNum } from '@/lib/format';
-import { MOBILE_TABS, NAV, ROLE_BASE, type NavItem } from '@/lib/nav';
+import { MOBILE_TABS, NAV, pageTitle, ROLE_BASE } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 import { CountBadge, NavList, type NavBadges } from './nav-parts';
 
@@ -136,11 +136,6 @@ function BottomTabs({ role, badges, onMore }: { role: DashboardLayoutProps['role
   );
 }
 
-function currentTitle(items: NavItem[], pathname: string) {
-  const match = [...items].sort((a, b) => b.to.length - a.to.length).find((i) => pathname === i.to || pathname.startsWith(`${i.to}/`));
-  return match?.label;
-}
-
 /**
  * Role dashboard shell. ≥1024px: white right sidebar (board 04). <1024px: top bar + bottom tab bar (board 05).
  */
@@ -148,7 +143,7 @@ export function DashboardLayout({ role, badges, children }: DashboardLayoutProps
   const [moreOpen, setMoreOpen] = useState(false);
   const { pathname } = useLocation();
   const items = NAV[role];
-  const title = currentTitle(items, pathname);
+  const title = pageTitle(role, pathname);
 
   return (
     <div className="min-h-dvh bg-surface">
