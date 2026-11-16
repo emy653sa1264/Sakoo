@@ -67,6 +67,8 @@ const OrderBody = z.object({
 const statuses = Object.values(OrderStatus) as [OrderStatus, ...OrderStatus[]];
 const AdminOrdersQuery = PageQuery.extend({ status: z.enum(statuses).optional() });
 /** Tracking codes are stored with ASCII digits. */
+const DisputeBody = z.object({ reason: z.string().trim().min(10, 'مشکل را در چند کلمه توضیح دهید.').max(500) });
+
 export const trackingCodeSchema = z.string().transform((v) => toAsciiDigits(v).trim()).pipe(z.string().min(1).max(60));
 const StatusBody = z.object({
   status: z.enum(statuses),
@@ -163,6 +165,14 @@ export class ShopOrdersController {
   @HttpCode(200)
   async cancel(@CurrentUser() user: UserDocument, @Param('id') id: string) {
     return orderDto(this.products, await this.orders.cancelByOwner(user, id));
+  }
+
+  /** «گزارش مشکل» for one shipped part: stops its automatic payout until the admin resolves it. */
+  @Post(':id/parts/:key/dispute')
+  @HttpCode(200)
+  async dispute(@CurrentUser() user: UserDocument, @Param('id') id: string, @Param('key') key: string, @Body() body: unknown) {
+    const { reason } = parse(DisputeBody, body ?? {});
+    return orderDto(this.products, await this.orders.disputePart(user, id, key, reason));
   }
 
   /** «دریافت کردم» for one part (`key` = the seller's id, or `seko`); settles a seller's part. */

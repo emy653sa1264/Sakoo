@@ -6,7 +6,7 @@ import { Link, useParams } from 'react-router';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cancelOrder, commerceKeys, confirmPart, fetchOrder, fetchWallet, payOrder, type OrderDto, type OrderItemDto, type OrderPartDto } from '@/features/commerce/api';
+import { cancelOrder, commerceKeys, confirmPart, disputePart, fetchOrder, fetchWallet, payOrder, type OrderDto, type OrderItemDto, type OrderPartDto } from '@/features/commerce/api';
 import { goToGateway } from '@/features/commerce/redirect';
 import { card, ORDER_META, OrderStatusBadge, PartStatusBadge, SEKO_STORE } from '@/features/commerce/ui';
 import { faDate, faMoney, faNum, faTime } from '@/lib/format';
@@ -163,6 +163,15 @@ function PartSection({ order, part }: { order: OrderDto; part: OrderPartDto }) {
       qc.invalidateQueries({ queryKey: commerceKeys.orders });
     },
   });
+  const [reporting, setReporting] = useState(false);
+  const [reason, setReason] = useState('');
+  const dispute = useMutation({
+    mutationFn: () => disputePart(order.id, part.key, reason),
+    onSuccess: (o) => {
+      qc.setQueryData(commerceKeys.order(order.id), o);
+      setReporting(false);
+    },
+  });
   const items = order.items.filter((i) => (i.sellerId ?? null) === part.sellerId);
   return (
     <section aria-label={`مرسولهٔ ${name}`} className="rounded-control border border-line p-4">
@@ -197,7 +206,38 @@ function PartSection({ order, part }: { order: OrderDto; part: OrderPartDto }) {
             {confirm.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <PackageCheck data-icon="inline-start" aria-hidden="true" />}
             دریافت کردم
           </Button>
-          <p className="mt-1 text-xs text-ink-2">پس از دریافت مرسوله بزنید؛ اگر نزنید، ۱۰ روز پس از ارسال خودکار تحویل‌شده حساب می‌شود.</p>
+          {!part.disputed && (
+            <Button size="sm" variant="outline" className="ms-2" onClick={() => setReporting((v) => !v)}>
+              گزارش مشکل
+            </Button>
+          )}
+          {part.disputed ? (
+            <p className="mt-1 text-xs text-ink-2">مشکل این مرسوله گزارش شد؛ پشتیبانی سِکو بررسی می‌کند و تا آن زمان مبلغی به فروشنده پرداخت نمی‌شود.</p>
+          ) : (
+            <p className="mt-1 text-xs text-ink-2">پس از دریافت مرسوله بزنید؛ اگر نزنید، ۱۰ روز پس از ارسال خودکار تحویل‌شده حساب می‌شود. اگر نرسیده یا مشکل دارد، «گزارش مشکل» را بزنید.</p>
+          )}
+          {reporting && (
+            <div className="mt-2 space-y-2">
+              <label htmlFor={`dispute-${part.key}`} className="block text-sm font-bold text-ink">مشکل چیست؟</label>
+              <textarea
+                id={`dispute-${part.key}`}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                rows={3}
+                maxLength={500}
+                className="w-full rounded-control border border-line bg-white p-3 text-sm text-ink outline-none focus-visible:border-primary"
+                placeholder="مثلاً بسته نرسیده یا کالا آسیب دیده است"
+              />
+              <Button size="sm" onClick={() => dispute.mutate()} disabled={dispute.isPending}>
+                ثبت گزارش
+              </Button>
+              {dispute.error && (
+                <p role="alert" className="text-[13px] text-danger">
+                  {(dispute.error as Error).message}
+                </p>
+              )}
+            </div>
+          )}
           {confirm.error && (
             <p role="alert" className="mt-1 text-[13px] text-danger">
               {(confirm.error as Error).message}

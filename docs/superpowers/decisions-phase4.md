@@ -240,3 +240,8 @@ Fresh reviewer: no Critical, five Important, five Minor.
 - Ruling: seller routes answer 404 (never 403) for anything not theirs, so ids cannot be probed; the seller sees the buyer's shipping address but not the order total or other sellers' items.
 - Ruling: store slugs come from the Persian name (letters/digits joined by «-»), suffixed with the owner id's last 6 hex digits on a clash, and never change when the name does — cost if wrong: an old name in the URL.
 - Not done: a seller buying from their own store is allowed (they pay in full and get the payout minus commission); a suspended seller's active store stays visible until the admin deactivates it.
+
+## p26 follow-up — security review of the marketplace (2026-11-17)
+- Fixed: suspending a seller (admin users) closes their store, hiding it and its products; reactivating the account does not reopen the store — the admin does that deliberately — test "suspending a seller hides their store and products…" RED→GREEN.
+- Fixed: buyers can open a dispute («گزارش مشکل», reason 10–500 chars) on a shipped, unsettled part; the 10-day auto-settlement skips disputed parts; the admin resolves by delivering (seller paid) or cancelling the shipped part (buyer refunded, never after settlement) — tests "a buyer dispute on a shipped part stops automatic payout…" and "only the buyer can dispute…" RED→GREEN.
+- Ruling: a settled part is never cancelled (no clawback from the seller's wallet); disputes must be opened before settlement — cost if wrong: an admin-side clawback flow.

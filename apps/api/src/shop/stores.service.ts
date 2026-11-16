@@ -97,6 +97,11 @@ export class StoresService {
     return (await this.stores.findOneAndUpdate({ _id: store._id }, { $set: set }, { returnDocument: 'after' }))!;
   }
 
+  /** A suspended seller must not keep selling: their store closes (reopening is the admin's deliberate choice). */
+  async closeForOwner(ownerId: Types.ObjectId): Promise<void> {
+    await this.stores.updateOne({ ownerId }, { $set: { active: false } });
+  }
+
   async setActive(id: string, active: boolean): Promise<StoreDocument> {
     const s = isValidObjectId(id) ? await this.stores.findByIdAndUpdate(id, { $set: { active } }, { returnDocument: 'after' }) : null;
     if (!s) throw notFound();

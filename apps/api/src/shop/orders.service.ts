@@ -233,7 +233,9 @@ export class OrdersService {
     }
     const seller = sellerId ? (isValidObjectId(sellerId) ? new Types.ObjectId(sellerId) : undefined) : null;
     const part = seller === undefined ? undefined : order.parts.find((p) => sameSeller(p.sellerId, seller));
-    if (!part || to === 'pending_payment' || to === 'paid' || !NEXT[part.status].includes(to)) throw invalidOrder();
+    // Dispute resolution: the admin may also cancel a part already shipped (refund), as long as it is not settled.
+    const adminCancelShipped = to === 'cancelled' && part?.status === 'shipped' && !part.settledAt;
+    if (!part || to === 'pending_payment' || to === 'paid' || (!NEXT[part.status].includes(to) && !adminCancelShipped)) throw invalidOrder();
     const actor: Actor = { by: admin._id, role: 'admin' };
     const done = await this.movePart(order, part.sellerId, to, actor, { trackingCode });
     if (!done) throw invalidOrder();
@@ -256,6 +258,7 @@ export class OrdersService {
     now = new Date(),
   ): Promise<OrderDocument | null> {
     const from = (Object.keys(NEXT) as OrderPartStatus[]).filter((s) => NEXT[s].includes(to));
+    if (to === 'cancelled' && actor.role === 'admin') from.push('shipped');
     const set: Record<string, unknown> = { 'parts.$.status': to };
     if (to === 'shipped') {
       set['parts.$.shippedAt'] = now;
@@ -267,7 +270,19 @@ export class OrdersService {
       if (info.reason) set['parts.$.cancelReason'] = info.reason;
     }
     const moved = await this.orders.findOneAndUpdate(
-      { _id: order._id, status: { $ne: 'pending_payment' }, parts: { $elemMatch: { sellerId, status: { $in: from } } } },
+      {
+        _id: order._id,
+        status: { $ne: 'pending_payment' },
+        // A settled part can never be cancelled (the seller was paid); the system never settles a disputed part.
+        parts: {
+          $elemMatch: {
+            sellerId,
+            status: { $in: from },
+            ...(to === 'cancelled' ? { settledAt: { $exists: false } } : {}),
+            ...(actor.role === 'system' ? { disputedAt: { $exists: false } } : {}),
+          },
+        },
+      },
       { $set: set },
       { returnDocument: 'after' },
     );
@@ -343,17 +358,35 @@ export class OrdersService {
   }
 
   /**
+   * Buyer «گزارش مشکل» on a shipped part (not received, damaged, wrong item): automatic payout stops until the admin
+   * resolves it — delivered (seller paid) or cancelled (buyer refunded). One open dispute per part.
+   */
+  async disputePart(user: UserDocument, id: string, key: string, reason: string) {
+    const order = await this.findOwned(user, id);
+    const sellerId = key === 'seko' ? null : isValidObjectId(key) ? new Types.ObjectId(key) : undefined;
+    const part = sellerId === undefined ? undefined : order.parts.find((p) => sameSeller(p.sellerId, sellerId));
+    if (!part) throw notFound();
+    if (part.status !== 'shipped' || part.settledAt) throw new AppException('PART_NOT_SHIPPED', 'فقط برای مرسولهٔ ارسال‌شده‌ای که هنوز تسویه نشده می‌توان مشکل گزارش کرد.', 409);
+    if (part.disputedAt) return order;
+    await this.orders.updateOne(
+      { _id: order._id, parts: { $elemMatch: { sellerId: part.sellerId, status: 'shipped', disputedAt: { $exists: false } } } },
+      { $set: { 'parts.$.disputedAt': new Date(), 'parts.$.disputeReason': reason } },
+    );
+    return this.findOwned(user, id);
+  }
+
+  /**
    * Scheduled: seller parts shipped before `shippedBefore` count as delivered and are settled; delivered parts whose
    * settlement did not complete are settled again (the credit is idempotent). Returns how many parts were settled.
    */
   async settleDue(shippedBefore: Date, now = new Date()): Promise<number> {
     let n = 0;
     const due = await this.orders
-      .find({ parts: { $elemMatch: { sellerId: { $ne: null }, status: 'shipped', shippedAt: { $lt: shippedBefore } } } })
+      .find({ parts: { $elemMatch: { sellerId: { $ne: null }, status: 'shipped', shippedAt: { $lt: shippedBefore }, disputedAt: { $exists: false } } } })
       .limit(500);
     for (const o of due) {
       for (const p of o.parts) {
-        if (!p.sellerId || p.status !== 'shipped' || !p.shippedAt || p.shippedAt >= shippedBefore) continue;
+        if (!p.sellerId || p.status !== 'shipped' || !p.shippedAt || p.shippedAt >= shippedBefore || p.disputedAt) continue;
         if (await this.movePart(o, p.sellerId, 'delivered', { role: 'system' }, {}, now)) n++;
       }
     }

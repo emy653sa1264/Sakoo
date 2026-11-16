@@ -177,7 +177,8 @@ function PartBlock({ o, part }: { o: AdminOrderDto; part: OrderPartDto }) {
     },
   });
   const items = o.items.filter((i) => (i.sellerId ?? null) === part.sellerId);
-  const next = PART_NEXT[part.status];
+  // A buyer dispute on a shipped part: the admin resolves it by delivering (seller paid) or cancelling (refund).
+  const next = part.disputed && part.status === 'shipped' ? [...PART_NEXT.shipped, 'cancelled' as const] : PART_NEXT[part.status];
   return (
     <div role="group" aria-label={`بخش ${name}`} className="rounded-control border border-line bg-white p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -201,6 +202,11 @@ function PartBlock({ o, part }: { o: AdminOrderDto; part: OrderPartDto }) {
           </p>
         )}
         {part.cancelReason && <p>دلیل لغو: {part.cancelReason}</p>}
+        {part.disputed && (
+          <p className="rounded-control bg-danger/10 px-2 py-1.5 font-bold text-danger">
+            اختلاف: خریدار مشکل گزارش کرده — {part.disputeReason}
+          </p>
+        )}
         {part.payout !== undefined && part.payout !== null && (
           <p>
             تسویه با فروشنده: {faMoney(part.payout)} (کارمزد {faNum(String(part.commissionPercent ?? 0))}٪)

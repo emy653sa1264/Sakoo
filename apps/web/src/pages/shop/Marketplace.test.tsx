@@ -95,4 +95,27 @@ describe('OrderPage — parts', () => {
     await waitFor(() => expect(fetch.mock.calls.some(([u, i]) => String(u).includes('/parts/u9/confirm') && i?.method === 'POST')).toBe(true));
     expect(await within(part).findByText('تحویل شد')).toBeInTheDocument();
   });
+
+  it('«گزارش مشکل» sends the reason and shows that payout is on hold', async () => {
+    let current: ReturnType<typeof order> & { parts: Record<string, unknown>[] } = order('shipped');
+    const fetch = mockFetch({
+      'GET /shop/orders/o1': () => current,
+      'POST /shop/orders/o1/parts/u9/dispute': () => {
+        current = order('shipped');
+        current.parts[1] = { ...current.parts[1], disputed: true, disputeReason: 'بسته هنوز نرسیده است' };
+        return current;
+      },
+    });
+    renderPage(<OrderPage />, { path: '/shop/orders/o1', pattern: '/shop/orders/:id', auth: fakeAuth({ user }) });
+    const part = await screen.findByRole('region', { name: 'مرسولهٔ ورزش‌سرای پارس' });
+    await userEvent.click(within(part).getByRole('button', { name: 'گزارش مشکل' }));
+    await userEvent.type(within(part).getByLabelText('مشکل چیست؟'), 'بسته هنوز نرسیده است');
+    await userEvent.click(within(part).getByRole('button', { name: 'ثبت گزارش' }));
+    await waitFor(() => {
+      const call = fetch.mock.calls.find(([u, i]) => String(u).includes('/parts/u9/dispute') && i?.method === 'POST');
+      expect(JSON.parse(String(call![1]!.body))).toEqual({ reason: 'بسته هنوز نرسیده است' });
+    });
+    expect(await within(part).findByText(/مشکل این مرسوله گزارش شد/)).toBeInTheDocument();
+    expect(within(part).queryByRole('button', { name: 'گزارش مشکل' })).not.toBeInTheDocument();
+  });
 });

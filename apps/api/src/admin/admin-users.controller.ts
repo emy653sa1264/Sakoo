@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
+import { StoresService } from '../shop/stores.service.js';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { type Connection, type Model, Types, isValidObjectId } from 'mongoose';
 import { z } from 'zod';
@@ -77,6 +78,7 @@ export class AdminUsersController {
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectConnection() private readonly db: Connection,
     private readonly auth: AuthService,
+    private readonly stores: StoresService,
   ) {}
 
   @Get()
@@ -175,7 +177,10 @@ export class AdminUsersController {
         : { $set: { suspended: true, suspendedAt: new Date() }, $unset: { suspendReason: 1 } }
       : { $set: { suspended: false }, $unset: { suspendedAt: 1, suspendReason: 1 } };
     await this.users.updateOne({ _id: u._id }, update);
-    if (suspended) await this.auth.revokeAll(String(u._id));
+    if (suspended) {
+      await this.auth.revokeAll(String(u._id));
+      await this.stores.closeForOwner(u._id);
+    }
     return toRow(await this.find(id));
   }
 }

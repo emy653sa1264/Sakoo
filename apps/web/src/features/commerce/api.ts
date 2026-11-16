@@ -113,6 +113,9 @@ export interface OrderPartDto {
   shippedAt?: string;
   deliveredAt?: string;
   cancelledAt?: string;
+  /** Buyer reported a problem; no automatic payout until the admin resolves it. */
+  disputed?: boolean;
+  disputeReason?: string;
   /** Admin and seller views only. */
   settledAt?: string;
   payout?: number;
@@ -219,6 +222,9 @@ export const fetchOrder = (id: string) => api<OrderDto>(`/shop/orders/${encodeUR
 export const payOrder = (id: string, payWith: PayWith) =>
   api<OrderResult>(`/shop/orders/${encodeURIComponent(id)}/pay`, { method: 'POST', body: { payWith } });
 export const cancelOrder = (id: string) => api<OrderDto>(`/shop/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+/** «گزارش مشکل» for one shipped part. */
+export const disputePart = (id: string, key: string, reason: string) =>
+  api<OrderDto>(`/shop/orders/${encodeURIComponent(id)}/parts/${encodeURIComponent(key)}/dispute`, { method: 'POST', body: { reason } });
 /** «دریافت کردم» for one shipped part. */
 export const confirmPart = (id: string, key: string) =>
   api<OrderDto>(`/shop/orders/${encodeURIComponent(id)}/parts/${encodeURIComponent(key)}/confirm`, { method: 'POST' });

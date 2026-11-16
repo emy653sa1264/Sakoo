@@ -76,6 +76,9 @@ export class OrderPart {
   @Prop() shippedAt?: Date;
   @Prop() deliveredAt?: Date;
   @Prop() cancelledAt?: Date;
+  /** Buyer reported a problem with a shipped part: no automatic payout until the admin resolves it. */
+  @Prop() disputedAt?: Date;
+  @Prop() disputeReason?: string;
   /** Seller credited (sellers only). */
   @Prop() settledAt?: Date;
   /** Toman credited to the seller: subtotal minus the commission, rounded down. */
@@ -138,6 +141,8 @@ const partDto = (p: OrderPart, stores: Map<string, SellerRef>, withPayout: boole
   shippedAt: p.shippedAt,
   deliveredAt: p.deliveredAt,
   cancelledAt: p.cancelledAt,
+  disputed: !!p.disputedAt,
+  disputeReason: p.disputeReason,
   ...(withPayout ? { settledAt: p.settledAt, payout: p.payout, commissionPercent: p.commissionPercent } : {}),
 });
 

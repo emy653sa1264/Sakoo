@@ -81,6 +81,17 @@ describe('marketplace (sellers)', () => {
     t.http().post('/api/v1/shop/orders').set(auth(buyer)).send({ items, payWith, shipping: SHIPPING });
 
   describe('application and store', () => {
+    it('suspending a seller hides their store and products; reactivating the account does not reopen the store', async () => {
+      const s = await makeSeller('09121600030', 'فروشگاه تعلیقی');
+      const p = await sellerProduct(s);
+      await t.http().get(`/api/v1/shop/products/${p.slug}`).expect(200);
+      await t.http().patch(`/api/v1/admin/users/${s.userId}/status`).set(auth(admin)).send({ suspended: true, reason: 'تخلف' }).expect(200);
+      await t.http().get(`/api/v1/shop/products/${p.slug}`).expect(404);
+      await t.http().get(`/api/v1/shop/stores/${s.store.slug}`).expect(404);
+      await t.http().patch(`/api/v1/admin/users/${s.userId}/status`).set(auth(admin)).send({ suspended: false }).expect(200);
+      await t.http().get(`/api/v1/shop/products/${p.slug}`).expect(404); // the admin reopens the store deliberately
+    });
+
     it('a seller applies with a store name; approval creates the store', async () => {
       const mobile = '09121600001';
       await createUser(t, mobile);
@@ -372,6 +383,35 @@ describe('marketplace (sellers)', () => {
       expect((await job.run(new Date(Date.now() + 11 * DAY))).partsSettled).toBe(0);
       expect(await wallet().balance(a.userId)).toBe(360_000);
       expect((await buyerOrder()).parts.find((p: { key: string }) => p.key === a.userId).status).toBe('delivered');
+    });
+
+    it('a buyer dispute on a shipped part stops automatic payout; the admin can refund it', async () => {
+      await act(a, 'ship', { trackingCode: '1' }).expect(200);
+      const dispute = (body: Record<string, unknown>) =>
+        t.http().post(`/api/v1/shop/orders/${orderId}/parts/${a.userId}/dispute`).set(auth(buyer)).send(body);
+      await dispute({ reason: 'x' }).expect(400); // a reason of a few words is required
+      await dispute({ reason: 'بسته هنوز نرسیده و کد رهگیری نامعتبر است' }).expect(200);
+      expect((await buyerOrder()).parts.find((p: { key: string }) => p.key === a.userId)).toMatchObject({ status: 'shipped', disputed: true });
+
+      const job = t.app.get(ExpiryJob);
+      expect((await job.run(new Date(Date.now() + 30 * DAY))).partsSettled).toBe(0);
+      expect(await wallet().balance(a.userId)).toBe(0);
+
+      // Resolution: the admin cancels the shipped part → the buyer is refunded, the seller is never paid.
+      const before = await wallet().balance(String(buyerId));
+      await t.http().patch(`/api/v1/admin/shop/orders/${orderId}/status`).set(auth(admin)).send({ status: 'cancelled', sellerId: a.userId }).expect(200);
+      expect(await wallet().balance(String(buyerId))).toBe(before + 400_000);
+      expect(await wallet().balance(a.userId)).toBe(0);
+    });
+
+    it('only the buyer can dispute, only a shipped and unsettled part', async () => {
+      const dispute = (token: string) =>
+        t.http().post(`/api/v1/shop/orders/${orderId}/parts/${a.userId}/dispute`).set(auth(token)).send({ reason: 'کالا آسیب دیده رسیده است' });
+      expect((await dispute(buyer).expect(409)).body.code).toBe('PART_NOT_SHIPPED');
+      await act(a, 'ship', { trackingCode: '1' }).expect(200);
+      await dispute(a.token).expect(404);
+      await confirm(a.userId).expect(200); // delivered and settled
+      expect((await dispute(buyer).expect(409)).body.code).toBe('PART_NOT_SHIPPED');
     });
 
     it('the admin moves the SEKO part; the order status follows its parts', async () => {
