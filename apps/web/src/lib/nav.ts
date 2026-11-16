@@ -205,7 +205,29 @@ export const PUBLIC_NAV: { to: string; label: string }[] = [
 ];
 
 /** Landing path for a user: their active approved role area, else the registration status page. */
-export function homePathFor(user: { roles: { role: Role; status: string }[]; activeRole?: Role } | null): string {
+/**
+ * A `?next=` redirect target that provably stays on this site, or null.
+ * Checked structurally (resolved against our origin), not by prefix: browsers treat "/\evil.com" like "//evil.com".
+ */
+export function safeNext(next: string | null): string | null {
+  if (!next || !next.startsWith('/')) return null;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(next);
+  } catch {
+    return null;
+  }
+  // eslint-disable-next-line no-control-regex
+  if (decoded.startsWith('//') || /[\\\u0000-\u001f]/.test(decoded)) return null;
+  try {
+    const u = new URL(next, window.location.origin);
+    return u.origin === window.location.origin ? u.pathname + u.search + u.hash : null;
+  } catch {
+    return null;
+  }
+}
+
+export function homePathFor(user:{ roles: { role: Role; status: string }[]; activeRole?: Role } | null): string {
   if (!user) return '/login';
   const approved = user.roles.filter((r) => r.status === 'approved').map((r) => r.role);
   const role = user.activeRole && approved.includes(user.activeRole) ? user.activeRole : approved[0];

@@ -2,7 +2,7 @@ import type { Role } from '@seko/shared';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { LogoMark } from '@/components/brand/Logo';
 import { useAuth } from '@/lib/auth';
-import { homePathFor } from '@/lib/nav';
+import { homePathFor, safeNext } from '@/lib/nav';
 
 /** Full-screen boot loader. */
 export function FullPageLoader({ label = 'در حال بارگذاری…' }: { label?: string }) {
@@ -42,8 +42,7 @@ export function RedirectIfAuthed() {
   const loc = useLocation();
   if (status === 'loading') return <FullPageLoader />;
   if (status === 'authenticated') {
-    const next = new URLSearchParams(loc.search).get('next');
-    const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
+    const safe = safeNext(new URLSearchParams(loc.search).get('next'));
     return <Navigate to={safe ?? homePathFor(user)} replace />;
   }
   return <Outlet />;

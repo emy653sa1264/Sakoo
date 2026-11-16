@@ -7,14 +7,9 @@ import { Button } from '@/components/ui/button';
 import { api, ApiError, type Me } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { faNum } from '@/lib/format';
-import { homePathFor } from '@/lib/nav';
+import { homePathFor, safeNext } from '@/lib/nav';
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : 'خطای غیرمنتظره‌ای رخ داد. دوباره تلاش کنید.');
-
-/** A same-origin `?next=` path, or null. */
-export function safeNext(next: string | null): string | null {
-  return next && next.startsWith('/') && !next.startsWith('//') ? next : null;
-}
 
 /** Navy welcome card (board 03 «ورود»). */
 function WelcomeHero() {
