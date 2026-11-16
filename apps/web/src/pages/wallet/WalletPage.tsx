@@ -30,14 +30,15 @@ const PRESETS = [
   { amount: 1_000_000, label: '۱ میلیون تومان' },
 ];
 
-const signed = (n: number) => `${n >= 0 ? '+' : '−'}${groupDigits(Math.abs(n))} تومان`;
+/** Signed amount; the number is bidi-isolated (LRI…PDI) so the sign stays on its left inside RTL text. */
+const signed = (n: number) => `\u2066${n >= 0 ? '+' : '−'}${groupDigits(Math.abs(n))}\u2069 تومان`;
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : 'خطای غیرمنتظره‌ای رخ داد.');
 
 function BalanceCard() {
   const wallet = useQuery({ queryKey: commerceKeys.wallet, queryFn: fetchWallet });
   return (
     <section aria-label="موجودی" className="relative overflow-hidden rounded-card bg-navy p-6 text-white sm:p-7">
-      <svg viewBox="0 0 200 110" className="pointer-events-none absolute -bottom-6 -left-8 w-56 opacity-25" aria-hidden="true">
+      <svg viewBox="0 0 200 110" className="pointer-events-none absolute -bottom-6 -left-8 hidden w-56 opacity-25 sm:block" aria-hidden="true">
         <path d="M10 105 A90 90 0 0 1 190 105" fill="none" stroke="#3A47E8" strokeWidth="14" strokeLinecap="round" />
         <path d="M10 105 A90 90 0 0 1 150 28" fill="none" stroke="#E8A317" strokeWidth="14" strokeLinecap="round" />
       </svg>
@@ -133,9 +134,7 @@ function LedgerRow({ e }: { e: WalletEntryDto }) {
         </div>
       </div>
       <div className="shrink-0 text-end">
-        <div dir="ltr" className={cn('text-sm font-extrabold', credit ? 'text-success' : 'text-ink')}>
-          <span dir="rtl">{signed(e.amount)}</span>
-        </div>
+        <div className={cn('text-sm font-extrabold whitespace-nowrap', credit ? 'text-success' : 'text-ink')}>{signed(e.amount)}</div>
         <div className="mt-0.5 text-[11px] text-ink-2">مانده {groupDigits(e.balanceAfter)}</div>
       </div>
     </li>

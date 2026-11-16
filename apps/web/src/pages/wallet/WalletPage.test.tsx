@@ -46,8 +46,8 @@ describe('WalletPage', () => {
     expect(await screen.findByTestId('wallet-balance')).toHaveTextContent('۱۲۵٬۰۰۰');
     const ledger = screen.getByRole('region', { name: 'تراکنش‌ها' });
     expect(await within(ledger).findByText('سفارش ۱۰۰۰۰۱')).toBeInTheDocument();
-    expect(within(ledger).getByText('−۳۷۵٬۰۰۰ تومان')).toBeInTheDocument();
-    expect(within(ledger).getByText('+۵۰۰٬۰۰۰ تومان')).toBeInTheDocument();
+    expect(within(ledger).getByText('\u2066−۳۷۵٬۰۰۰\u2069 تومان')).toBeInTheDocument();
+    expect(within(ledger).getByText('\u2066+۵۰۰٬۰۰۰\u2069 تومان')).toBeInTheDocument();
     expect(within(ledger).getByText(/۲۵ آبان ۱۴۰۵/)).toBeInTheDocument();
   });
 

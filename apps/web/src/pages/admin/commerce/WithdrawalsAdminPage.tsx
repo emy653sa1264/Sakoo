@@ -29,7 +29,7 @@ import { AdminCard, AdminSearch, ConfirmDialog, errText, FilterSelect, TabBar, t
 
 const who = (u?: UserSummary) => u?.name ?? (u ? faNum(u.mobile) : '—');
 const sheba = (s: string) => faNum(s.replace(/(.{4})/g, '$1 ').trim());
-const signed = (n: number) => `${n >= 0 ? '+' : '−'}${groupDigits(Math.abs(n))}`;
+const signed = (n: number) => `\u2066${n >= 0 ? '+' : '−'}${groupDigits(Math.abs(n))}\u2069`;
 
 function Loading() {
   return (

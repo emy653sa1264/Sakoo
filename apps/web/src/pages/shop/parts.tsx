@@ -63,8 +63,8 @@ export function ProductCard({ p }: { p: ProductDto }) {
         <span className="mt-2 block text-xs text-ink-2">{p.category}</span>
         <h3 className="mt-1 text-sm leading-6 font-bold text-ink group-hover:text-primary">{p.title}</h3>
       </Link>
-      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
-        <span className="text-sm font-extrabold text-ink sm:text-base">{faMoney(p.price)}</span>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+        <span className="text-sm font-extrabold whitespace-nowrap text-ink sm:text-base">{faMoney(p.price)}</span>
         <Button variant="outline" size="sm" className="h-9 px-3" disabled={!p.inStock} onClick={() => cart.add(p)} aria-label={`افزودن ${p.title} به سبد`}>
           <Plus data-icon="inline-start" aria-hidden="true" />
           سبد
