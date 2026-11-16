@@ -12,18 +12,25 @@ export interface ClubPaymentGateway {
 }
 export const CLUB_PAYMENT_GATEWAY = Symbol('CLUB_PAYMENT_GATEWAY');
 
+const devOnly = () => {
+  // verify() reports every started payment as paid without any money moving: dev/test only.
+  if (env().NODE_ENV === 'production') throw new Error('MockClubPaymentGateway must not be used in production');
+};
+
 @Injectable()
 export class MockClubPaymentGateway implements ClubPaymentGateway {
   private readonly amounts = new Map<string, number>();
   private readonly failed = new Set<string>();
 
   async request(input: { amount: number }) {
+    devOnly();
     const trackId = `mock-${randomUUID()}`;
     this.amounts.set(trackId, input.amount);
     return { trackId, payUrl: `${env().WEB_ORIGIN}/mock-pay/${trackId}` };
   }
 
   async verify(trackId: string) {
+    devOnly();
     const amount = this.amounts.get(trackId);
     if (amount === undefined || this.failed.has(trackId)) return { paid: false };
     return { paid: true, amount, refNumber: trackId.slice(-10) };
