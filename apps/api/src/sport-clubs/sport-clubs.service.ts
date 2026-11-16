@@ -9,6 +9,7 @@ import { User, UserDocument } from '../users/user.schema.js';
 import { ReferenceService } from '../reference/reference.service.js';
 import { AppException } from '../common/errors.js';
 import { DomainEvents, type CoachInvitedEvent } from '../notifications/domain-events.js';
+import { CoachLink } from '../training/training.schemas.js';
 
 const profileNotFound = () => new AppException('CLUB_PROFILE_NOT_FOUND', 'هنوز مشخصات باشگاه ثبت نشده است.', 404);
 const clubNotFound = () => new AppException('CLUB_NOT_FOUND', 'باشگاه یافت نشد.', 404);
@@ -27,6 +28,7 @@ export class SportClubsService {
   constructor(
     @InjectModel(SportClub.name) private readonly clubs: Model<SportClub>,
     @InjectModel(Application.name) private readonly applications: Model<Application>,
+    @InjectModel(CoachLink.name) private readonly coachLinks: Model<CoachLink>,
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly ref: ReferenceService,
     private readonly events: EventEmitter2,
@@ -236,25 +238,33 @@ export class SportClubsService {
     return rows.sort((a, b) => (a.status === b.status ? 0 : a.status === 'active' ? -1 : 1));
   }
 
-  /** Approved students linked to any of `coachIds` (latest approved application per student). */
+  /**
+   * One row per (student, coach) active link among `coachIds`: a student training with two of the club's coaches
+   * appears under each (counts of distinct students use a Set of ids).
+   */
   private async studentRows(coachIds: Types.ObjectId[]): Promise<StudentRow[]> {
     if (!coachIds.length) return [];
-    const apps = await this.applications
-      .find({ role: 'student', status: 'approved', 'data.coachUserId': { $in: coachIds } })
-      .sort({ decidedAt: -1 })
-      .exec();
-    const coachNames = await this.coachNamesFromApplications(coachIds);
-    const seen = new Set<string>();
-    const rows: StudentRow[] = [];
+    const links = await this.coachLinks.find({ coachId: { $in: coachIds }, status: 'active' }).lean();
+    const studentIds = uniqueIds(links.map((l) => l.studentId));
+    const [apps, coachNames] = await Promise.all([
+      this.applications.find({ role: 'student', status: 'approved', userId: { $in: studentIds } }).sort({ decidedAt: -1 }).exec(),
+      this.coachNamesFromApplications(coachIds),
+    ]);
+    const names = new Map<string, string>();
     for (const a of apps) {
-      const id = String(a.userId);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      const d = a.data as unknown as { firstName: string; lastName: string; coachUserId: Types.ObjectId };
-      const coachId = String(d.coachUserId);
-      rows.push({ id, name: `${d.firstName} ${d.lastName}`, coachId, coachName: coachNames.get(coachId) ?? '', since: a.decidedAt });
+      const d = a.data as unknown as { firstName: string; lastName: string };
+      if (!names.has(String(a.userId))) names.set(String(a.userId), `${d.firstName} ${d.lastName}`);
     }
-    return rows.sort((x, y) => x.name.localeCompare(y.name, 'fa'));
+    const rows: StudentRow[] = links
+      .filter((l) => names.has(String(l.studentId)))
+      .map((l) => ({
+        id: String(l.studentId),
+        name: names.get(String(l.studentId))!,
+        coachId: String(l.coachId),
+        coachName: coachNames.get(String(l.coachId)) ?? '',
+        since: l.createdAt,
+      }));
+    return rows.sort((x, y) => x.name.localeCompare(y.name, 'fa') || x.coachName.localeCompare(y.coachName, 'fa'));
   }
 
   private async coachNamesFromApplications(coachIds: Types.ObjectId[]) {

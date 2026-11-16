@@ -24,6 +24,7 @@ import { TuitionPayment, TuitionPaymentSchema } from '../tuition/tuition.schema.
 
 /** Coaching domain: classes, sessions/attendance, programs, progress, badges, student & parent views. */
 import { CoachStudentsService } from './coach-students.service.js';
+import { CoachLinksService } from './coach-links.service.js';
 
 @Module({
   imports: [
@@ -35,8 +36,8 @@ import { CoachStudentsService } from './coach-students.service.js';
     UsersModule,
     NotificationsModule,
   ],
-  providers: [CoachStudentsService, RosterService, InsightsService, ClassesService, SessionsService, BadgesService, ProgramsService, ProgressService, FamilyService, CoachDashboardService],
+  providers: [CoachStudentsService, CoachLinksService, RosterService, InsightsService, ClassesService, SessionsService, BadgesService, ProgramsService, ProgressService, FamilyService, CoachDashboardService],
   controllers: [CoachClassesController, CoachSessionsController, TemplatesController, CoachProgramsController, CoachProgressController, StudentController, ParentController, CoachDashboardController],
-  exports: [RosterService, InsightsService],
+  exports: [RosterService, InsightsService, CoachLinksService],
 })
 export class TrainingModule {}

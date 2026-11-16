@@ -7,6 +7,7 @@ import { NotificationsService } from './notifications.service.js';
 import {
   DomainEvents,
   type CoachInvitedEvent,
+  type CoachLinkChangedEvent,
   type OrderStatusChangedEvent,
   type WithdrawalDecidedEvent,
 } from './domain-events.js';
@@ -138,5 +139,30 @@ export class DomainNotificationsListener {
         data: { clubId: e.clubId },
       }),
     );
+  }
+
+  @OnEvent(DomainEvents.CoachLinkChanged, { async: true })
+  onCoachLink(e: CoachLinkChangedEvent) {
+    return this.safely('coach link', () => {
+      if (e.kind === 'coach_invited_student') {
+        return this.notifications.notify(e.studentId, {
+          type: 'coach_invited_student',
+          title: 'دعوت مربی',
+          body: `${e.coachName} شما را به جمع شاگردان خود دعوت کرده است.`,
+          link: '/student/coaches',
+          data: { coachId: e.coachId },
+        });
+      }
+      return this.notifications.notify(e.coachId, {
+        type: e.kind,
+        title: e.kind === 'student_added_coach' ? 'شاگرد جدید' : 'دعوت شما پذیرفته شد',
+        body:
+          e.kind === 'student_added_coach'
+            ? `${e.studentName} شما را به‌عنوان مربی خود اضافه کرد.`
+            : `${e.studentName} دعوت شما را پذیرفت و اکنون در شاگردان شماست.`,
+        link: `/coach/students/${e.studentId}`,
+        data: { studentId: e.studentId },
+      });
+    });
   }
 }

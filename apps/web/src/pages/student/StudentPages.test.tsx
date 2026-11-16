@@ -93,12 +93,14 @@ describe('StudentLinkParentPage', () => {
 });
 
 describe('StudentProfilePage', () => {
-  it('shows the account, coach and the link-parent shortcut', async () => {
-    mockFetch({ 'GET /student/coach': () => coachInfo });
+  it('shows the account, coaches and the link-parent shortcut', async () => {
+    mockFetch({ 'GET /student/coaches': () => [coachInfo, { id: 'c2', name: 'مریم کاظمی', coachCode: '5218', disciplines: [] }] });
     const auth = fakeAuth({ user: me({ firstName: 'سارا', lastName: 'محمدی', roles: [{ role: 'student', status: 'approved' }] }) });
     renderPage(<StudentProfilePage />, { path: '/student/profile', auth });
     expect(screen.getByRole('heading', { level: 1, name: 'سارا محمدی' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /اتصال حساب والدین/ })).toHaveAttribute('href', '/student/link-parent');
     expect(await screen.findByText('علی رضایی')).toBeInTheDocument();
+    expect(screen.getByText('مریم کاظمی')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /مربیان من/ })).toHaveAttribute('href', '/student/coaches');
   });
 });

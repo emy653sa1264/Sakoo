@@ -25,6 +25,9 @@ export const NotificationType = {
   TuitionReceived: 'tuition_received',
   TuitionReminder: 'tuition_reminder',
   MessageReceived: 'message_received',
+  StudentAddedCoach: 'student_added_coach',
+  CoachInvitedStudent: 'coach_invited_student',
+  CoachInviteAccepted: 'coach_invite_accepted',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 
@@ -139,6 +142,12 @@ export const ProgramPatch = z
 export const AssignInput = z
   .object({ studentIds: z.array(id).max(200).optional(), classIds: z.array(id).max(50).optional() })
   .refine((a) => (a.studentIds?.length ?? 0) + (a.classIds?.length ?? 0) > 0, { message: 'هنرجو یا کلاسی انتخاب نشده است.' });
+
+/** A student adds another coach by the coach's 4-digit code (Persian digits accepted). */
+export const StudentAddCoachInput = z.object({
+  coachCode: z.string().transform((v) => toAsciiDigits(v).trim()).pipe(z.string().regex(/^\d{4}$/, 'کد ۴ رقمی مربی را وارد کنید.')),
+});
+export type StudentAddCoachInput = z.infer<typeof StudentAddCoachInput>;
 
 export const LinkCodeInput = z.object({
   code: z.string().transform(toAsciiDigits).pipe(z.string().regex(/^\d{6}$/, 'کد ۶ رقمی را وارد کنید.')),

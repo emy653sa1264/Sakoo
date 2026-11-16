@@ -8,6 +8,7 @@ import type { Model, Types } from 'mongoose';
 import type { AttendanceStatus } from '@seko/shared';
 import { Badge, ClassSession, ParentLink, SkillProgress, StudentProfile, TrainingClass, TrainingProgram } from '../training/training.schemas.js';
 import { RosterService } from '../training/roster.service.js';
+import { CoachLinksService } from '../training/coach-links.service.js';
 import { findTemplate } from '../training/templates.js';
 import { addDays, tehranDate, tehranInstant, weekdayOf } from '../training/tehran.js';
 import { User } from '../users/user.schema.js';
@@ -17,7 +18,39 @@ const model = <T>(app: INestApplicationContext, name: string) => app.get<Model<T
 const DAY = 86_400_000;
 const withoutId = <T extends { id: string }>({ id: _id, ...rest }: T) => rest;
 
-export async function seedTraining(app: INestApplicationContext, opts: { coachMobile: string; parentMobile: string }) {
+export async function seedTraining(app: INestApplicationContext, opts: { coachMobile: string; parentMobile: string; secondCoachMobile?: string }) {
+  // Approvals create coach links through an async event listener; the (idempotent) backfill makes sure they exist now.
+  await app.get(CoachLinksService).backfill();
+  const main = await seedMainCoach(app, opts);
+  const second = opts.secondCoachMobile ? await seedSecondCoach(app, opts.coachMobile, opts.secondCoachMobile) : '';
+  return [main, second].filter(Boolean).join('; ');
+}
+
+/** Sara also trains karate with a second coach (two coaches, two coaches' classes); Amirali has her pending invitation. */
+async function seedSecondCoach(app: INestApplicationContext, coachMobile: string, secondMobile: string) {
+  const users = model<User>(app, User.name);
+  const classes = model<TrainingClass>(app, TrainingClass.name);
+  const roster = app.get(RosterService);
+  const coachLinks = app.get(CoachLinksService);
+  const [coach, second] = await Promise.all([users.findOne({ mobile: coachMobile }).lean(), users.findOne({ mobile: secondMobile }).lean()]);
+  if (!coach || !second) return 'second coach: missing, skipped';
+  if (await classes.exists({ coachId: second._id })) return 'second coach: already seeded';
+  const ids = await roster.studentIdsOf(coach._id);
+  const people = await roster.people(ids, 'student');
+  const byName = (first: string) => ids.find((id) => people.get(String(id))?.name.startsWith(first));
+  const sara = byName('سارا');
+  const amir = byName('امیرعلی');
+  if (!sara) return 'second coach: Sara missing, skipped';
+  await coachLinks.activate(sara, second._id, 'student');
+  if (amir && !(await coachLinks.linkOf(second._id, amir))) await coachLinks.invite(second._id, amir);
+  await classes.create({
+    coachId: second._id, title: 'کاراته نوجوانان', disciplineId: 'karate', level: 'نوجوانان', location: 'سالن شمارهٔ ۳',
+    schedule: [2, 4].map((weekday) => ({ weekday, start: '17:00', end: '18:30' })), capacity: 12, feeToman: 1_600_000, studentIds: [sara],
+  });
+  return 'second coach: Sara linked, 1 class, Amirali invited';
+}
+
+async function seedMainCoach(app: INestApplicationContext, opts: { coachMobile: string; parentMobile: string }) {
   const users = model<User>(app, User.name);
   const classes = model<TrainingClass>(app, TrainingClass.name);
   const sessions = model<ClassSession>(app, ClassSession.name);

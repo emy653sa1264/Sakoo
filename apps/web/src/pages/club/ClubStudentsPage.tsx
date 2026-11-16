@@ -85,7 +85,7 @@ export default function ClubStudentsPage() {
         ) : (
           <ul className="divide-y divide-line">
             {students.data.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
+              <li key={`${s.id}:${s.coachId}`} className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
                 <Initials id={s.id} name={s.name} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-bold text-ink">{s.name}</p>

@@ -3,8 +3,8 @@ import { Link } from 'react-router';
 import { SkillArc } from '@/components/brand/SkillArc';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
-import { useStudentBadges, useStudentCoach, useStudentDashboard, useStudentProgress } from '@/features/family/api';
-import { BadgeGrid, CoachRow, Initials, meetingLabel, MoreLink, Panel, ProgramItems, QueryGate } from '@/features/family/ui';
+import { useStudentBadges, useStudentCoaches, useStudentDashboard, useStudentProgress } from '@/features/family/api';
+import { BadgeGrid, CoachRow, coachSubtitle, Initials, meetingLabel, MoreLink, Panel, ProgramItems, QueryGate } from '@/features/family/ui';
 import { faNum, faPercent } from '@/lib/format';
 
 const jalaliMonth = () => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', month: 'long' }).format(new Date());
@@ -14,7 +14,7 @@ export default function StudentDashboardPage() {
   const q = useStudentDashboard();
   const progress = useStudentProgress();
   const badges = useStudentBadges();
-  const coach = useStudentCoach();
+  const coaches = useStudentCoaches();
   const d = q.data;
 
   return (
@@ -83,16 +83,22 @@ export default function StudentDashboardPage() {
               )}
             </Panel>
 
-            <Panel title="مربی من">
-              {d.coach ? (
-                <>
-                  <CoachRow
-                    name={d.coach.name}
-                    photoFileId={coach.data?.photoFileId}
-                    subtitle={[coach.data?.disciplines.join('، '), d.coach.coachCode ? `کد ${faNum(d.coach.coachCode)}` : null].filter(Boolean).join(' · ')}
-                  />
-                  {coach.data?.city && <p className="mt-3 text-caption font-normal text-ink-2">{coach.data.city}</p>}
-                </>
+            <Panel title={d.coaches.length > 1 ? 'مربیان من' : 'مربی من'} action={<MoreLink to="/student/coaches">همهٔ مربیان</MoreLink>}>
+              {d.coaches.length ? (
+                <ul className="space-y-3">
+                  {d.coaches.map((c) => {
+                    const info = coaches.data?.find((x) => x.id === c.id);
+                    return (
+                      <li key={c.id}>
+                        <CoachRow
+                          name={c.name}
+                          photoFileId={c.photoFileId ?? info?.photoFileId}
+                          subtitle={coachSubtitle({ disciplines: info?.disciplines, coachCode: c.coachCode, city: info?.city })}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
               ) : (
                 <p className="text-sm text-ink-2">مربی شما هنوز مشخص نشده است.</p>
               )}

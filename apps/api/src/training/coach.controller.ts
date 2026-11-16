@@ -7,6 +7,7 @@ import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 import { ClassesService } from './classes.service.js';
 import { CoachStudentsService } from './coach-students.service.js';
+import { CoachLinksService } from './coach-links.service.js';
 
 const AllQuery = z.object({ all: z.enum(['true', 'false']).optional() });
 
@@ -16,6 +17,7 @@ export class CoachClassesController {
   constructor(
     private readonly classes: ClassesService,
     private readonly coachStudents: CoachStudentsService,
+    private readonly coachLinks: CoachLinksService,
   ) {}
 
   @Get('classes')
@@ -69,6 +71,13 @@ export class CoachClassesController {
   @Get('students/:id')
   student(@CurrentUser() user: UserDocument, @Param('id') id: string) {
     return this.classes.student(user._id, id);
+  }
+
+  /** «حذف از شاگردان»: ends the link and unenrolls the student from this coach's classes only. */
+  @Delete('students/:id')
+  @HttpCode(204)
+  async removeStudent(@CurrentUser() user: UserDocument, @Param('id') id: string) {
+    await this.coachLinks.remove(user._id, id);
   }
 
   @Patch('students/:id')

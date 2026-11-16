@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
 import type { AttendanceStatus } from '@seko/shared';
 import { Application } from '../registrations/application.schema.js';
-import { ClassSession, SkillProgress, TrainingClass, TrainingProgram } from './training.schemas.js';
+import { ClassSession, CoachLink, SkillProgress, TrainingClass, TrainingProgram } from './training.schemas.js';
 import { RosterService, oid } from './roster.service.js';
 import { rateOf } from './insights.service.js';
 import { SessionsService } from './sessions.service.js';
@@ -29,6 +29,7 @@ export class CoachDashboardService {
     @InjectModel(SkillProgress.name) private readonly progress: Model<SkillProgress>,
     @InjectModel(TrainingProgram.name) private readonly programs: Model<TrainingProgram>,
     @InjectModel(Application.name) private readonly applications: Model<Application>,
+    @InjectModel(CoachLink.name) private readonly coachLinks: Model<CoachLink>,
     @InjectModel(WalletEntry.name) private readonly walletEntries: Model<WalletEntry>,
     @InjectModel(TuitionPayment.name) private readonly tuition: Model<TuitionPayment>,
     private readonly roster: RosterService,
@@ -51,12 +52,7 @@ export class CoachDashboardService {
       this.rate(coachId, monthStart, today),
       this.rate(coachId, prevMonthStart, prevMonthSameDay),
       this.weekly(coachId, today),
-      this.applications.countDocuments({
-        role: 'student',
-        status: 'approved',
-        'data.coachUserId': coachId,
-        decidedAt: { $gte: tehranInstant(monthStart, '00:00') },
-      }),
+      this.coachLinks.countDocuments({ coachId, status: 'active', createdAt: { $gte: tehranInstant(monthStart, '00:00') } }),
       this.nearBadge(coachId, studentIds),
       this.attention(coachId, studentIds, now),
       this.notifications.unreadCount(coachId),

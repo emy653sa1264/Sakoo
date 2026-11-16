@@ -92,21 +92,27 @@ function ChildOverview({ child }: { child: ChildSummary }) {
 
             <div className="space-y-4">
             <TuitionSummaryCard studentId={child.id} payTo={withChild('/parent/payments', child)} />
-            <Panel title="مربی">
-              {d.coach ? (
-                <CoachRow
-                  name={d.coach.name}
-                  photoFileId={d.coach.photoFileId}
-                  subtitle={`مربی ${first}`}
-                  action={
-                    <Button asChild variant="outline" size="sm">
-                      <Link to={d.coach.id ? `/parent/messages?coach=${encodeURIComponent(d.coach.id)}` : '/parent/messages'}>
-                        <MessageSquare aria-hidden="true" />
-                        پیام
-                      </Link>
-                    </Button>
-                  }
-                />
+            <Panel title={d.coaches.length > 1 ? 'مربیان' : 'مربی'}>
+              {d.coaches.length ? (
+                <ul className="space-y-3">
+                  {d.coaches.map((c) => (
+                    <li key={c.id}>
+                      <CoachRow
+                        name={c.name}
+                        photoFileId={c.photoFileId}
+                        subtitle={`مربی ${first}`}
+                        action={
+                          <Button asChild variant="outline" size="sm">
+                            <Link to={`/parent/messages?coach=${encodeURIComponent(c.id)}`} aria-label={`پیام به ${c.name}`}>
+                              <MessageSquare aria-hidden="true" />
+                              پیام
+                            </Link>
+                          </Button>
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
               ) : (
                 <p className="text-sm text-ink-2">مربی هنوز مشخص نشده است.</p>
               )}

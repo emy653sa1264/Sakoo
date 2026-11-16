@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { LinkCodeInput } from '@seko/shared';
+import { LinkCodeInput, StudentAddCoachInput } from '@seko/shared';
 import { Roles } from '../auth/roles.decorator.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
@@ -24,6 +24,35 @@ export class StudentController {
   @Get('coach')
   coach(@CurrentUser() user: UserDocument) {
     return this.family.coach(user._id);
+  }
+
+  /** «مربیان من»: every active coach, oldest first. */
+  @Get('coaches')
+  coaches(@CurrentUser() user: UserDocument) {
+    return this.family.coaches(user._id);
+  }
+
+  /** Add another coach by their 4-digit code (the student consents by acting: active at once). */
+  @Post('coaches')
+  addCoach(@CurrentUser() user: UserDocument, @Body() body: unknown) {
+    return this.family.addCoach(user._id, parse(StudentAddCoachInput, body).coachCode);
+  }
+
+  @Get('coach-invites')
+  coachInvites(@CurrentUser() user: UserDocument) {
+    return this.family.coachInvites(user._id);
+  }
+
+  @Post('coach-invites/:coachId/accept')
+  @HttpCode(200)
+  acceptCoachInvite(@CurrentUser() user: UserDocument, @Param('coachId') coachId: string) {
+    return this.family.answerCoachInvite(user._id, coachId, true);
+  }
+
+  @Post('coach-invites/:coachId/decline')
+  @HttpCode(204)
+  async declineCoachInvite(@CurrentUser() user: UserDocument, @Param('coachId') coachId: string) {
+    await this.family.answerCoachInvite(user._id, coachId, false);
   }
 
   @Get('classes')

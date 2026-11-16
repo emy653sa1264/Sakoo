@@ -6,6 +6,7 @@ import type {
   ChildDashboard,
   ChildSummary,
   CoachInfo,
+  CoachInvite,
   LinkCode,
   SkillProgressDto,
   StudentDashboard,
@@ -15,7 +16,8 @@ import type {
 
 /** Student self-service + parent views (apps/api/src/training/family.controller.ts). */
 export const familyKeys = {
-  student: (part: 'dashboard' | 'coach' | 'attendance' | 'program' | 'progress' | 'badges' | 'classes') => ['student', part] as const,
+  student: (part: 'dashboard' | 'coach' | 'coaches' | 'coach-invites' | 'attendance' | 'program' | 'progress' | 'badges' | 'classes') =>
+    ['student', part] as const,
   children: ['parent', 'children'] as const,
   child: (id: string, part: 'dashboard' | 'attendance' | 'progress' | 'badges' | 'program') => ['parent', 'children', id, part] as const,
 };
@@ -39,6 +41,31 @@ export const useStudentProgress = () => useQuery({ queryKey: familyKeys.student(
 export const useStudentBadges = () => useQuery({ queryKey: familyKeys.student('badges'), queryFn: fetchStudentBadges });
 export const useStudentClasses = () => useQuery({ queryKey: familyKeys.student('classes'), queryFn: fetchStudentClasses });
 export const useIssueLinkCode = () => useMutation({ mutationFn: issueLinkCode });
+
+/* ---------- student: «مربیان من» ---------- */
+
+export const fetchStudentCoaches = () => api<CoachInfo[]>('/student/coaches');
+export const addStudentCoach = (coachCode: string) => api<CoachInfo>('/student/coaches', { method: 'POST', body: { coachCode } });
+export const fetchCoachInvites = () => api<CoachInvite[]>('/student/coach-invites');
+export const answerCoachInvite = ({ coachId, accept }: { coachId: string; accept: boolean }) =>
+  api<CoachInfo | void>(`/student/coach-invites/${encodeURIComponent(coachId)}/${accept ? 'accept' : 'decline'}`, { method: 'POST' });
+
+export const useStudentCoaches = () => useQuery({ queryKey: familyKeys.student('coaches'), queryFn: fetchStudentCoaches });
+export const useCoachInvites = () => useQuery({ queryKey: familyKeys.student('coach-invites'), queryFn: fetchCoachInvites });
+
+/** A coach change touches the dashboard, classes, programs…: refresh every student query. */
+const useRefreshStudent = () => {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ['student'] });
+};
+export function useAddStudentCoach() {
+  const refresh = useRefreshStudent();
+  return useMutation({ mutationFn: addStudentCoach, onSuccess: refresh });
+}
+export function useAnswerCoachInvite() {
+  const refresh = useRefreshStudent();
+  return useMutation({ mutationFn: answerCoachInvite, onSuccess: refresh });
+}
 
 /* ---------- parent ---------- */
 

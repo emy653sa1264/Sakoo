@@ -1,14 +1,14 @@
 import { BELTS } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, CalendarCheck, Medal, Plus, TrendingUp } from 'lucide-react';
+import { Award, CalendarCheck, Medal, Plus, TrendingUp, UserMinus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { SkillArc } from '@/components/brand/SkillArc';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { awardBadge, coachKeys, fetchStudent, updateStudent, type StudentDetail } from '@/features/coach/api';
+import { awardBadge, coachKeys, fetchStudent, removeStudent, updateStudent, type StudentDetail } from '@/features/coach/api';
 import { ATTENDANCE_LABEL } from '@/features/coach/labels';
 import { Chip, LoadError, Loading, PageHeader, Panel, PersonAvatar } from '@/features/coach/ui';
 import { faDate, faInt, faNum, faPercent } from '@/lib/format';
@@ -124,11 +124,50 @@ function AwardDialog({ s, open, onOpenChange }: { s: StudentDetail; open: boolea
   );
 }
 
+/** «حذف از شاگردان»: ends the coach ↔ student link (the student leaves this coach's classes; payments stay). */
+function RemoveDialog({ s, open, onOpenChange }: { s: StudentDetail; open: boolean; onOpenChange: (v: boolean) => void }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const remove = useMutation({
+    mutationFn: () => removeStudent(s.id),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: coachKeys.student(s.id) });
+      void qc.invalidateQueries({ queryKey: coachKeys.all });
+      toast.success(`${s.name} از شاگردان شما حذف شد.`);
+      onOpenChange(false);
+      navigate('/coach/students');
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent dir="rtl" className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-start text-lg font-extrabold">حذف {s.name} از شاگردان؟</DialogTitle>
+          <DialogDescription className="text-start">
+            {s.name} از کلاس‌های شما خارج می‌شود و دیگر در فهرست شاگردان شما نیست. سوابق پرداخت شهریه باقی می‌ماند و کلاس‌های مربیان دیگرش تغییری نمی‌کند.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            انصراف
+          </Button>
+          <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            <UserMinus aria-hidden="true" />
+            حذف
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Student profile for the coach: skills (SkillArc), belt/level, badges (+ manual award), attendance. */
 export default function StudentProfilePage() {
   const { id = '' } = useParams();
   const q = useQuery({ queryKey: coachKeys.student(id), queryFn: () => fetchStudent(id) });
   const [awardOpen, setAwardOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
   if (q.isLoading) return <Loading />;
   if (q.isError || !q.data) return <LoadError error={q.error} />;
   const s = q.data;
@@ -152,12 +191,18 @@ export default function StudentProfilePage() {
         }
         back={{ to: '/coach/students', label: 'بازگشت به شاگردان' }}
         actions={
-          <Button asChild>
-            <Link to={`/coach/progress?student=${s.id}`}>
-              <TrendingUp aria-hidden="true" />
-              ثبت پیشرفت
-            </Link>
-          </Button>
+          <>
+            <Button variant="outline" className="text-danger hover:text-danger" onClick={() => setRemoveOpen(true)}>
+              <UserMinus aria-hidden="true" />
+              حذف از شاگردان
+            </Button>
+            <Button asChild>
+              <Link to={`/coach/progress?student=${s.id}`}>
+                <TrendingUp aria-hidden="true" />
+                ثبت پیشرفت
+              </Link>
+            </Button>
+          </>
         }
       />
       <div className="mb-5 flex items-center gap-3 lg:hidden">
@@ -268,6 +313,7 @@ export default function StudentProfilePage() {
         </div>
       </div>
       <AwardDialog s={s} open={awardOpen} onOpenChange={setAwardOpen} />
+      <RemoveDialog s={s} open={removeOpen} onOpenChange={setRemoveOpen} />
     </div>
   );
 }

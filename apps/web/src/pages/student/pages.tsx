@@ -11,6 +11,7 @@ const StudentLinkParentPage = lazy(() => import('./StudentLinkParentPage'));
 const StudentProfilePage = lazy(() => import('./StudentProfilePage'));
 const StudentPaymentsPage = lazy(() => import('./StudentPaymentsPage'));
 const StudentClassesPage = lazy(() => import('./StudentClassesPage'));
+const StudentCoachesPage = lazy(() => import('./StudentCoachesPage'));
 
 /** Fallback while a lazy page chunk loads (inside the dashboard layout). */
 export const PageFallback = () => (
@@ -36,4 +37,5 @@ export const STUDENT_PAGES: Record<string, ReactNode> = {
   profile: page(<StudentProfilePage />),
   payments: page(<StudentPaymentsPage />),
   classes: page(<StudentClassesPage />),
+  coaches: page(<StudentCoachesPage />),
 };

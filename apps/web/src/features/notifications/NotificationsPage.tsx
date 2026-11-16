@@ -55,6 +55,9 @@ const ICONS: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   tuition_received: { icon: Banknote, tone: 'bg-success-50 text-success' },
   tuition_reminder: { icon: BellRing, tone: 'bg-warning-50 text-warning' },
   message_received: { icon: MessageSquare, tone: 'bg-primary-50 text-primary' },
+  student_added_coach: { icon: UserPlus, tone: 'bg-primary-50 text-primary' },
+  coach_invited_student: { icon: UserPlus, tone: 'bg-primary-50 text-primary' },
+  coach_invite_accepted: { icon: UserPlus, tone: 'bg-success-50 text-success' },
 };
 
 function Item({ n, onOpen }: { n: NotificationDto; onOpen: (n: NotificationDto) => void }) {

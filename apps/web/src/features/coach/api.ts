@@ -271,9 +271,14 @@ export const recordAttendance = (id: string, records: { studentId: string; statu
 
 /* ---------- students, progress, badges ---------- */
 export const fetchStudents = () => api<StudentRow[]>('/coach/students');
-/** The coach registers one of their own students (approved at once; the student gets a sign-in SMS). */
+/**
+ * The coach registers one of their own students (approved at once; the student gets a sign-in SMS), or — for an
+ * existing student account — sends an invitation (`invited: true`) the student must accept.
+ */
 export const addStudent = (body: { firstName: string; lastName: string; mobile: string; nationalId: string }) =>
-  api<{ id: string; name: string; created: boolean }>('/coach/students', { method: 'POST', body });
+  api<{ id: string; name: string; created?: boolean; invited?: boolean }>('/coach/students', { method: 'POST', body });
+/** «حذف از شاگردان»: ends the link and unenrolls the student from this coach's classes. */
+export const removeStudent = (id: string) => api<void>(`/coach/students/${e(id)}`, { method: 'DELETE' });
 export const fetchStudent = (id: string) => api<StudentDetail>(`/coach/students/${e(id)}`);
 export const updateStudent = (id: string, body: { belt?: string; level?: string }) =>
   api<{ id: string; belt?: string; level?: string }>(`/coach/students/${e(id)}`, { method: 'PATCH', body });

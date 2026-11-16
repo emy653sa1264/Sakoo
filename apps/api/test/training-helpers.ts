@@ -46,6 +46,10 @@ export async function makeStudent(t: TestApp, mobile: string, coachId: string, f
     firstName, lastName, coachCode: '0000', coachUserId: new Types.ObjectId(coachId),
   });
   await users.addOrUpdateRole(user._id, { role: 'student', status: 'approved' }, { firstName, lastName });
+  // What an admin approval does through its event (the direct insert above skips it).
+  await t.mongo.collection('coach_links').insertOne({
+    studentId: user._id, coachId: new Types.ObjectId(coachId), status: 'active', source: 'registration', createdAt: new Date(),
+  });
   return { id: user.id as string, token: (await login(t, mobile)).token };
 }
 

@@ -84,6 +84,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/student/progress', label: 'پیشرفت', icon: TrendingUp },
     { to: '/student/badges', label: 'نشان‌ها', icon: Award },
     { to: '/student/classes', label: 'کلاس‌ها', icon: CalendarDays },
+    { to: '/student/coaches', label: 'مربیان من', icon: Users },
     { to: '/student/payments', label: 'پرداخت‌ها', icon: CreditCard },
     wallet('/student'),
     { to: '/student/profile', label: 'پروفایل', icon: User },

@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { type Model, isValidObjectId } from 'mongoose';
+import { type Model, type Types, isValidObjectId } from 'mongoose';
 import { Redis } from 'ioredis';
 import { randomInt } from 'node:crypto';
 import { Application } from '../registrations/application.schema.js';
+import { User } from '../users/user.schema.js';
+import { CoachLinksService } from './coach-links.service.js';
 import { Badge, ClassSession, ParentLink, SkillProgress } from './training.schemas.js';
 import { RosterService, type Id, oid } from './roster.service.js';
 import { InsightsService } from './insights.service.js';
@@ -19,7 +21,9 @@ const LINK_TTL_S = 7 * 24 * 3600;
 const MAX_FAILED_LINKS = 10;
 const childNotFound = () => new AppException('CHILD_NOT_FOUND', 'فرزند یافت نشد.', 404);
 
-type ClassLike = { _id: unknown; title: string; location?: string; schedule: { weekday: number; start: string; end: string }[] };
+const brief = (c: { id: string; name: string; photoFileId?: string }) => ({ id: c.id, name: c.name, ...(c.photoFileId ? { photoFileId: c.photoFileId } : {}) });
+
+type ClassLike ={ _id: unknown; title: string; location?: string; schedule: { weekday: number; start: string; end: string }[] };
 
 /** Next upcoming class meeting (within 8 days) across a set of classes. */
 export function nextMeeting(classes: ClassLike[], now = new Date()) {
@@ -51,8 +55,10 @@ export class FamilyService {
     @InjectModel(Badge.name) private readonly badgeModel: Model<Badge>,
     @InjectModel(ParentLink.name) private readonly links: Model<ParentLink>,
     @InjectModel(Application.name) private readonly applications: Model<Application>,
+    @InjectModel(User.name) private readonly users: Model<User>,
     @Inject(REDIS) private readonly redis: Redis,
     private readonly roster: RosterService,
+    private readonly coachLinks: CoachLinksService,
     private readonly insights: InsightsService,
     private readonly programs: ProgramsService,
     private readonly progress: ProgressService,
@@ -62,21 +68,52 @@ export class FamilyService {
 
   // ---------- student ----------
 
-  async coach(studentId: Id) {
-    const coachId = await this.roster.coachOf(studentId);
-    if (!coachId) return null;
-    const [person, code, app] = await Promise.all([
-      this.roster.person(coachId, 'coach'),
-      this.roster.coachCode(coachId),
-      this.applications.findOne({ userId: coachId, role: 'coach', status: 'approved' }, { data: 1 }).lean(),
+  /** Coach cards (name, photo, code, disciplines, city) in the order of `ids`. */
+  async coachCards(ids: Types.ObjectId[]) {
+    if (!ids.length) return [];
+    const [people, users, apps] = await Promise.all([
+      this.roster.people(ids, 'coach'),
+      this.users.find({ _id: { $in: ids } }, { roles: 1 }).lean(),
+      this.applications.find({ userId: { $in: ids }, role: 'coach', status: 'approved' }, { userId: 1, data: 1 }).lean(),
     ]);
-    const d = (app?.data ?? {}) as { disciplines?: string[]; cityId?: string };
-    return {
-      ...person,
-      coachCode: code,
-      disciplines: (d.disciplines ?? []).map((x) => this.ref.disciplineName(x) ?? x),
-      city: d.cityId ? this.ref.cityName(d.cityId) : undefined,
-    };
+    const codes = new Map(users.map((u) => [String(u._id), u.roles.find((r) => r.role === 'coach' && r.status === 'approved')?.coachCode]));
+    const data = new Map(apps.map((a) => [String(a.userId), (a.data ?? {}) as { disciplines?: string[]; cityId?: string }]));
+    return ids.map((id) => {
+      const d = data.get(String(id)) ?? {};
+      return {
+        ...(people.get(String(id)) ?? { id: String(id), name: '' }),
+        coachCode: codes.get(String(id)),
+        disciplines: (d.disciplines ?? []).map((x) => this.ref.disciplineName(x) ?? x),
+        city: d.cityId ? this.ref.cityName(d.cityId) : undefined,
+      };
+    });
+  }
+
+  /** All of the student's active coaches, oldest link first. */
+  async coaches(studentId: Id) {
+    return this.coachCards(await this.roster.coachesOf(studentId));
+  }
+
+  /** The first coach (kept for `GET /student/coach`; clients with several coaches use `coaches`). */
+  async coach(studentId: Id) {
+    return (await this.coaches(studentId))[0] ?? null;
+  }
+
+  /** Pending invitations from coaches who added this (existing) student account. */
+  async coachInvites(studentId: Id) {
+    const invites = await this.coachLinks.invitesOf(studentId);
+    const cards = await this.coachCards(invites.map((i) => i.coachId));
+    return cards.map((c, i) => ({ ...c, invitedAt: invites[i].at }));
+  }
+
+  async addCoach(studentId: Types.ObjectId, coachCode: string) {
+    const coachId = await this.coachLinks.addByCode(studentId, coachCode);
+    return (await this.coachCards([coachId]))[0];
+  }
+
+  async answerCoachInvite(studentId: Types.ObjectId, coachId: string, accept: boolean) {
+    await this.coachLinks.answerInvite(studentId, coachId, accept);
+    return accept ? (await this.coachCards([oid(coachId)]))[0] : undefined;
   }
 
   async studentClasses(studentId: Id) {
@@ -121,10 +158,10 @@ export class FamilyService {
 
   async studentDashboard(studentId: Id) {
     const today = tehranDate();
-    const [person, profile, coach, classes, month, skills, programs, badgeCount, unread] = await Promise.all([
+    const [person, profile, coaches, classes, month, skills, programs, badgeCount, unread] = await Promise.all([
       this.roster.person(studentId, 'student'),
       this.insights.profile(studentId),
-      this.coach(studentId),
+      this.coaches(studentId),
       this.insights.classesOf(studentId),
       this.insights.attendance(studentId, { from: jalaliMonthStart(today) }),
       this.insights.skills(studentId),
@@ -139,7 +176,8 @@ export class FamilyService {
       name: person.name,
       ...(person.photoFileId ? { photoFileId: person.photoFileId } : {}),
       ...profile,
-      coach: coach ? { id: coach.id, name: coach.name, coachCode: coach.coachCode } : null,
+      coach: coaches[0] ? { id: coaches[0].id, name: coaches[0].name, coachCode: coaches[0].coachCode } : null,
+      coaches: coaches.map((c) => ({ id: c.id, name: c.name, coachCode: c.coachCode, ...(c.photoFileId ? { photoFileId: c.photoFileId } : {}) })),
       nearestGoal: goal ? { skillKey: goal.skillKey, skillName: goal.skillName, value: goal.value, remaining: 100 - goal.value } : null,
       nextSession: nextMeeting(classes),
       attendanceMonth: { ...month, total: month.present + month.late + month.absent },
@@ -197,17 +235,20 @@ export class FamilyService {
   async children(parentId: Id) {
     const ids = (await this.links.find({ parentId: oid(parentId) }).sort({ createdAt: 1 }).lean()).map((l) => l.studentId);
     const [people, profiles] = await Promise.all([this.roster.people(ids, 'student'), this.insights.profilesOf(ids)]);
-    const coaches = await Promise.all(ids.map((id) => this.roster.coachOf(id)));
-    const coachPeople = await this.roster.people(coaches.filter((c) => c !== null), 'coach');
+    const coaches = await Promise.all(ids.map((id) => this.roster.coachesOf(id)));
+    const coachPeople = await this.roster.people(coaches.flat(), 'coach');
     return ids.map((id, i) => {
       const p = people.get(String(id));
+      const mine = coaches[i].map((c) => ({ id: String(c), name: coachPeople.get(String(c))?.name ?? '' }));
       return {
         id: String(id),
         name: p?.name ?? '',
         ...(p?.photoFileId ? { photoFileId: p.photoFileId } : {}),
         belt: profiles.get(String(id))?.belt,
-        coachId: coaches[i] ? String(coaches[i]) : undefined,
-        coachName: coaches[i] ? coachPeople.get(String(coaches[i]))?.name : undefined,
+        // First coach kept for older clients; `coaches` lists all of them.
+        coachId: mine[0]?.id,
+        coachName: mine[0]?.name,
+        coaches: mine,
       };
     });
   }
@@ -228,10 +269,10 @@ export class FamilyService {
     const today = tehranDate();
     const from = weekStart(today);
     const since = tehranInstant(from, '00:00');
-    const [child, profile, coach, todaySession, week, deltas, newBadges, classes] = await Promise.all([
+    const [child, profile, coaches, todaySession, week, deltas, newBadges, classes] = await Promise.all([
       this.roster.person(sid, 'student'),
       this.insights.profile(sid),
-      this.coach(sid),
+      this.coaches(sid),
       this.sessions.findOne({ 'attendance.studentId': sid, date: today }).sort({ startsAt: -1 }).lean(),
       this.insights.attendance(sid, { from }),
       this.progressModel.aggregate<{ sum: number }>([
@@ -257,7 +298,8 @@ export class FamilyService {
       child: { ...child, ...profile },
       today: todayDto,
       week: { attended: week.present + week.late, total: week.present + week.late + week.absent, progressDelta: deltas[0]?.sum ?? 0, newBadges },
-      coach: coach ? { id: coach.id, name: coach.name, ...(coach.photoFileId ? { photoFileId: coach.photoFileId } : {}) } : null,
+      coach: coaches[0] ? brief(coaches[0]) : null,
+      coaches: coaches.map(brief),
       nextSession: nextMeeting(classes),
       // Tuition comes with the finance/wallet track.
       tuition: null,

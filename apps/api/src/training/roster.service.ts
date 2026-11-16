@@ -5,6 +5,7 @@ import type { ApplicantRole } from '@seko/shared';
 import { Application } from '../registrations/application.schema.js';
 import { User } from '../users/user.schema.js';
 import { AppException } from '../common/errors.js';
+import { CoachLink } from './training.schemas.js';
 
 export type Id = string | Types.ObjectId;
 export const oid = (id: Id) => new Types.ObjectId(String(id));
@@ -18,35 +19,33 @@ export interface Person {
 export const studentNotFound = () => new AppException('STUDENT_NOT_FOUND', 'هنرجو یافت نشد.', 404);
 
 /**
- * Coach ↔ student relationship. A coach's students are the approved student applications that
- * registered with the coach's code (application `data.coachUserId`).
+ * Coach ↔ student relationship. A student may have several coaches: one `coach_links` row per pair, and only
+ * `active` rows count (an `invited` row waits for the student and grants the coach nothing).
  */
 @Injectable()
 export class RosterService {
   constructor(
     @InjectModel(Application.name) private readonly applications: Model<Application>,
     @InjectModel(User.name) private readonly users: Model<User>,
+    @InjectModel(CoachLink.name) private readonly links: Model<CoachLink>,
   ) {}
 
+  /** The coach's active students, oldest link first. */
   async studentIdsOf(coachId: Id): Promise<Types.ObjectId[]> {
-    const apps = await this.applications
-      .find({ role: 'student', status: 'approved', 'data.coachUserId': oid(coachId) }, { userId: 1 })
-      .lean();
-    return apps.map((a) => a.userId);
+    const links = await this.links.find({ coachId: oid(coachId), status: 'active' }, { studentId: 1 }).sort({ createdAt: 1, _id: 1 }).lean();
+    return links.map((l) => l.studentId);
   }
 
-  /** The approved student's coach, or null. */
-  async coachOf(studentId: Id): Promise<Types.ObjectId | null> {
-    const app = await this.applications.findOne({ role: 'student', status: 'approved', userId: oid(studentId) }, { data: 1 }).lean();
-    const c = (app?.data as { coachUserId?: unknown } | undefined)?.coachUserId;
-    return c ? oid(c as Id) : null;
+  /** The student's active coaches, oldest link first (the first is the one shown where a single coach fits). */
+  async coachesOf(studentId: Id): Promise<Types.ObjectId[]> {
+    const links = await this.links.find({ studentId: oid(studentId), status: 'active' }, { coachId: 1 }).sort({ createdAt: 1, _id: 1 }).lean();
+    return links.map((l) => l.coachId);
   }
 
-  /** Throws 404 unless `studentId` is an approved student of `coachId`. */
+  /** Throws 404 unless `studentId` is an active student of `coachId`. */
   async assertStudentOf(coachId: Id, studentId: string): Promise<Types.ObjectId> {
     if (!isValidObjectId(studentId)) throw studentNotFound();
-    const coach = await this.coachOf(studentId);
-    if (!coach || !coach.equals(oid(coachId))) throw studentNotFound();
+    if (!(await this.links.exists({ coachId: oid(coachId), studentId: oid(studentId), status: 'active' }))) throw studentNotFound();
     return oid(studentId);
   }
 
