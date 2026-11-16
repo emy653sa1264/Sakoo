@@ -8,6 +8,7 @@ import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AdminPingController } from './admin/admin-ping.controller.js';
 import { SmsModule } from './sms/sms.provider.js';
+import { ReferenceModule } from './reference/reference.controller.js';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { SmsModule } from './sms/sms.provider.js';
     EventEmitterModule.forRoot(),
     RedisModule,
     SmsModule,
+    ReferenceModule,
     UsersModule,
     AuthModule,
   ],

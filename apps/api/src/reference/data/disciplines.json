@@ -1,0 +1,14 @@
+[
+  { "id": "taekwondo", "name": "تکواندو" },
+  { "id": "wushu", "name": "ووشو" },
+  { "id": "kungfu", "name": "کونگ‌فو" },
+  { "id": "karate", "name": "کاراته" },
+  { "id": "judo", "name": "جودو" },
+  { "id": "gymnastics", "name": "ژیمناستیک" },
+  { "id": "kickboxing", "name": "کیک‌بوکسینگ" },
+  { "id": "kyokushin", "name": "کیوکوشین" },
+  { "id": "jujitsu", "name": "جوجیتسو" },
+  { "id": "aikido", "name": "آیکیدو" },
+  { "id": "boxing", "name": "بوکس" },
+  { "id": "yoga", "name": "یوگا" }
+]
