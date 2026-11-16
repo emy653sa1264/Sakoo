@@ -1,0 +1,243 @@
+import type { OrderStatus, PaymentPurpose, PaymentStatus, WalletEntryKind, WithdrawalStatus } from '@seko/shared';
+import { api } from '@/lib/api';
+
+/* ---------- DTOs (mirror apps/api to*Dto) ---------- */
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface WalletDto {
+  balance: number;
+  currency: 'IRT';
+}
+
+/** `amount` is signed: positive = credit, negative = debit. */
+export interface WalletEntryDto {
+  id: string;
+  amount: number;
+  balanceAfter: number;
+  kind: WalletEntryKind;
+  description: string;
+  ref?: { type: string; id: string };
+  createdAt: string;
+}
+
+export interface WithdrawalDto {
+  id: string;
+  amount: number;
+  sheba: string;
+  accountHolder: string;
+  status: WithdrawalStatus;
+  adminNote?: string;
+  bankRef?: string;
+  decidedAt?: string;
+  createdAt: string;
+}
+
+export interface PaymentDto {
+  id: string;
+  purpose: PaymentPurpose;
+  refId?: string;
+  amount: number;
+  status: PaymentStatus;
+  gateway: string;
+  description: string;
+  refNumber?: string;
+  paidAt?: string;
+  createdAt: string;
+}
+
+export interface ProductDto {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  price: number;
+  category: string;
+  imageFileIds: string[];
+  inStock: boolean;
+}
+export interface AdminProductDto extends ProductDto {
+  stock: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShippingDto {
+  fullName: string;
+  mobile: string;
+  provinceId: string;
+  cityId: string;
+  address: string;
+  postalCode: string;
+}
+
+export type PayWith = 'wallet' | 'gateway';
+
+export interface OrderDto {
+  id: string;
+  number: number;
+  items: { productId: string; title: string; price: number; qty: number; lineTotal: number }[];
+  total: number;
+  status: OrderStatus;
+  payWith: PayWith;
+  paymentId?: string;
+  shipping: ShippingDto;
+  history: { status: OrderStatus; at: string }[];
+  paidAt?: string;
+  createdAt: string;
+}
+
+export interface UserSummary {
+  id: string;
+  mobile: string;
+  name?: string;
+}
+
+export interface PostSummaryDto {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  coverFileId?: string;
+  category: string;
+  tags: string[];
+  publishedAt?: string;
+}
+export interface PostDto extends PostSummaryDto {
+  body: string;
+}
+export interface AdminPostDto extends PostDto {
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/* ---------- query keys ---------- */
+
+export const commerceKeys = {
+  wallet: ['wallet'] as const,
+  transactions: (page: number) => ['wallet', 'transactions', page] as const,
+  withdrawals: ['wallet', 'withdrawals'] as const,
+  payment: (id: string) => ['payments', id] as const,
+  products: (q: { q?: string; category?: string }) => ['shop', 'products', q] as const,
+  product: (slug: string) => ['shop', 'product', slug] as const,
+  orders: ['shop', 'orders'] as const,
+  order: (id: string) => ['shop', 'orders', id] as const,
+  posts: (q: { q?: string; category?: string; page?: number }) => ['blog', 'posts', q] as const,
+  post: (slug: string) => ['blog', 'post', slug] as const,
+};
+
+/* ---------- user ---------- */
+
+export const fetchWallet = () => api<WalletDto>('/wallet');
+export const fetchTransactions = (page = 1, limit = 50) =>
+  api<Page<WalletEntryDto>>('/wallet/transactions', { query: { page, limit } });
+export const startTopup = (amount: number) =>
+  api<{ paymentId: string; redirectUrl: string }>('/wallet/topup', { method: 'POST', body: { amount } });
+export const fetchMyWithdrawals = () => api<Page<WithdrawalDto>>('/wallet/withdrawals', { query: { limit: 50 } });
+export const requestWithdrawal = (body: { amount: number; sheba: string; accountHolder: string }) =>
+  api<WithdrawalDto>('/wallet/withdrawals', { method: 'POST', body });
+
+export const fetchPayment = (id: string) => api<PaymentDto>(`/payments/${encodeURIComponent(id)}`);
+
+export const fetchProducts = (q: { q?: string; category?: string; page?: number }) =>
+  api<Page<ProductDto> & { categories: string[] }>('/shop/products', { query: { ...q, limit: 48 } });
+export const fetchProduct = (slug: string) => api<ProductDto>(`/shop/products/${encodeURIComponent(slug)}`);
+
+export interface OrderInput {
+  items: { productId: string; qty: number }[];
+  payWith: PayWith;
+  shipping: ShippingDto;
+}
+export type OrderResult = { order: OrderDto; redirectUrl?: string };
+export const createOrder = (body: OrderInput) => api<OrderResult>('/shop/orders', { method: 'POST', body });
+export const fetchMyOrders = () => api<Page<OrderDto>>('/shop/orders', { query: { limit: 50 } });
+export const fetchOrder = (id: string) => api<OrderDto>(`/shop/orders/${encodeURIComponent(id)}`);
+export const payOrder = (id: string, payWith: PayWith) =>
+  api<OrderResult>(`/shop/orders/${encodeURIComponent(id)}/pay`, { method: 'POST', body: { payWith } });
+export const cancelOrder = (id: string) => api<OrderDto>(`/shop/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+
+export const fetchPosts = (q: { q?: string; category?: string; page?: number }) =>
+  api<Page<PostSummaryDto> & { categories: string[] }>('/blog/posts', { query: q });
+export const fetchPost = (slug: string) => api<PostDto>(`/blog/posts/${encodeURIComponent(slug)}`);
+
+/* ---------- admin ---------- */
+
+export type AdminWithdrawalDto = WithdrawalDto & { user?: UserSummary };
+export interface AdminWalletRow {
+  userId: string;
+  mobile?: string;
+  name?: string;
+  balance: number;
+  updatedAt: string;
+}
+export type AdminLedgerEntry = WalletEntryDto & { userId: string; user?: UserSummary };
+export type AdminOrderDto = OrderDto & { user?: UserSummary };
+
+export const adminCommerceKeys = {
+  withdrawals: (status?: string) => ['admin', 'withdrawals', status ?? 'all'] as const,
+  wallets: (q?: string, page = 1) => ['admin', 'wallets', q ?? '', page] as const,
+  userLedger: (userId: string) => ['admin', 'wallets', 'ledger', userId] as const,
+  ledger: (kind?: string, page = 1) => ['admin', 'wallet-transactions', kind ?? 'all', page] as const,
+  products: (q?: string) => ['admin', 'shop', 'products', q ?? ''] as const,
+  orders: (status?: string) => ['admin', 'shop', 'orders', status ?? 'all'] as const,
+  posts: (q?: string) => ['admin', 'blog', 'posts', q ?? ''] as const,
+};
+
+export const adminFetchWithdrawals = (status?: WithdrawalStatus) =>
+  api<Page<AdminWithdrawalDto>>('/admin/withdrawals', { query: { status, limit: 100 } });
+export const adminApproveWithdrawal = (id: string, bankRef?: string) =>
+  api<WithdrawalDto>(`/admin/withdrawals/${id}/approve`, { method: 'POST', body: bankRef ? { bankRef } : {} });
+export const adminRejectWithdrawal = (id: string, reason: string) =>
+  api<WithdrawalDto>(`/admin/withdrawals/${id}/reject`, { method: 'POST', body: { reason } });
+
+export const adminFetchWallets = (q?: string, page = 1) =>
+  api<Page<AdminWalletRow> & { totalBalance: number }>('/admin/wallets', { query: { q, page, limit: 20 } });
+export const adminFetchUserLedger = (userId: string) =>
+  api<Page<WalletEntryDto> & { user?: UserSummary; balance: number }>(`/admin/wallets/${userId}/transactions`, { query: { limit: 50 } });
+export const adminFetchLedger = (kind?: WalletEntryKind, page = 1) =>
+  api<Page<AdminLedgerEntry>>('/admin/wallet-transactions', { query: { kind, page, limit: 30 } });
+
+export interface ProductInput {
+  title: string;
+  slug: string;
+  description: string;
+  price: number;
+  category: string;
+  imageFileIds: string[];
+  stock: number;
+  active: boolean;
+}
+export const adminFetchProducts = (q?: string) =>
+  api<Page<AdminProductDto>>('/admin/shop/products', { query: { q, limit: 100 } });
+export const adminCreateProduct = (body: ProductInput) => api<AdminProductDto>('/admin/shop/products', { method: 'POST', body });
+export const adminUpdateProduct = (id: string, body: Partial<ProductInput>) =>
+  api<AdminProductDto>(`/admin/shop/products/${id}`, { method: 'PATCH', body });
+export const adminDeleteProduct = (id: string) => api<void>(`/admin/shop/products/${id}`, { method: 'DELETE' });
+
+export const adminFetchOrders = (status?: OrderStatus) =>
+  api<Page<AdminOrderDto>>('/admin/shop/orders', { query: { status, limit: 100 } });
+export const adminSetOrderStatus = (id: string, status: OrderStatus) =>
+  api<OrderDto>(`/admin/shop/orders/${id}/status`, { method: 'PATCH', body: { status } });
+
+export interface PostInput {
+  title: string;
+  slug: string;
+  excerpt: string;
+  body: string;
+  coverFileId?: string | null;
+  category: string;
+  tags: string[];
+  published: boolean;
+}
+export const adminFetchPosts = (q?: string) => api<Page<AdminPostDto>>('/admin/blog/posts', { query: { q, limit: 50 } });
+export const adminCreatePost = (body: PostInput) => api<AdminPostDto>('/admin/blog/posts', { method: 'POST', body });
+export const adminUpdatePost = (id: string, body: Partial<PostInput>) =>
+  api<AdminPostDto>(`/admin/blog/posts/${id}`, { method: 'PATCH', body });
+export const adminDeletePost = (id: string) => api<void>(`/admin/blog/posts/${id}`, { method: 'DELETE' });

@@ -21,17 +21,27 @@ describe('admin routing', () => {
     mockApi(...adminRoutes());
     renderRoutes(routes, '/admin/registrations');
     // The page is a lazy chunk; a cold vitest transform can take longer than the default 1 s.
-    expect(await screen.findByRole('heading', { level: 1, name: 'تأیید ثبت‌نام' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'تأیید ثبت‌نام' }, { timeout: 8000 })).toBeInTheDocument();
   });
 
-  it('keeps clearly-marked placeholders for future admin sections, including withdrawals', async () => {
+  it('keeps clearly-marked placeholders for future admin sections', async () => {
     expect(NAV.super_admin.map((i) => i.to)).toEqual(
       expect.arrayContaining(['/admin/withdrawals', '/admin/clubs', '/admin/shop', '/admin/blog']),
     );
     mockApi(...adminRoutes());
-    renderRoutes(routes, '/admin/withdrawals');
-    expect(await screen.findByRole('heading', { level: 1, name: 'برداشت‌ها' })).toBeInTheDocument();
+    renderRoutes(routes, '/admin/clubs');
+    expect(await screen.findByRole('heading', { level: 1, name: 'کلوب‌های حرفه‌ای' })).toBeInTheDocument();
     expect(screen.getByText('این بخش به‌زودی آماده می‌شود')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['/admin/withdrawals', 'برداشت‌ها و کیف پول‌ها'],
+    ['/admin/shop', 'فروشگاه'],
+    ['/admin/blog', 'بلاگ'],
+  ])('renders the real commerce page at %s', async (path, title) => {
+    mockApi(...adminRoutes(), (u) => (/^\/api\/v1\/admin\/(withdrawals|shop|blog)/.test(u.pathname) ? new Response(JSON.stringify({ items: [], total: 0, page: 1, limit: 20 }), { status: 200, headers: { 'Content-Type': 'application/json' } }) : undefined));
+    renderRoutes(routes, path);
+    expect(await screen.findByRole('heading', { level: 1, name: title }, { timeout: 8000 })).toBeInTheDocument();
   });
 
   it('redirects non-admins away from /admin', async () => {
