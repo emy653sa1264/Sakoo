@@ -1,5 +1,7 @@
 import { ROLE_LABEL, STATUS_LONG } from './labels';
+import { toAsciiDigits } from '@seko/shared';
 import type { RegistrationRow } from './types';
+import type { PlatformReport } from './platform-api';
 
 /** A leading ' stops Excel/Sheets from evaluating user text (e.g. a name starting with "=") as a formula. */
 const defuse = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
@@ -24,6 +26,19 @@ export function registrationsCsv(items: RegistrationRow[]): string {
       String(r.waitingHours),
       STATUS_LONG[r.status],
     ]),
+  ]);
+}
+
+/** Monthly platform report → CSV: one row per Jalali month plus a totals row (Toman amounts, ASCII digits). */
+export function reportCsv(r: PlatformReport): string {
+  const t = r.totals;
+  return toCsv([
+    ['ماه', 'ثبت‌نام', 'کاربر جدید', 'شهریهٔ پرداخت‌شده', 'فروش فروشگاه', 'شارژ کیف پول', 'برداشت واریزشده', 'عضویت کلوب ۱۸۰', 'گواهی صادرشده'],
+    ...r.series.map((p) => [
+      toAsciiDigits(p.label),
+      ...[p.registrations, p.newUsers, p.tuition, p.shop, p.topups, p.withdrawalsPaid, p.memberships, p.certificates].map(String),
+    ]),
+    ['جمع', ...[t.registrations.total, t.newUsers, t.tuition.amount, t.shop.amount, t.topups.amount, t.withdrawalsPaid.amount, t.memberships, t.certificates].map(String)],
   ]);
 }
 

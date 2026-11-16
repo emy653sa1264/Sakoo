@@ -1,0 +1,120 @@
+import { toAsciiDigits, type ApplicantRole, type RegistrationStatus, type Role, type WalletEntryKind } from '@seko/shared';
+import { api } from '@/lib/api';
+
+/* ---------- users ---------- */
+
+export interface AdminUserRow {
+  id: string;
+  mobile: string;
+  name?: string;
+  roles: { role: Role; status: RegistrationStatus; coachCode?: string }[];
+  activeRole?: Role;
+  suspended: boolean;
+  suspendedAt?: string;
+  suspendReason?: string;
+  lastLoginAt?: string;
+  createdAt: string;
+}
+
+export interface AdminUserDetail extends AdminUserRow {
+  nationalId?: string;
+  walletBalance: number;
+  registrations: { id: string; role: ApplicantRole; status: RegistrationStatus; trackingCode: string; submittedAt: string; decidedAt?: string }[];
+  recentTransactions: { id: string; amount: number; kind: WalletEntryKind; description: string; createdAt: string }[];
+  recentOrders: { id: string; number: string; total: number; status: string; createdAt: string }[];
+}
+
+export type UserStatusFilter = 'active' | 'suspended';
+export interface UserFilters {
+  q?: string;
+  role?: Role;
+  status?: UserStatusFilter;
+  page: number;
+}
+
+export const USERS_PAGE_SIZE = 20;
+
+export interface UserList {
+  items: AdminUserRow[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export const platformKeys = {
+  users: (f: UserFilters) => ['admin', 'users', 'list', f] as const,
+  user: (id: string) => ['admin', 'users', 'detail', id] as const,
+  reports: (months: number) => ['admin', 'reports', months] as const,
+  settings: () => ['admin', 'settings'] as const,
+};
+
+export const fetchUsers = (f: UserFilters) =>
+  api<UserList>('/admin/users', { query: { ...f, q: f.q ? toAsciiDigits(f.q) : undefined, limit: USERS_PAGE_SIZE } });
+export const fetchUser = (id: string) => api<AdminUserDetail>(`/admin/users/${id}`);
+export const setUserSuspended = (id: string, suspended: boolean, reason?: string) =>
+  api<AdminUserRow>(`/admin/users/${id}/status`, { method: 'PATCH', body: { suspended, ...(reason ? { reason } : {}) } });
+
+/* ---------- reports ---------- */
+
+export interface Amount {
+  count: number;
+  amount: number;
+}
+
+export interface ReportPoint {
+  key: string;
+  year: number;
+  month: number;
+  label: string;
+  registrations: number;
+  newUsers: number;
+  tuition: number;
+  shop: number;
+  topups: number;
+  withdrawalsPaid: number;
+  memberships: number;
+  certificates: number;
+}
+
+export interface PlatformReport {
+  from: string;
+  to: string;
+  totals: {
+    registrations: {
+      total: number;
+      byRole: Partial<Record<ApplicantRole, number>>;
+      byStatus: Partial<Record<RegistrationStatus, number>>;
+      byRoleStatus: Partial<Record<ApplicantRole, Partial<Record<RegistrationStatus, number>>>>;
+    };
+    newUsers: number;
+    activeUsers: number;
+    tuition: Amount;
+    shop: Amount;
+    topups: Amount;
+    withdrawalsRequested: Amount;
+    withdrawalsPaid: Amount;
+    memberships: number;
+    certificates: number;
+  };
+  series: ReportPoint[];
+}
+
+export const fetchReport = (months: number) => api<PlatformReport>('/admin/reports', { query: { months } });
+
+/* ---------- settings ---------- */
+
+export interface PlatformSettings {
+  platformFeePercent: number;
+  withdrawalMin: number;
+  tuitionDueDay: number;
+  registrationOpen: Record<ApplicantRole, boolean>;
+  supportPhone: string;
+  updatedAt?: string;
+}
+
+export type SettingsPatch = Partial<Omit<PlatformSettings, 'updatedAt' | 'registrationOpen'>> & {
+  registrationOpen?: Partial<Record<ApplicantRole, boolean>>;
+};
+
+export const fetchSettings = () => api<PlatformSettings>('/admin/settings');
+export const saveSettings = (body: SettingsPatch) => api<PlatformSettings>('/admin/settings', { method: 'PATCH', body });
