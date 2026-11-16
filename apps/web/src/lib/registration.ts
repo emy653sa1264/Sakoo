@@ -127,6 +127,9 @@ export const FIELD_LABEL: Record<TextField, string> = {
   coachCode: 'کد مربی',
 };
 
+/** Server refusals about the national id; the forms show them on that field. */
+export const NATIONAL_ID_ERRORS = new Set(['NATIONAL_ID_IN_USE', 'NATIONAL_ID_MISMATCH']);
+
 export const RELATION_LABEL = { father: 'پدر', mother: 'مادر' } as const;
 
 export const ITEM_LABEL: Record<ApplicationItemKey, string> = {

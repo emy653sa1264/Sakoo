@@ -25,6 +25,12 @@ export class RegistrationsController {
     return { id: app.id, trackingCode: app.trackingCode, status: app.status };
   }
 
+  /** The caller's own name and national id for prefilling a new role's form (never anyone else's). */
+  @Get('identity')
+  identity(@CurrentUser() user: UserDocument) {
+    return this.registrations.identity(user);
+  }
+
   @Get('mine')
   async mine(@CurrentUser() user: UserDocument) {
     return (await this.registrations.mine(user)).map(toApplicationDto);

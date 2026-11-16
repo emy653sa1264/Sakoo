@@ -215,3 +215,13 @@ Fresh reviewer: no Critical, five Important, five Minor.
 - Ruling: concurrent adds of the same new number are settled by the unique mobile index; the loser gets HAS_ACCOUNT — test "two coaches adding the same new number at once…".
 - Ruling (club agent): a club's certificate prefix is editable until its first certificate, then locked (409 CERTIFICATE_PREFIX_LOCKED) — one club must not span two prefixes, and a freed prefix must not pass to another club — cost if wrong: one check.
 - Ruling: required fields get a red asterisk drawn with CSS (not part of the label text) plus `aria-required`; optional fields keep «(اختیاری)»; one- or two-field forms (login, OTP) get neither.
+
+## p25 — one person = one account = one national ID; several coaches per student; role switcher (2026-11-17)
+- Identity (agent A): the national ID binds to the account on admin approval (unique), submit refuses another account's bound ID (masked mobile) and a different ID on a verified account (422); verified identity is locked and prefilled in every role form; startup backfill from approved applications. Rulings in the agent report: approval with a mismatching stored ID stays pending (422); coach-typed IDs are stored unverified.
+- Coach links (agent B): `coach_links` (active|invited), backfilled once; students add coaches by code (10 attempts/day); coaches invite existing students (accept/decline); coach removal unenrolls only from that coach's classes/programs; APIs keep the first coach in `coach` plus `coaches[]`.
+- Security review fixes (tests in `identity-sec-p25.e2e-spec.ts`, RED→GREEN):
+  - invitations echo only the name the coach typed and require the national ID the student registered with (else HAS_ACCOUNT); a decline blocks that coach for 30 days (409 INVITE_DECLINED);
+  - coach-typed (unverified) IDs never block self-registration, and a document-checked approval takes the ID from them;
+  - NATIONAL_ID_IN_USE answers are capped at 5 per user per day.
+- Ruling: the in-use message keeps the masked mobile (helps a real person find their old account) but is rate-limited — cost if wrong: drop the mask for a generic message.
+- Role switcher: pill in every panel header (switch / under review / «افزودن نقش»); in the admin panel only when the admin holds another role.

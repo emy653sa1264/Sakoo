@@ -209,3 +209,62 @@ describe('RegistrationWizard — student', () => {
     expect(await screen.findByText('کد مربی ۴۲۱۸')).toBeInTheDocument();
   });
 });
+
+describe('RegistrationWizard — identity entered once', () => {
+  const LOCK_HINT = 'این اطلاعات از نقش‌های قبلی شما آمده و قابل تغییر نیست؛ برای اصلاح با پشتیبانی در ارتباط باشید.';
+
+  it('prefills and locks name and national id when the identity is verified', async () => {
+    const u = user();
+    mockFetch({
+      ...REFERENCE,
+      'GET /registrations/identity': () => ({ firstName: 'علی', lastName: 'رضایی', nationalId: '0084575948', locked: true }),
+    });
+    renderPage(<RegistrationWizard />, { path: '/register?role=parent', pattern: '/register', auth: fakeAuth({ user: me() }) });
+    const first = screen.getByLabelText('نام');
+    await waitFor(() => expect(first).toHaveValue('علی'));
+    expect(screen.getByLabelText('نام خانوادگی')).toHaveValue('رضایی');
+    const nid = screen.getByLabelText('کد ملی');
+    expect(nid).toHaveValue('۰۰۸۴۵۷۵۹۴۸');
+    for (const el of [first, screen.getByLabelText('نام خانوادگی'), nid]) {
+      expect(el).toHaveAttribute('readonly');
+      expect(el).not.toBeDisabled();
+      expect(el).toHaveAttribute('aria-required', 'true');
+    }
+    expect(screen.getByText(LOCK_HINT)).toBeInTheDocument();
+    await u.type(first, 'x');
+    expect(first).toHaveValue('علی');
+  });
+
+  it('prefills without locking when not verified', async () => {
+    mockFetch({ ...REFERENCE, 'GET /registrations/identity': () => ({ nationalId: '0084575948', locked: false }) });
+    renderPage(<RegistrationWizard />, { path: '/register?role=parent', pattern: '/register', auth: fakeAuth({ user: me() }) });
+    const nid = screen.getByLabelText('کد ملی');
+    await waitFor(() => expect(nid).toHaveValue('۰۰۸۴۵۷۵۹۴۸'));
+    expect(nid).not.toHaveAttribute('readonly');
+    expect(screen.queryByText(LOCK_HINT)).toBeNull();
+  });
+
+  it('shows NATIONAL_ID_IN_USE on the national id field', async () => {
+    const u = user();
+    const msg = 'این کد ملی متعلق به حساب دیگری با شمارهٔ ۰۹۱۲•••۴۵۶ است. با همان حساب وارد شوید.';
+    mockFetch({ ...REFERENCE, 'POST /registrations': () => apiError(409, 'NATIONAL_ID_IN_USE', msg) });
+    sessionStorage.setItem(
+      'seko.registerDraft.u1',
+      JSON.stringify({
+        step: 3,
+        draft: {
+          role: 'parent', firstName: 'سارا', lastName: 'احمدی', nationalId: '0084575948', provinceId: 'fars', cityId: 'fars-shiraz',
+          disciplines: [], relation: 'mother', studentName: 'آرش احمدی', disciplineId: 'taekwondo', organizationName: '', position: '',
+          coachCode: '', photoFileId: '', certificateFileId: '', licenseFileId: '', appointmentFileId: '', nationalCardFileId: '',
+          termsAccepted: true, files: {},
+        },
+      }),
+    );
+    renderPage(<RegistrationWizard />, { path: '/register', auth: fakeAuth({ user: me() }) });
+    await u.click(await screen.findByRole('button', { name: 'ارسال برای بررسی' }));
+    const nid = await screen.findByLabelText('کد ملی');
+    await waitFor(() => expect(nid).toHaveAttribute('aria-invalid', 'true'));
+    expect(nid).toHaveAccessibleDescription(msg);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

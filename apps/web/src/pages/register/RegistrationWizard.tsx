@@ -1,6 +1,6 @@
 import { ApplicantRoles, type ApplicantRole } from '@seko/shared';
 import { Check } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { AuthShell } from '@/components/auth/AuthShell';
@@ -12,7 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { api, ApiError, type Me } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { faNum } from '@/lib/format';
-import { nameOf, useCities, useDisciplines, useProvinces } from '@/lib/queries';
+import { nameOf, useCities, useDisciplines, useMyIdentity, useProvinces } from '@/lib/queries';
 import {
   buildPayload,
   clearDraft,
@@ -22,6 +22,7 @@ import {
   FIELD_LABEL,
   INFO_FIELDS,
   loadDraft,
+  NATIONAL_ID_ERRORS,
   RELATION_LABEL,
   ROLE_INFO,
   ROLE_ORDER,
@@ -70,6 +71,17 @@ export function RegistrationWizard() {
   const [submitting, setSubmitting] = useState(false);
   const [coachMode, setCoachMode] = useState<'search' | 'code'>(init.draft.coachCode && !init.draft.coach ? 'code' : 'search');
 
+  // Identity is entered once: prefill it from the account; once verified it is locked (the server ignores edits anyway).
+  const identity = useMyIdentity().data;
+  const identityLocked = !!identity?.locked;
+  useEffect(() => {
+    if (!identity) return;
+    setDraft((d) => {
+      const pick = (k: 'firstName' | 'lastName' | 'nationalId') => (identity.locked || !d[k] ? identity[k] || d[k] : d[k]);
+      return { ...d, firstName: pick('firstName'), lastName: pick('lastName'), nationalId: pick('nationalId') };
+    });
+  }, [identity]);
+
   const blocked = blockedRoles(me);
   const steps = stepsFor(draft.role);
   const step = steps[index];
@@ -115,6 +127,9 @@ export function RegistrationWizard() {
         goTo(steps.indexOf('coach'));
         setCoachMode('code');
         setErrors({ coachCode: e.message });
+      } else if (e instanceof ApiError && NATIONAL_ID_ERRORS.has(e.code)) {
+        goTo(steps.indexOf('info'));
+        setErrors({ nationalId: e.message });
       } else setServerError(e instanceof ApiError ? e.message : 'ارسال انجام نشد. دوباره تلاش کنید.');
     } finally {
       setSubmitting(false);
@@ -179,7 +194,7 @@ export function RegistrationWizard() {
         )}
         {step === 'info' && (
           <div className="space-y-5">
-            <InfoFields role={draft.role} draft={draft} errors={errors} onChange={update} />
+            <InfoFields role={draft.role} draft={draft} errors={errors} onChange={update} identityLocked={identityLocked} />
             {docs.map((d) => (
               <DocField
                 key={d.field}

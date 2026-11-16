@@ -16,6 +16,8 @@ const SERVER_FIELD: Record<string, Key> = {
   ALREADY_INVITED: 'mobile',
   HAS_ACCOUNT: 'mobile',
   CANNOT_ADD_SELF: 'mobile',
+  INVITE_DECLINED: 'mobile',
+  NATIONAL_ID_IN_USE: 'nationalId',
 };
 
 /**

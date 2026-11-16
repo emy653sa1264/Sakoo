@@ -101,7 +101,7 @@ export async function seedClubs(app: INestApplicationContext, superAdmin: UserDo
   const sara = await persona('09120000011', (f) => ({ role: 'student', ...base('سارا', 'محمدی', 310000100), photoFileId: f.photo, coachCode: COACH_CODE }));
   const amir = await persona('09120000012', (f) => ({ role: 'student', ...base('امیرعلی', 'کاظمی', 310000101), photoFileId: f.photo, coachCode: COACH_CODE }));
   const manager = await persona('09120000026', (f) => ({
-    role: 'club_manager', ...base('حمید', 'آرین', 410000700), photoFileId: f.photo, licenseFileId: f.doc,
+    role: 'club_manager', ...base('حمید', 'آرین', 410000900), photoFileId: f.photo, licenseFileId: f.doc,
     provinceId: 'fars', cityId: 'fars-shiraz',
   }));
   await persona('09120000027', (f) => ({

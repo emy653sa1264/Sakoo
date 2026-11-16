@@ -31,6 +31,10 @@ const alreadyInvited = () =>
  * admin may have rejected them before. An approved student gets an invitation they may accept; anyone else is told to
  * apply with the coach code.
  */
+/** Set when a student declines a coach's invitation; that coach cannot invite them again until it expires. */
+export const declinedKey = (coachId: unknown, studentId: unknown) => `coach-invite-declined:${coachId}:${studentId}`;
+export const DECLINE_COOLDOWN_SECONDS = 30 * 86_400;
+
 @Injectable()
 export class CoachStudentsService {
   constructor(
@@ -51,10 +55,19 @@ export class CoachStudentsService {
       throw tooManyRequests();
     }
     const existing = await this.users.findByMobile(input.mobile);
-    if (existing) return this.inviteExisting(coach._id, existing);
+    if (existing) return this.inviteExisting(coach._id, existing as typeof existing & { nationalId?: string }, input);
+    // One person = one account: a national id bound to another account is refused (after the rate limit above).
+    const held = await this.users.nationalIdHeldElsewhere(input.nationalId);
+    if (held) throw held;
     let user;
     try {
-      user = await this.users.create({ mobile: input.mobile, firstName: input.firstName, lastName: input.lastName });
+      user = await this.users.create({
+        mobile: input.mobile,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        nationalId: input.nationalId,
+        identityVerified: false,
+      });
     } catch (e) {
       // Someone created this number in the meantime (another coach, or the person signing up): the unique mobile wins.
       if (e instanceof AppException && e.code === 'MOBILE_TAKEN') {
@@ -103,14 +116,34 @@ export class CoachStudentsService {
    * An existing account: an approved student gets an INVITATION (the link stays `invited`, granting nothing, until
    * they accept); anyone else must apply with the coach code. The account itself — its roles — is never changed.
    */
-  private async inviteExisting(coachId: Types.ObjectId, user: { _id: Types.ObjectId; roles: { role: string; status: string }[] }) {
+  /**
+   * The number already has an account. If it is an approved student not yet linked to this coach AND the national id
+   * the coach typed is the one that student registered with, send an invitation the student accepts or declines.
+   * The reply echoes only what the coach typed — never the account's stored name — so a coach learns nothing new.
+   */
+  private async inviteExisting(
+    coachId: Types.ObjectId,
+    user: { _id: Types.ObjectId; roles: { role: string; status: string }[]; nationalId?: string },
+    input: CoachAddStudentInput,
+  ) {
     const link = await this.coachLinks.linkOf(coachId, user._id);
     if (link?.status === 'invited') throw alreadyInvited();
-    if (!link && user.roles.some((r) => r.role === 'student' && r.status === 'approved')) {
+    const isStudent = user.roles.some((r) => r.role === 'student' && r.status === 'approved');
+    if (!link && isStudent && (await this.sameNationalId(user, input.nationalId))) {
+      if (await this.redis.exists(declinedKey(coachId, user._id))) {
+        throw new AppException('INVITE_DECLINED', 'این هنرجو دعوت شما را رد کرده است. تا ۳۰ روز امکان دعوت دوباره نیست.', 409);
+      }
       if (!(await this.coachLinks.invite(coachId, user._id))) throw await this.existingAccount(coachId, user._id);
-      return { id: String(user._id), name: (await this.roster.person(user._id, 'student')).name, invited: true };
+      return { id: String(user._id), name: `${input.firstName} ${input.lastName}`, invited: true };
     }
     throw await this.existingAccount(coachId, user._id);
+  }
+
+  /** The account's national id: the bound one, else the one on its approved student application (older accounts). */
+  private async sameNationalId(user: { _id: Types.ObjectId; nationalId?: string }, typed: string): Promise<boolean> {
+    if (user.nationalId) return user.nationalId === typed;
+    const app = await this.applications.findOne({ userId: user._id, role: 'student', status: 'approved' }, { data: 1 }).lean();
+    return (app?.data as { nationalId?: string } | undefined)?.nationalId === typed;
   }
 
   /** The refusal for a number that already has an account: already this coach's student, or «apply with my code». */

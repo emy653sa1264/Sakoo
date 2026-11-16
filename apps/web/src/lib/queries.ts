@@ -45,6 +45,7 @@ export const qk = {
   cities: (provinceId: string) => ['reference', 'cities', provinceId] as const,
   disciplines: ['reference', 'disciplines'] as const,
   myApplications: ['registrations', 'mine'] as const,
+  myIdentity: ['registrations', 'identity'] as const,
 };
 
 export const useProvinces = () =>
@@ -60,6 +61,16 @@ export const useCities = (provinceId: string | undefined) =>
 
 export const useDisciplines = () =>
   useQuery({ queryKey: qk.disciplines, queryFn: () => api<NamedItem[]>('/reference/disciplines'), staleTime: DAY });
+
+/** The signed-in user's own name and national id; `locked` once an admin verified them (they cannot change). */
+export interface MyIdentity {
+  firstName?: string;
+  lastName?: string;
+  nationalId?: string;
+  locked: boolean;
+}
+export const useMyIdentity = () =>
+  useQuery({ queryKey: qk.myIdentity, queryFn: () => api<MyIdentity>('/registrations/identity'), retry: false });
 
 export const useMyApplications = () =>
   useQuery({ queryKey: qk.myApplications, queryFn: () => api<ApplicationDto[]>('/registrations/mine') });

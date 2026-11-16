@@ -142,6 +142,8 @@ export class CoachLinksService implements OnApplicationBootstrap {
       await this.emit('coach_invite_accepted', studentId, oid(coachId));
     } else {
       const res = await this.links.deleteOne(filter);
+      // The student said no: this coach may not invite them again for 30 days (no invitation spam).
+      if (res.deletedCount) await this.redis.set(`coach-invite-declined:${filter.coachId}:${filter.studentId}`, '1', 'EX', 30 * 86_400);
       if (!res.deletedCount) throw inviteNotFound();
     }
   }
