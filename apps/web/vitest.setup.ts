@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
 afterEach(() => cleanup());
+
+// Lazy route chunks can take over 1 s to load when the whole suite runs in parallel.
+configure({ asyncUtilTimeout: 4000 });
 
 // jsdom gaps used by radix / cmdk / layouts
 if (!window.matchMedia) {

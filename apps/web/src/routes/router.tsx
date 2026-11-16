@@ -9,6 +9,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage';
 import { LandingPage } from '@/pages/public/LandingPage';
 import { ADMIN_PAGES } from '@/pages/admin/pages';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
+import { clubAuthRoutes, clubPublicRoutes, SHARED_ROLE_PAGES } from '@/pages/clubs/routes';
 import { FullPageLoader, RedirectIfAuthed, RequireAuth, RequireRole } from './guards';
 
 // Admin code is split into its own chunk so regular users never download it.
@@ -32,7 +33,7 @@ function roleChildren(role: Role): RouteObject[] {
     const rel = item.to.slice(base.length).replace(/^\//, '');
     if (seen.has(rel)) continue;
     seen.add(rel);
-    const element = pages[rel] ?? <PlaceholderPage title={item.label} />;
+    const element = pages[rel] ?? SHARED_ROLE_PAGES[rel] ?? <PlaceholderPage title={item.label} />;
     routes.push(rel ? { path: rel, element } : { index: true, element });
   }
   for (const [rel, element] of Object.entries(pages)) {
@@ -62,14 +63,13 @@ export const routes: RouteObject[] = [
     element: <PublicLayout />,
     children: [
       { path: '/', element: <LandingPage /> },
-      publicPage('/professional-clubs', 'کلوب حرفه‌ای‌ها'),
+      ...clubPublicRoutes,
       publicPage('/shop', 'فروشگاه'),
       publicPage('/blog', 'بلاگ'),
       publicPage('/terms', 'قوانین سایت'),
       publicPage('/privacy', 'حریم خصوصی'),
       publicPage('/faq', 'سؤالات متداول'),
       publicPage('/about', 'درباره ما'),
-      publicPage('/verify-certificate', 'استعلام گواهی'),
     ],
   },
   // Login and registration use the standalone AuthShell (board 03), not the site header; code-split.
@@ -101,6 +101,7 @@ export const routes: RouteObject[] = [
     element: <RequireAuth />,
     children: [
       { path: '/app', element: <HomeRedirect /> },
+      ...clubAuthRoutes,
       ...DASHBOARD_ROLES.map(
         (role): RouteObject => ({
           path: ROLE_BASE[role],
