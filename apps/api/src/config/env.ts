@@ -11,6 +11,8 @@ const EnvSchema = z.object({
   SUPER_ADMIN_MOBILE: z.string().min(11),
   SUPER_ADMIN_PASSWORD: z.string().min(8),
   WEB_ORIGIN: z.string().default('http://localhost:5173'),
+  /** Express trust proxy: false (default), true, a hop count, or an address list. See main.config.ts. */
+  TRUST_PROXY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
