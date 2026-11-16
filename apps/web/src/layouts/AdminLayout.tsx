@@ -6,6 +6,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { useAuth } from '@/lib/auth';
 import { NAV, NAV_FOOTER } from '@/lib/nav';
 import { NavList, type NavBadges } from './nav-parts';
+import { RoleSwitcher } from './RoleSwitcher';
+
+/** Admins who also hold another approved role (e.g. a coach) can jump to it; a sole admin sees nothing extra. */
+function AdminRoleSwitcher({ className }: { className?: string }) {
+  const { user } = useAuth();
+  if (!user || user.roles.filter((r) => r.status === 'approved').length < 2) return null;
+  return <RoleSwitcher role="super_admin" className={className} />;
+}
 
 function SidebarBody({ badges, onNavigate }: { badges?: NavBadges; onNavigate?: () => void }) {
   const { logout } = useAuth();
@@ -43,6 +51,7 @@ export function AdminLayout({ badges, children }: { badges?: NavBadges; children
           <Logo size="sm" variant="onDark" />
           <span className="mt-1.5 block text-xs text-white/50">مدیر کل پلتفرم</span>
         </Link>
+        <AdminRoleSwitcher className="-mt-4 mb-6 w-full" />
         <SidebarBody badges={badges} />
       </aside>
 
@@ -50,6 +59,7 @@ export function AdminLayout({ badges, children }: { badges?: NavBadges; children
         <Link to="/admin" aria-label="نمای کلی">
           <Logo size="sm" variant="onDark" />
         </Link>
+        <AdminRoleSwitcher className="ms-auto me-1 h-8 px-2.5 text-[13px]" />
         <button
           type="button"
           onClick={() => setOpen(true)}

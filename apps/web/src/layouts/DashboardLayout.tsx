@@ -19,6 +19,7 @@ import { faNum } from '@/lib/format';
 import { MOBILE_TABS, NAV, pageTitle, ROLE_BASE } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 import { CountBadge, NavList, type NavBadges } from './nav-parts';
+import { RoleSwitcher } from './RoleSwitcher';
 
 export interface DashboardLayoutProps {
   role: Exclude<Role, 'super_admin'>;
@@ -155,6 +156,7 @@ export function DashboardLayout({ role, badges, children }: DashboardLayoutProps
           </Link>
           <NotificationBell role={role} className="size-10" />
         </div>
+        <RoleSwitcher role={role} className="mb-5 w-full" />
         <nav aria-label="منوی اصلی" className="-mx-1 flex-1 overflow-y-auto px-1">
           <NavList items={items} badges={badges} />
         </nav>
@@ -168,8 +170,11 @@ export function DashboardLayout({ role, badges, children }: DashboardLayoutProps
         <Link to={ROLE_BASE[role]} aria-label="خانه">
           <Logo size="sm" markOnly />
         </Link>
-        <span className="truncate text-base font-bold text-ink">{title ?? RoleLabels[role]}</span>
-        <NotificationBell role={role} className="rounded-full" />
+        <span className="min-w-0 flex-1 truncate text-base font-bold text-ink">{title ?? RoleLabels[role]}</span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <RoleSwitcher role={role} className="h-8 px-2.5 text-[13px]" />
+          <NotificationBell role={role} className="rounded-full" />
+        </div>
       </header>
 
       <main className="pb-24 lg:ms-[264px] lg:pb-0">
