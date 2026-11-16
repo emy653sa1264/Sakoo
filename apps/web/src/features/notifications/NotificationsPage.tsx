@@ -108,7 +108,7 @@ export default function NotificationsPage() {
 
   const open = (n: NotificationDto) => {
     if (!n.read) one.mutate(n.id);
-    const to = resolveNotificationLink(n.link, base);
+    const to = resolveNotificationLink(n.link, base, n.data);
     if (to) navigate(to);
   };
 

@@ -18,6 +18,18 @@ describe('resolveNotificationLink', () => {
     expect(resolveNotificationLink('/register/status', '/coach')).toBe('/register/status');
   });
 
+  it('sends the student program notification to the training page', () => {
+    expect(resolveNotificationLink('/student/program', '/student')).toBe('/student/training');
+  });
+
+  it('maps student links fanned out to parents onto the parent area for that child', () => {
+    const data = { studentId: 's1' };
+    expect(resolveNotificationLink('/student/progress', '/parent', data)).toBe('/parent/progress?child=s1');
+    expect(resolveNotificationLink('/student/attendance', '/parent', data)).toBe('/parent/attendance?child=s1');
+    expect(resolveNotificationLink('/student/badges', '/parent', data)).toBe('/parent?child=s1');
+    expect(resolveNotificationLink('/student/badges', '/parent')).toBe('/parent');
+  });
+
   it('refuses external or empty links', () => {
     expect(resolveNotificationLink(undefined, '/coach')).toBeNull();
     expect(resolveNotificationLink('//evil.example', '/coach')).toBeNull();
