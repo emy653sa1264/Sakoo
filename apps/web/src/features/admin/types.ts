@@ -29,6 +29,10 @@ export interface RegistrationStats {
   awaitingCorrection: number;
   unreadableDocs: number;
   byRoleThisWeek: Record<ApplicantRole, number>;
+  /** Decisions (approve / reject / correction) in the last 7 days; the base of `avgReviewMinutes`. */
+  reviewedThisWeek?: number;
+  /** Admin nav badge «برداشت‌ها». */
+  pendingWithdrawals?: number;
 }
 
 export type ItemStatus = 'ok' | 'rejected' | 'pending';

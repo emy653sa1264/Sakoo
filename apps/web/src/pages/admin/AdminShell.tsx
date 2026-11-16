@@ -9,7 +9,7 @@ import { adminKeys, fetchStats } from '@/features/admin/api';
 export default function AdminShell() {
   const stats = useQuery({ queryKey: adminKeys.stats(), queryFn: fetchStats, refetchInterval: 60_000 });
   return (
-    <AdminLayout badges={{ pendingRegistrations: stats.data?.pending }}>
+    <AdminLayout badges={{ pendingRegistrations: stats.data?.pending, pendingWithdrawals: stats.data?.pendingWithdrawals }}>
       <Suspense
         fallback={
           <div className="grid min-h-[50vh] place-items-center text-primary" role="status" aria-label="در حال بارگذاری">

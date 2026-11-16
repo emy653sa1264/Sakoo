@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { adminKeys, fetchStats, fetchVideoQueueStats } from '@/features/admin/api';
 import { faInt, faNum, faRelative } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import type { RegistrationStats } from '@/features/admin/types';
 
 function Kpi({
   label,
@@ -45,6 +46,14 @@ function Kpi({
   );
 }
 
+const reviewed = (s?: RegistrationStats) => (s?.reviewedThisWeek ?? 0) > 0 || (s?.avgReviewMinutes ?? 0) > 0 || (s?.approvedToday ?? 0) > 0;
+
+/** The weekly average under «تأییدشدهٔ امروز»; says «no reviews» only when there really were none. */
+function reviewNote(s?: RegistrationStats): string {
+  if (!reviewed(s)) return 'هنوز بررسی‌ای در این هفته ثبت نشده';
+  return s!.avgReviewMinutes >= 1 ? `میانگین بررسی این هفته ${faInt(s!.avgReviewMinutes)} دقیقه` : 'میانگین بررسی این هفته کمتر از ۱ دقیقه';
+}
+
 /** Board 06 KPI row: pending · approved today · awaiting correction · club-180 videos. */
 export function AdminStats({ className }: { className?: string }) {
   const stats = useQuery({ queryKey: adminKeys.stats(), queryFn: fetchStats });
@@ -67,8 +76,8 @@ export function AdminStats({ className }: { className?: string }) {
         label="تأییدشدهٔ امروز"
         value={faInt(s?.approvedToday ?? 0)}
         unit="درخواست"
-        note={s?.avgReviewMinutes ? `میانگین بررسی ${faInt(s.avgReviewMinutes)} دقیقه` : 'هنوز بررسی‌ای در این هفته ثبت نشده'}
-        noteTone={s?.avgReviewMinutes ? 'success' : 'muted'}
+        note={reviewNote(s)}
+        noteTone={reviewed(s) ? 'success' : 'muted'}
       />
       <Kpi
         loading={loading}
