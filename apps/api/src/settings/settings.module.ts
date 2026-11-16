@@ -1,0 +1,108 @@
+import { Body, Controller, Get, Global, Injectable, Module, Patch } from '@nestjs/common';
+import { InjectModel, MongooseModule, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import type { Model } from 'mongoose';
+import { z } from 'zod';
+import { ApplicantRoles, type ApplicantRole, WALLET_LIMITS, toAsciiDigits } from '@seko/shared';
+import { Roles } from '../auth/roles.decorator.js';
+import { parse } from '../common/zod.js';
+
+/** Platform-wide values the super admin can change (one document, key `platform`). */
+@Schema({ collection: 'settings', timestamps: true, minimize: false })
+export class Setting {
+  @Prop({ required: true, unique: true }) key: string;
+  @Prop({ type: Object, default: {} }) value: Record<string, unknown>;
+  updatedAt: Date;
+}
+export const SettingSchema = SchemaFactory.createForClass(Setting);
+
+const APPLICANT_ROLES = [...ApplicantRoles];
+
+export interface PlatformSettings {
+  /** Stored only (no fee is charged yet). */
+  platformFeePercent: number;
+  /** Enforced on new withdrawal requests; never below the hard floor in WALLET_LIMITS. */
+  withdrawalMin: number;
+  /** Stored only (tuition has no due date yet). */
+  tuitionDueDay: number;
+  /** Enforced on `POST /registrations` per applicant role. */
+  registrationOpen: Record<ApplicantRole, boolean>;
+  /** Stored only; ASCII digits. */
+  supportPhone: string;
+}
+
+export const DEFAULT_SETTINGS: PlatformSettings = {
+  platformFeePercent: 0,
+  withdrawalMin: WALLET_LIMITS.minWithdrawal,
+  tuitionDueDay: 5,
+  registrationOpen: Object.fromEntries(APPLICANT_ROLES.map((r) => [r, true])) as Record<ApplicantRole, boolean>,
+  supportPhone: '',
+};
+
+const digits = (v: unknown) => (typeof v === 'string' ? toAsciiDigits(v).replace(/[\s-]/g, '') : v);
+
+export const SettingsPatch = z
+  .object({
+    platformFeePercent: z.number().min(0, 'کارمزد نمی‌تواند منفی باشد.').max(50, 'کارمزد حداکثر ۵۰٪ است.'),
+    withdrawalMin: z
+      .number()
+      .int('حداقل برداشت باید عدد صحیح باشد.')
+      .min(WALLET_LIMITS.minWithdrawal, 'حداقل برداشت نمی‌تواند کمتر از ۵۰٬۰۰۰ تومان باشد.')
+      .max(WALLET_LIMITS.maxTopup, 'حداقل برداشت بیش از حد بزرگ است.'),
+    tuitionDueDay: z.number().int('روز سررسید باید عدد صحیح باشد.').min(1, 'روز سررسید بین ۱ تا ۲۹ است.').max(29, 'روز سررسید بین ۱ تا ۲۹ است.'),
+    registrationOpen: z.object(Object.fromEntries(APPLICANT_ROLES.map((r) => [r, z.boolean()]))).partial().strict(),
+    supportPhone: z.preprocess(digits, z.string().regex(/^(\d{8,13})?$/, 'شمارهٔ پشتیبانی معتبر نیست.')),
+  })
+  .partial()
+  .strict();
+
+@Injectable()
+export class SettingsService {
+  constructor(@InjectModel(Setting.name) private readonly settings: Model<Setting>) {}
+
+  async get(): Promise<PlatformSettings & { updatedAt?: Date }> {
+    const doc = await this.settings.findOne({ key: 'platform' }).lean();
+    const v = (doc?.value ?? {}) as Partial<PlatformSettings>;
+    return {
+      ...DEFAULT_SETTINGS,
+      ...v,
+      registrationOpen: { ...DEFAULT_SETTINGS.registrationOpen, ...(v.registrationOpen ?? {}) },
+      ...(doc ? { updatedAt: doc.updatedAt } : {}),
+    };
+  }
+
+  async update(patch: z.infer<typeof SettingsPatch>) {
+    const $set: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(patch)) {
+      if (k === 'registrationOpen') {
+        for (const [role, open] of Object.entries(v as Record<string, boolean>)) $set[`value.registrationOpen.${role}`] = open;
+      } else $set[`value.${k}`] = v;
+    }
+    if (Object.keys($set).length) await this.settings.updateOne({ key: 'platform' }, { $set }, { upsert: true });
+    return this.get();
+  }
+}
+
+@Controller('admin/settings')
+@Roles('super_admin')
+export class AdminSettingsController {
+  constructor(private readonly settings: SettingsService) {}
+
+  @Get()
+  get() {
+    return this.settings.get();
+  }
+
+  @Patch()
+  update(@Body() body: unknown) {
+    return this.settings.update(parse(SettingsPatch, body ?? {}));
+  }
+}
+
+@Global()
+@Module({
+  imports: [MongooseModule.forFeature([{ name: Setting.name, schema: SettingSchema }])],
+  providers: [SettingsService],
+  controllers: [AdminSettingsController],
+  exports: [SettingsService],
+})
+export class SettingsModule {}

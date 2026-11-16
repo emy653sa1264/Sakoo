@@ -14,6 +14,7 @@ import { Roles } from '../auth/roles.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 import { AppException } from '../common/errors.js';
+import { SettingsService } from '../settings/settings.module.js';
 
 export const PageQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -50,6 +51,7 @@ export class WalletController {
     private readonly withdrawals: WithdrawalsService,
     private readonly payments: PaymentsService,
     private readonly users: UsersService,
+    private readonly settings: SettingsService,
   ) {}
 
   @Get()
@@ -85,7 +87,12 @@ export class WalletController {
 
   @Post('withdrawals')
   async requestWithdrawal(@CurrentUser() user: UserDocument, @Body() body: unknown) {
-    return toWithdrawalDto(await this.withdrawals.request(user, parse(WithdrawalBody, body)));
+    const input = parse(WithdrawalBody, body);
+    const { withdrawalMin } = await this.settings.get();
+    if (input.amount < withdrawalMin) {
+      throw new AppException('VALIDATION_ERROR', `amount: حداقل مبلغ برداشت ${faGrouped(withdrawalMin)} تومان است.`, 400);
+    }
+    return toWithdrawalDto(await this.withdrawals.request(user, input));
   }
 
   /**

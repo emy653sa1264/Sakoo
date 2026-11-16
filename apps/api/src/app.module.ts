@@ -20,12 +20,14 @@ import { ShopModule } from './shop/shop.module.js';
 import { BlogModule } from './blog/blog.module.js';
 import { TuitionModule } from './tuition/tuition.module.js';
 import { AdminModule } from './admin/admin.module.js';
+import { SettingsModule } from './settings/settings.module.js';
 
 @Module({
   imports: [
     MongooseModule.forRootAsync({ useFactory: () => ({ uri: env().MONGO_URI }) }),
     EventEmitterModule.forRoot(),
     RedisModule,
+    SettingsModule,
     SmsModule,
     ReferenceModule,
     FilesModule,
