@@ -2,8 +2,36 @@ import { lazy, type ReactNode } from 'react';
 
 // Each coach screen is its own chunk; CoachShell provides the Suspense boundary.
 const CoachDashboardPage = lazy(() => import('./CoachDashboardPage'));
+const ClassesPage = lazy(() => import('./classes/ClassesPage'));
+const ClassFormPage = lazy(() => import('./classes/ClassFormPage'));
+const ClassDetailPage = lazy(() => import('./classes/ClassDetailPage'));
+const AttendancePage = lazy(() => import('./attendance/AttendancePage'));
+const SessionAttendancePage = lazy(() => import('./attendance/SessionAttendancePage'));
+const StudentsPage = lazy(() => import('./students/StudentsPage'));
+const StudentProfilePage = lazy(() => import('./students/StudentProfilePage'));
+const ProgressEntryPage = lazy(() => import('./progress/ProgressEntryPage'));
+const ProgramsPage = lazy(() => import('./programs/ProgramsPage'));
+const ProgramNewPage = lazy(() => import('./programs/ProgramNewPage'));
+const ProgramDetailPage = lazy(() => import('./programs/ProgramDetailPage'));
+const InvitesPage = lazy(() => import('./invites/InvitesPage'));
 
-/** Real coach pages keyed by path under /coach. Nav items without an entry render the «به‌زودی» placeholder. */
+/**
+ * Real coach pages keyed by path under /coach. `finance` and `wallet` (and the platform links) stay
+ * «به‌زودی» placeholders until the finance/wallet web track lands.
+ */
 export const COACH_PAGES: Record<string, ReactNode> = {
   '': <CoachDashboardPage />,
+  classes: <ClassesPage />,
+  'classes/new': <ClassFormPage />,
+  'classes/:id': <ClassDetailPage />,
+  'classes/:id/edit': <ClassFormPage />,
+  attendance: <AttendancePage />,
+  'attendance/:sessionId': <SessionAttendancePage />,
+  students: <StudentsPage />,
+  'students/:id': <StudentProfilePage />,
+  progress: <ProgressEntryPage />,
+  programs: <ProgramsPage />,
+  'programs/new': <ProgramNewPage />,
+  'programs/:id': <ProgramDetailPage />,
+  invites: <InvitesPage />,
 };
