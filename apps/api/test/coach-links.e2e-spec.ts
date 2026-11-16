@@ -1,3 +1,4 @@
+import { nationalIdFor } from './helpers.js';
 import { Types } from 'mongoose';
 import { createTestApp, TestApp } from './test-app.js';
 import { makeCoach, makeStudent, makeParent, auth, eventually, classBody } from './training-helpers.js';
@@ -129,11 +130,11 @@ describe('a student with several coaches (coach_links)', () => {
 
   describe('coach invites an existing student account', () => {
     const invite = (mobile: string, u: U = maryam) =>
-      post(u, 'coach/students', { firstName: 'سارا', lastName: 'محمدی', mobile, nationalId: '0084575948' });
+      post(u, 'coach/students', { firstName: 'سارا', lastName: 'محمدی', mobile, nationalId: nationalIdFor(mobile) });
 
     it('creates an invited link that grants nothing until the student accepts', async () => {
       const r = await invite('09121700011').expect(201);
-      expect(r.body).toEqual({ id: sara.id, name: 'سارا محمدی', invited: true });
+      expect(r.body).toEqual({ id: sara.id, name: 'سارا محمدی', invited: true }); // the name the coach typed
       expect(await links().findOne({ studentId: new Types.ObjectId(sara.id), coachId: new Types.ObjectId(maryam.id) })).toMatchObject({
         status: 'invited', source: 'coach', invitedBy: new Types.ObjectId(maryam.id),
       });

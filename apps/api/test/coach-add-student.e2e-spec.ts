@@ -1,3 +1,4 @@
+import { nationalIdFor } from './helpers.js';
 import { Types } from 'mongoose';
 import { createTestApp, TestApp } from './test-app.js';
 import { makeCoach, makeStudent, makeParent, auth, eventually } from './training-helpers.js';
@@ -59,7 +60,8 @@ describe('coach adds own students (POST /coach/students)', () => {
     expect(r.body.code).toBe('HAS_ACCOUNT');
     expect(r.body.message).toContain('۴۲۱۸'); // the coach code to apply with
     // Another coach's student: invited, not added (they must accept).
-    expect((await add(body({ mobile: '09121600032' })).expect(201)).body).toEqual({ id: otherStudent.id, name: 'سارا محمدی', invited: true });
+    // The invite needs the national id that student registered with, and echoes only the name the coach typed.
+    expect((await add(body({ mobile: '09121600032', nationalId: nationalIdFor('09121600032') })).expect(201)).body).toEqual({ id: otherStudent.id, name: 'نیما احمدی', invited: true });
     expect((await roster()).map((s) => s.id)).not.toContain(otherStudent.id);
     const before = await t.mongo.collection('users').findOne({ _id: new Types.ObjectId(parent.id) });
     expect(before?.roles.map((x: { role: string }) => x.role)).toEqual(['parent']);

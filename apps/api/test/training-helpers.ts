@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { Types } from 'mongoose';
 import { TestApp } from './test-app.js';
-import { login, auth } from './helpers.js';
+import { login, auth, nationalIdFor } from './helpers.js';
 import { UsersService } from '../src/users/users.service.js';
 
 export { auth };
@@ -43,7 +43,7 @@ export async function makeStudent(t: TestApp, mobile: string, coachId: string, f
   const users = t.app.get(UsersService);
   const user = await users.create({ mobile, password: PASSWORD });
   await insertApplication(t, user._id, 'student', {
-    firstName, lastName, coachCode: '0000', coachUserId: new Types.ObjectId(coachId),
+    firstName, lastName, nationalId: nationalIdFor(mobile), coachCode: '0000', coachUserId: new Types.ObjectId(coachId),
   });
   await users.addOrUpdateRole(user._id, { role: 'student', status: 'approved' }, { firstName, lastName });
   // What an admin approval does through its event (the direct insert above skips it).
