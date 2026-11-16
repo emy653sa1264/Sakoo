@@ -117,6 +117,60 @@ describe('ShopAdminPage — products', () => {
   });
 });
 
+describe('ShopAdminPage — marketplace', () => {
+  it('shows the seller column and filters products by seller', async () => {
+    const fetch = mockFetch({
+      'GET /admin/shop/products': () =>
+        page([product(), product({ id: 'p2', title: 'دستکش بوکس', seller: { name: 'ورزش‌سرای پارس', slug: 'pars-sport' }, sellerId: 'u9' })]),
+      'GET /admin/shop/stores': () => page([{ id: 's1', name: 'ورزش‌سرای پارس', slug: 'pars-sport', ownerId: 'u9', active: true, productCount: 1, description: '', provinceId: 'fars', cityId: 'fars-shiraz', createdAt: '2026-11-01T00:00:00Z' }]),
+    });
+    renderPage(<ShopAdminPage />, { path: '/admin/shop', auth: auth() });
+    expect(await screen.findByRole('columnheader', { name: 'فروشنده' })).toBeInTheDocument();
+    expect(within(await screen.findByRole('row', { name: /دستکش بوکس/ })).getByText('ورزش‌سرای پارس')).toBeInTheDocument();
+    expect(within(screen.getByRole('row', { name: /کمربند مشکی تکواندو/ })).getByText('فروشگاه سِکو')).toBeInTheDocument();
+    await userEvent.selectOptions(await screen.findByLabelText('فروشنده'), 'u9');
+    await waitFor(() =>
+      expect(fetch.mock.calls.some(([u]) => new URL(String(u), 'http://x').searchParams.get('seller') === 'u9')).toBe(true),
+    );
+  });
+
+  it('lists stores and deactivates one', async () => {
+    const store = { id: 's1', name: 'ورزش‌سرای پارس', slug: 'pars-sport', ownerId: 'u9', owner: { id: 'u9', mobile: '09120000028', name: 'حسین پارسا' }, active: true, productCount: 3, description: '', provinceId: 'fars', cityId: 'fars-shiraz', cityName: 'شیراز', createdAt: '2026-11-01T00:00:00Z' };
+    const fetch = mockFetch({
+      'GET /admin/shop/stores': () => page([store]),
+      'PATCH /admin/shop/stores/s1': (b) => ({ ...store, ...(b as object) }),
+    });
+    renderPage(<ShopAdminPage />, { path: '/admin/shop?tab=stores', auth: auth() });
+    const row = await screen.findByRole('row', { name: /ورزش‌سرای پارس/ });
+    expect(within(row).getByText('حسین پارسا')).toBeInTheDocument();
+    await userEvent.click(within(row).getByRole('switch', { name: 'فعال بودن ورزش‌سرای پارس' }));
+    await waitFor(() => expect(bodyOf(fetch, 'PATCH')).toEqual({ path: '/api/v1/admin/shop/stores/s1', body: { active: false } }));
+  });
+
+  it('shows an order’s parts and moves a seller’s part', async () => {
+    const fetch = mockFetch({
+      'GET /admin/shop/orders': () =>
+        page([
+          order({
+            parts: [
+              { key: 'seko', sellerId: null, store: null, subtotal: 380000, status: 'paid' },
+              { key: 'u9', sellerId: 'u9', store: { name: 'ورزش‌سرای پارس', slug: 'pars-sport' }, subtotal: 1450000, status: 'shipped', trackingCode: '777' },
+            ],
+          }),
+        ]),
+      'PATCH /admin/shop/orders/o1/status': () => order(),
+      'GET /reference/provinces': () => [{ id: 'fars', name: 'فارس' }],
+      'GET /reference/provinces/fars/cities': () => [{ id: 'shiraz', name: 'شیراز' }],
+    });
+    renderPage(<ShopAdminPage />, { path: '/admin/shop?tab=orders', auth: auth() });
+    await userEvent.click(await screen.findByRole('button', { name: /سفارش ۱۰۰۰۰۱/ }));
+    const part = await screen.findByRole('group', { name: 'بخش ورزش‌سرای پارس' });
+    expect(within(part).getByText('۷۷۷')).toBeInTheDocument();
+    await userEvent.click(within(part).getByRole('button', { name: 'تحویل شد' }));
+    await waitFor(() => expect(bodyOf(fetch, 'PATCH')).toEqual({ path: '/api/v1/admin/shop/orders/o1/status', body: { status: 'delivered', sellerId: 'u9' } }));
+  });
+});
+
 describe('ShopAdminPage — orders', () => {
   it('moves an order to its next status', async () => {
     const fetch = mockFetch({

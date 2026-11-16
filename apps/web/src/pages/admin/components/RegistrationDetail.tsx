@@ -94,6 +94,8 @@ function Fields({ d }: { d: RegistrationDetail }) {
       <Field label="کد پیگیری">{faNum(d.trackingCode)}</Field>
       {str(d.data.organizationName) && <Field label="نام سازمان">{str(d.data.organizationName)}</Field>}
       {str(d.data.position) && <Field label="سمت">{str(d.data.position)}</Field>}
+      {str(d.data.storeName) && <Field label="نام فروشگاه">{str(d.data.storeName)}</Field>}
+      {str(d.data.storeDescription) && <Field label="معرفی فروشگاه">{str(d.data.storeDescription)}</Field>}
       {str(d.data.relation) && <Field label="نسبت">{RELATION[String(d.data.relation)] ?? String(d.data.relation)}</Field>}
       {str(d.data.studentName) && <Field label="نام هنرجو">{str(d.data.studentName)}</Field>}
       {str(d.data.coachCode) && <Field label="کد مربی">{faNum(String(d.data.coachCode))}</Field>}

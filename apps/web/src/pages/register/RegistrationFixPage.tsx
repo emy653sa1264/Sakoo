@@ -19,6 +19,7 @@ import {
   DOCS,
   emptyDraft,
   INFO_FIELDS,
+  OPTIONAL_FIELDS,
   ITEM_LABEL,
   MAX_UPLOAD_BYTES,
   NATIONAL_ID_ERRORS,
@@ -26,6 +27,7 @@ import {
   type Draft,
   type FileField,
   type FileMeta,
+  type TextField,
 } from '@/lib/registration';
 import { cn } from '@/lib/utils';
 import { InfoFields } from './InfoFields';
@@ -77,7 +79,7 @@ function FixForm({ app }: { app: ApplicationDto }) {
 
   async function submit() {
     const personal = rejected.some((i) => i.key === 'personal');
-    const errs = personal ? validateFields(app.role, fieldsOf(app, 'personal').map((name) => ({ name })), draft) : {};
+    const errs = personal ? validateFields(app.role, fieldsOf(app, 'personal').map((name) => ({ name, optional: OPTIONAL_FIELDS.has(name as TextField) })), draft) : {};
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);

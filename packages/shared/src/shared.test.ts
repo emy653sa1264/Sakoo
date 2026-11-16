@@ -62,7 +62,7 @@ describe('RoleApplicationInput', () => {
 
 describe('enums', () => {
   it('has exact values', () => {
-    expect(Object.values(Role)).toEqual(['coach', 'student', 'club_manager', 'parent', 'legal_entity', 'super_admin']);
+    expect(Object.values(Role)).toEqual(['coach', 'student', 'club_manager', 'parent', 'legal_entity', 'seller', 'super_admin']);
     expect(Object.values(RegistrationStatus)).toEqual(['pending', 'approved', 'rejected', 'correction_required']);
     expect(Object.values(ClubStatus)).toHaveLength(10);
   });

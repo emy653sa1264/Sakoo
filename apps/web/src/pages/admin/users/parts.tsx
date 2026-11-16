@@ -5,7 +5,7 @@ import type { AdminUserRow } from '@/features/admin/platform-api';
 import { cn } from '@/lib/utils';
 
 /** Role order in filters and chips. */
-export const USER_ROLES: Role[] = ['student', 'parent', 'coach', 'club_manager', 'legal_entity', 'super_admin'];
+export const USER_ROLES: Role[] = ['student', 'parent', 'coach', 'club_manager', 'legal_entity', 'seller', 'super_admin'];
 
 export const roleText = (r: AdminUserRow['roles'][number]) =>
   r.status === 'approved' ? RoleLabels[r.role] : `${RoleLabels[r.role]} (${r.status === 'rejected' ? 'رد شده' : 'در انتظار'})`;

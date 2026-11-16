@@ -5,6 +5,7 @@ import { Field } from '@/components/auth/fields';
 import { REQUIRED_LABEL } from '@/components/common/RequiredMark';
 import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { faNum } from '@/lib/format';
 import { useCities, useDisciplines, useProvinces, type NamedItem } from '@/lib/queries';
 import { FIELD_LABEL, INFO_FIELDS, RELATION_LABEL, type Draft } from '@/lib/registration';
@@ -33,7 +34,7 @@ const IDENTITY = new Set(['firstName', 'lastName']);
 /** Board 03 «اطلاعات پایه»: the non-file fields of a role's form. Shared by the wizard and the correction page. */
 export function InfoFields({ role, draft, errors, onChange, identityLocked }: InfoFieldsProps) {
   const fields = new Set(INFO_FIELDS[role]);
-  const text = (name: 'firstName' | 'lastName' | 'studentName' | 'organizationName' | 'position', autoComplete?: string) => {
+  const text = (name: 'firstName' | 'lastName' | 'studentName' | 'organizationName' | 'position' | 'storeName', autoComplete?: string) => {
     const locked = identityLocked && IDENTITY.has(name);
     return (
       <Field label={FIELD_LABEL[name]} required error={errors[name]}>
@@ -109,6 +110,12 @@ export function InfoFields({ role, draft, errors, onChange, identityLocked }: In
       )}
       {fields.has('organizationName') && text('organizationName', 'organization')}
       {fields.has('position') && text('position', 'organization-title')}
+      {fields.has('storeName') && text('storeName', 'organization')}
+      {fields.has('storeDescription') && (
+        <Field label={FIELD_LABEL.storeDescription} optional error={errors.storeDescription} hint="چه محصولاتی می‌فروشید؟ (حداکثر ۱۰۰۰ حرف)">
+          {(p) => <Textarea {...p} rows={3} maxLength={1000} value={draft.storeDescription} onChange={(e) => onChange({ storeDescription: e.target.value })} />}
+        </Field>
+      )}
       {fields.has('disciplines') && (
         <DisciplineChips
           value={draft.disciplines}
@@ -248,7 +255,7 @@ function DisciplineChips({
   );
 }
 
-function LocationFields({
+export function LocationFields({
   provinceId,
   cityId,
   errors,

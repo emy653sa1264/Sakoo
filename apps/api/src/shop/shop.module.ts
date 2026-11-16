@@ -4,7 +4,9 @@ import { Order, OrderSchema, Product, ProductSchema } from './shop.schema.js';
 import { ProductsService } from './products.service.js';
 import { OrdersService } from './orders.service.js';
 import { ExpiryJob } from './expiry.job.js';
-import { AdminShopController, ShopCatalogueController, ShopOrdersController } from './shop.controller.js';
+import { AdminShopController, ShopCatalogueController, ShopOrdersController, ShopStoresController } from './shop.controller.js';
+import { SellerController } from './seller.controller.js';
+import { StoresModule } from './stores.module.js';
 import { WalletModule } from '../wallet/wallet.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { PaymentsService } from '../payments/payments.service.js';
@@ -21,9 +23,10 @@ import { UsersModule } from '../users/users.module.js';
     PaymentsModule,
     FilesModule,
     UsersModule,
+    StoresModule,
   ],
   providers: [ProductsService, OrdersService, ExpiryJob],
-  controllers: [ShopCatalogueController, ShopOrdersController, AdminShopController],
+  controllers: [ShopCatalogueController, ShopStoresController, ShopOrdersController, AdminShopController, SellerController],
   exports: [ProductsService],
 })
 export class ShopModule implements OnModuleInit {

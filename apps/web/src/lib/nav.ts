@@ -18,6 +18,7 @@ import {
   Menu,
   MessageSquare,
   Network,
+  Package,
   Receipt,
   Settings,
   ShieldCheck,
@@ -55,6 +56,7 @@ export const ROLE_BASE: Record<Role, string> = {
   parent: '/parent',
   club_manager: '/club',
   legal_entity: '/org',
+  seller: '/seller',
   super_admin: '/admin',
 };
 
@@ -129,6 +131,15 @@ export const NAV: Record<Role, NavItem[]> = {
     wallet('/org'),
     { to: '/shop', label: 'فروشگاه', icon: Store, section: 'سکو' },
   ],
+  seller: [
+    { to: '/seller', label: 'خانه', icon: Home, end: true },
+    { to: '/seller/products', label: 'محصولات', icon: Package },
+    { to: '/seller/orders', label: 'سفارش‌ها', icon: ClipboardList },
+    { to: '/seller/store', label: 'فروشگاه من', icon: Store },
+    wallet('/seller'),
+    { to: '/seller/notifications', label: 'اعلان‌ها', icon: Bell, badgeKey: 'unreadNotifications' },
+    { to: '/shop', label: 'فروشگاه سِکو', icon: Store, section: 'سکو' },
+  ],
   super_admin: [
     { to: '/admin', label: 'نمای کلی', icon: BarChart3, end: true },
     { to: '/admin/users', label: 'کاربران', icon: Users },
@@ -187,6 +198,13 @@ export const MOBILE_TABS: Record<Role, TabItem[]> = {
     { to: '/org/members', label: 'اعضا', icon: Users },
     { to: '/org/clubs', label: 'باشگاه‌ها', icon: Network },
     { to: '/org/performance', label: 'گزارش‌ها', icon: TrendingUp },
+    more,
+  ],
+  seller: [
+    { to: '/seller', label: 'خانه', icon: Home, end: true },
+    { to: '/seller/products', label: 'محصولات', icon: Package },
+    { to: '/seller/orders', label: 'سفارش‌ها', icon: ClipboardList },
+    { to: '/seller/wallet', label: 'کیف پول', icon: Wallet },
     more,
   ],
   super_admin: [

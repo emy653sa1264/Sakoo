@@ -53,17 +53,29 @@ export const LegalEntityApplication = z.object({
   appointmentFileId: id,
 });
 
+/** Store owner: the photo is the store's logo; the business licence (جواز کسب) is optional. */
+export const SellerApplication = z.object({
+  role: z.literal('seller'),
+  ...common,
+  ...location,
+  photoFileId: id,
+  storeName: z.string().transform(normalizePersianText).pipe(z.string().min(2).max(60)),
+  storeDescription: z.string().transform(normalizePersianText).pipe(z.string().max(1000)).optional(),
+  businessLicenseFileId: id.optional(),
+});
+
 export const RoleApplicationInput = z.discriminatedUnion('role', [
   CoachApplication,
   StudentApplication,
   ClubManagerApplication,
   ParentApplication,
   LegalEntityApplication,
+  SellerApplication,
 ]);
 export type RoleApplicationInput = z.infer<typeof RoleApplicationInput>;
 
 /** Document/section keys an admin can mark ok/rejected. */
-export const ApplicationItemKeys = ['personal', 'photo', 'certificate', 'license', 'appointment', 'nationalCard'] as const;
+export const ApplicationItemKeys = ['personal', 'photo', 'certificate', 'license', 'appointment', 'nationalCard', 'businessLicense'] as const;
 export type ApplicationItemKey = (typeof ApplicationItemKeys)[number];
 
 /** Maps item key → data field holding its file id. */
@@ -73,6 +85,7 @@ export const ItemFileField: Partial<Record<ApplicationItemKey, string>> = {
   license: 'licenseFileId',
   appointment: 'appointmentFileId',
   nationalCard: 'nationalCardFileId',
+  businessLicense: 'businessLicenseFileId',
 };
 
 /** A coach registers one of their own students (POST /coach/students): approved at once, linked to that coach. */

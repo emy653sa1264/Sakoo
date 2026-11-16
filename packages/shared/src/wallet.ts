@@ -42,6 +42,8 @@ export const WalletEntryKind = {
   ClubFee: 'club_fee',
   ShopOrder: 'shop_order',
   ShopRefund: 'shop_refund',
+  /** A seller's share of a delivered order part (subtotal minus the platform commission). */
+  ShopSale: 'shop_sale',
   Withdrawal: 'withdrawal',
   WithdrawalRefund: 'withdrawal_refund',
   /** Gateway money returned to the payer's wallet (duplicate or superseded payment). */
@@ -57,6 +59,7 @@ export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
   club_fee: 'هزینه عضویت کلوب',
   shop_order: 'خرید از فروشگاه',
   shop_refund: 'بازگشت وجه سفارش',
+  shop_sale: 'فروش در فروشگاه',
   withdrawal: 'برداشت از کیف پول',
   withdrawal_refund: 'بازگشت درخواست برداشت',
   refund: 'بازگشت وجه پرداخت',
@@ -92,6 +95,27 @@ export const OrderStatusLabels: Record<OrderStatus, string> = {
   delivered: 'تحویل شد',
   cancelled: 'لغو شد',
 };
+
+/** Fulfilment status of one seller's part of a paid order (SEKO's own items form a part too). */
+export const OrderPartStatus = {
+  Paid: 'paid',
+  Processing: 'processing',
+  Shipped: 'shipped',
+  Delivered: 'delivered',
+  Cancelled: 'cancelled',
+} as const;
+export type OrderPartStatus = (typeof OrderPartStatus)[keyof typeof OrderPartStatus];
+
+export const OrderPartStatusLabels: Record<OrderPartStatus, string> = {
+  paid: 'آمادهٔ پردازش',
+  processing: 'در حال آماده‌سازی',
+  shipped: 'ارسال شد',
+  delivered: 'تحویل شد',
+  cancelled: 'لغو شد',
+};
+
+/** A shipped seller part is settled to the seller this many days after shipping if the buyer has not confirmed. */
+export const SELLER_AUTO_SETTLE_DAYS = 10;
 
 /** Wallet limits in Toman. */
 export const WALLET_LIMITS = { minTopup: 10_000, maxTopup: 50_000_000, minWithdrawal: 50_000 } as const;

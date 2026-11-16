@@ -7,7 +7,7 @@ describe('LandingPage', () => {
     renderPage(<LandingPage />);
     expect(screen.getByRole('heading', { level: 1, name: 'تمرین، حضور و پیشرفت همه در یک سِکو' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'یک پلتفرم، پنج نقش',
+      'یک پلتفرم، شش نقش',
       'سِکو چطور کار می‌کند؟',
       'کلوب حرفه‌ای‌ها',
       'فروشگاه سِکو',
@@ -25,7 +25,7 @@ describe('LandingPage', () => {
 
   it('links each role card to the wizard with that role preselected', () => {
     renderPage(<LandingPage />);
-    const roles = screen.getByRole('region', { name: 'یک پلتفرم، پنج نقش' });
+    const roles = screen.getByRole('region', { name: 'یک پلتفرم، شش نقش' });
     expect(within(roles).getByRole('link', { name: /^مربی/ })).toHaveAttribute('href', '/register?role=coach');
     expect(within(roles).getByRole('link', { name: /^اشخاص حقوقی/ })).toHaveAttribute('href', '/register?role=legal_entity');
   });

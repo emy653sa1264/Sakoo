@@ -8,7 +8,9 @@ import {
   DomainEvents,
   type CoachInvitedEvent,
   type CoachLinkChangedEvent,
+  type OrderPartChangedEvent,
   type OrderStatusChangedEvent,
+  type SellerOrderPaidEvent,
   type WithdrawalDecidedEvent,
 } from './domain-events.js';
 import { ClubEvents, type ClubMembershipStatusChangedEvent } from '../pro-clubs/membership.schema.js';
@@ -122,6 +124,40 @@ export class DomainNotificationsListener {
       this.notifications.notify(e.userId, {
         type: 'order_status_changed',
         title: `سفارش ${toPersianDigits(e.number)}: ${OrderStatusLabels[e.status]}`,
+        link: `/shop/orders/${e.orderId}`,
+        data: { orderId: e.orderId, number: e.number, status: e.status },
+      }),
+    );
+  }
+
+  @OnEvent(DomainEvents.SellerOrderPaid, { async: true })
+  onSellerOrderPaid(e: SellerOrderPaidEvent) {
+    return this.safely('seller order', () =>
+      this.notifications.notify(e.sellerId, {
+        type: 'seller_order_paid',
+        title: `سفارش جدید ${toPersianDigits(e.number)}`,
+        body: `سفارشی به مبلغ ${faGrouped(e.subtotal)} تومان از فروشگاه شما پرداخت شد؛ آن را آماده و ارسال کنید.`,
+        link: '/seller/orders',
+        data: { orderId: e.orderId, number: e.number },
+      }),
+    );
+  }
+
+  @OnEvent(DomainEvents.OrderPartChanged, { async: true })
+  onOrderPart(e: OrderPartChangedEvent) {
+    return this.safely('order part', () =>
+      this.notifications.notify(e.userId, {
+        type: e.status === 'shipped' ? 'order_part_shipped' : 'order_part_cancelled',
+        title:
+          e.status === 'shipped'
+            ? `سفارش ${toPersianDigits(e.number)}: مرسولهٔ «${e.storeName}» ارسال شد`
+            : `سفارش ${toPersianDigits(e.number)}: بخش «${e.storeName}» لغو شد`,
+        body:
+          e.status === 'shipped'
+            ? e.trackingCode
+              ? `کد رهگیری: ${toPersianDigits(e.trackingCode)}`
+              : undefined
+            : `مبلغ این بخش به کیف پول شما برگشت.${e.reason ? ` دلیل: ${e.reason}` : ''}`,
         link: `/shop/orders/${e.orderId}`,
         data: { orderId: e.orderId, number: e.number, status: e.status },
       }),

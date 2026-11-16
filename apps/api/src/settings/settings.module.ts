@@ -29,6 +29,8 @@ export interface PlatformSettings {
   registrationOpen: Record<ApplicantRole, boolean>;
   /** Stored only; ASCII digits. */
   supportPhone: string;
+  /** Whole percent SEKO keeps of each settled seller part (the seller is credited the rest, rounded down). */
+  sellerCommissionPercent: number;
 }
 
 export const DEFAULT_SETTINGS: PlatformSettings = {
@@ -37,6 +39,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   tuitionDueDay: TUITION_DUE_DAY,
   registrationOpen: Object.fromEntries(APPLICANT_ROLES.map((r) => [r, true])) as Record<ApplicantRole, boolean>,
   supportPhone: '',
+  sellerCommissionPercent: 10,
 };
 
 const digits = (v: unknown) => (typeof v === 'string' ? toAsciiDigits(v).replace(/[\s-]/g, '') : v);
@@ -52,6 +55,11 @@ export const SettingsPatch = z
     tuitionDueDay: z.number().int('روز سررسید باید عدد صحیح باشد.').min(1, 'روز سررسید بین ۱ تا ۲۹ است.').max(29, 'روز سررسید بین ۱ تا ۲۹ است.'),
     registrationOpen: z.object(Object.fromEntries(APPLICANT_ROLES.map((r) => [r, z.boolean()]))).partial().strict(),
     supportPhone: z.preprocess(digits, z.string().regex(/^(\d{8,13})?$/, 'شمارهٔ پشتیبانی معتبر نیست.')),
+    sellerCommissionPercent: z
+      .number()
+      .int('کارمزد فروشندگان باید عدد صحیح باشد.')
+      .min(0, 'کارمزد نمی‌تواند منفی باشد.')
+      .max(50, 'کارمزد حداکثر ۵۰٪ است.'),
   })
   .partial()
   .strict();

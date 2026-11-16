@@ -1,5 +1,5 @@
-import type { OrderStatus, WithdrawalStatus } from '@seko/shared';
-import { OrderStatusLabels } from '@seko/shared';
+import type { OrderPartStatus, OrderStatus, WithdrawalStatus } from '@seko/shared';
+import { OrderPartStatusLabels, OrderStatusLabels } from '@seko/shared';
 import {
   Ban,
   Check,
@@ -45,6 +45,19 @@ export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   return (
     <Pill icon={m.icon} tone={m.tone}>
       {OrderStatusLabels[status]}
+    </Pill>
+  );
+}
+
+/** Display name of SEKO's own shop (products and order parts without a seller). */
+export const SEKO_STORE = 'فروشگاه سِکو';
+
+/** Status of one seller's part of an order. */
+export function PartStatusBadge({ status }: { status: OrderPartStatus }) {
+  const m = ORDER_META[status];
+  return (
+    <Pill icon={m.icon} tone={m.tone}>
+      {OrderPartStatusLabels[status]}
     </Pill>
   );
 }

@@ -50,6 +50,7 @@ pnpm --filter web dev                     # PWA on http://localhost:5173 (proxie
 | 09120000021–25 | Pending applications (club manager, legal entity, coach, parent, student) |
 | 09120000026 | Club manager حمید آرین |
 | 09120000027 | Legal entity هیئت تکواندو استان فارس |
+| 09120000028 | Seller حسین پارسا — store «ورزش‌سرای پارس» with 3 products |
 
 **Codes and payments in development:** the mock SMS provider logs each code and stores it in Redis under
 `dev:last-otp:<mobile>`; the mock gateway shows an in-app «pay / cancel» page. Screenshots: use the private
@@ -69,6 +70,9 @@ headless helper `node apps/web/scripts/shot.mjs <url> <out.png> [w] [h] [--full]
   and public verification (`/verify-certificate`); the admin creates and edits clubs.
 - **Wallet:** Zibal top-up, tuition / shop / club fees from the balance, Sheba withdrawals approved by the admin.
 - **Shop and blog**, admin reports, users, settings; content pages (terms, privacy, FAQ, about).
+- **Sellers («فروشنده»):** approved sellers get a store page and their own products in the shop; a cart may mix
+  sellers and is paid once, each seller ships their part, and is paid (minus the commission) when the buyer confirms
+  receipt or 10 days after shipping.
 - Applicants can suggest their own sport («رشتهٔ من در فهرست نیست»); it is published when their application is approved.
 
 ## Tests

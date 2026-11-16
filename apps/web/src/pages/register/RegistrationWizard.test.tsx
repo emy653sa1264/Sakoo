@@ -146,6 +146,45 @@ describe('RegistrationWizard — coach', () => {
   });
 });
 
+describe('RegistrationWizard — seller', () => {
+  it('asks for the store name, an optional description, the logo and an optional business licence', async () => {
+    const u = user();
+    const fetch = mockFetch({ ...REFERENCE, 'POST /registrations': () => ({ id: 'a2', trackingCode: '55555', status: 'pending' }) });
+    renderPage(<RegistrationWizard />, { path: '/register', auth: fakeAuth({ user: me() }) });
+    await u.click(screen.getByRole('radio', { name: /^فروشنده/ }));
+    await u.click(screen.getByRole('button', { name: 'ادامه به‌عنوان فروشنده' }));
+    await screen.findByLabelText('نام فروشگاه');
+    expect(screen.getByLabelText('نام فروشگاه')).toHaveAttribute('aria-required', 'true');
+    expect(screen.getByLabelText(/معرفی فروشگاه/)).not.toHaveAttribute('aria-required');
+    await fillPerson(u);
+    await u.type(screen.getByLabelText('نام فروشگاه'), 'ورزش‌سرای پارس');
+    await pick(u, 'استان', 'فارس');
+    await pick(u, 'شهر', 'شیراز');
+    await u.click(screen.getByRole('button', { name: 'ادامه' }));
+    expect(await screen.findByLabelText('لوگو یا عکس فروشگاه')).toHaveAttribute('aria-required', 'true');
+    expect(screen.getByLabelText('جواز کسب (اختیاری)')).not.toHaveAttribute('aria-required');
+    await u.upload(screen.getByLabelText('لوگو یا عکس فروشگاه'), new File(['p'], 'logo.png', { type: 'image/png' }));
+    await u.click(await screen.findByRole('button', { name: 'ادامه' }));
+    const personal = await screen.findByRole('region', { name: 'اطلاعات فردی' });
+    expect(within(personal).getByText('ورزش‌سرای پارس')).toBeInTheDocument();
+    await u.click(screen.getByRole('checkbox', { name: /قوانین سایت/ }));
+    await u.click(screen.getByRole('button', { name: 'ارسال برای بررسی' }));
+    await waitFor(() => expect(fetch.mock.calls.some((c) => String(c[0]).endsWith('/registrations'))).toBe(true));
+    const call = fetch.mock.calls.find((c) => String(c[0]).endsWith('/registrations'))!;
+    expect(JSON.parse(String(call[1]?.body))).toEqual({
+      role: 'seller',
+      termsAccepted: true,
+      firstName: 'علی',
+      lastName: 'رضایی',
+      nationalId: '0084575948',
+      storeName: 'ورزش‌سرای پارس',
+      provinceId: 'fars',
+      cityId: 'fars-shiraz',
+      photoFileId: 'id-logo.png',
+    });
+  });
+});
+
 describe('RegistrationWizard — role step', () => {
   it('disables roles the user already holds or has pending', () => {
     mockFetch(REFERENCE);

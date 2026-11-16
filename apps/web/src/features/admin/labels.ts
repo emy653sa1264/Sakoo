@@ -1,5 +1,5 @@
 import type { ApplicantRole, ApplicationItemKey, RegistrationStatus } from '@seko/shared';
-import { Building2, FileText, Heart, Network, User, type LucideIcon } from 'lucide-react';
+import { Building2, FileText, Heart, Network, Store, User, type LucideIcon } from 'lucide-react';
 
 export const ROLE_LABEL: Record<ApplicantRole, string> = {
   student: 'هنرجو',
@@ -7,6 +7,7 @@ export const ROLE_LABEL: Record<ApplicantRole, string> = {
   coach: 'مربی',
   club_manager: 'مدیر باشگاه',
   legal_entity: 'شخص حقوقی',
+  seller: 'فروشنده',
 };
 
 /** Board 06 role column icons. */
@@ -16,10 +17,11 @@ export const ROLE_ICON: Record<ApplicantRole, LucideIcon> = {
   legal_entity: Network,
   parent: Heart,
   student: User,
+  seller: Store,
 };
 
 /** Display order of roles (board 06 weekly bars). */
-export const ROLE_ORDER: ApplicantRole[] = ['student', 'parent', 'coach', 'club_manager', 'legal_entity'];
+export const ROLE_ORDER: ApplicantRole[] = ['student', 'parent', 'coach', 'club_manager', 'legal_entity', 'seller'];
 
 /** Status tabs above the queue, in board order. */
 export const STATUS_TABS: { status: RegistrationStatus; label: string }[] = [
@@ -45,6 +47,7 @@ export const DOC_LABEL: Record<ApplicationItemKey, string> = {
   license: 'مجوز باشگاه',
   appointment: 'حکم انتصاب',
   nationalCard: 'کارت ملی',
+  businessLicense: 'جواز کسب',
 };
 
 /** Checklist sentence per reviewable item. */
@@ -55,6 +58,7 @@ export const CHECK_LABEL: Record<ApplicationItemKey, string> = {
   license: 'مجوز باشگاه خوانا و معتبر است',
   appointment: 'حکم انتصاب خوانا و معتبر است',
   nationalCard: 'تصویر کارت ملی خوانا است',
+  businessLicense: 'جواز کسب خوانا و معتبر است',
 };
 
 export const APPLY_LABEL: Record<ApplicantRole, string> = {
@@ -63,6 +67,7 @@ export const APPLY_LABEL: Record<ApplicantRole, string> = {
   coach: 'درخواست نقش مربی',
   club_manager: 'درخواست نقش مدیر باشگاه',
   legal_entity: 'درخواست نقش شخص حقوقی',
+  seller: 'درخواست نقش فروشنده',
 };
 
 export const STATUS_LONG: Record<RegistrationStatus, string> = {

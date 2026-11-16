@@ -11,7 +11,8 @@ const settings: PlatformSettings = {
   withdrawalMin: 50_000,
   tuitionDueDay: 5,
   supportPhone: '',
-  registrationOpen: { coach: true, student: true, parent: true, club_manager: true, legal_entity: true },
+  sellerCommissionPercent: 10,
+  registrationOpen: { coach: true, student: true, parent: true, club_manager: true, legal_entity: true, seller: true },
 };
 
 const api = () =>
@@ -46,10 +47,28 @@ describe('/admin/settings', () => {
         withdrawalMin: 100_000,
         tuitionDueDay: 10,
         supportPhone: '02188887777',
-        registrationOpen: { coach: false, student: true, parent: true, club_manager: true, legal_entity: true },
+        sellerCommissionPercent: 10,
+        registrationOpen: { coach: false, student: true, parent: true, club_manager: true, legal_entity: true, seller: true },
       }),
     );
     expect(await screen.findByText('تنظیمات ذخیره شد.')).toBeInTheDocument();
+  });
+
+  it('sets the sellers’ commission (whole percent, 0–50) and the seller registration toggle', async () => {
+    const fn = api();
+    render();
+    const fee = await screen.findByLabelText('کارمزد فروش فروشندگان (درصد)');
+    expect(fee).toHaveValue('۱۰');
+    await userEvent.clear(fee);
+    await userEvent.type(fee, '۷٫۵');
+    await userEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }));
+    expect(await screen.findByText('کارمزد فروشندگان باید عدد صحیح بین ۰ و ۵۰ باشد.')).toBeInTheDocument();
+    expect(calls(fn, 'PATCH')).toHaveLength(0);
+    await userEvent.clear(fee);
+    await userEvent.type(fee, '۱۵');
+    await userEvent.click(screen.getByRole('switch', { name: 'ثبت‌نام فروشنده' }));
+    await userEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }));
+    await waitFor(() => expect(calls(fn, 'PATCH')[0]?.body).toMatchObject({ sellerCommissionPercent: 15, registrationOpen: { seller: false } }));
   });
 
   it('explains that the tuition due day is applied (p5 integration)', async () => {

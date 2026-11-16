@@ -55,14 +55,14 @@ describe('expiry job: stale gateway orders and pending payments', () => {
     await age(10, fresh.order.id);
 
     const r = await t.app.get(ExpiryJob).run();
-    expect(r).toEqual({ ordersCancelled: 1, paymentsExpired: 1, paymentsReconciled: 0 });
+    expect(r).toEqual({ ordersCancelled: 1, paymentsExpired: 1, paymentsReconciled: 0, partsSettled: 0 });
     expect((await order(old.order.id)).status).toBe('cancelled');
     expect((await order(fresh.order.id)).status).toBe('pending_payment');
     expect(await stock()).toBe(4);
     expect((await paymentOf(old.order.id))!.status).toBe('expired');
     expect((await paymentOf(fresh.order.id))!.status).toBe('pending');
 
-    expect(await t.app.get(ExpiryJob).run()).toEqual({ ordersCancelled: 0, paymentsExpired: 0, paymentsReconciled: 0 });
+    expect(await t.app.get(ExpiryJob).run()).toEqual({ ordersCancelled: 0, paymentsExpired: 0, paymentsReconciled: 0, partsSettled: 0 });
     expect(await stock()).toBe(4);
   });
 
@@ -81,7 +81,7 @@ describe('expiry job: stale gateway orders and pending payments', () => {
   it('expires stale wallet top-up payments too; a later callback for an unpaid one leaves it expired', async () => {
     const top = (await t.http().post('/api/v1/wallet/topup').set(auth(user)).send({ amount: 100_000 }).expect(201)).body;
     await t.mongo.collection('payments').updateOne({ _id: new Types.ObjectId(top.paymentId) }, { $set: { createdAt: new Date(Date.now() - 31 * 60_000) } });
-    expect(await t.app.get(ExpiryJob).run()).toEqual({ ordersCancelled: 0, paymentsExpired: 1, paymentsReconciled: 0 });
+    expect(await t.app.get(ExpiryJob).run()).toEqual({ ordersCancelled: 0, paymentsExpired: 1, paymentsReconciled: 0, partsSettled: 0 });
     const p = (await t.http().get(`/api/v1/payments/${top.paymentId}`).set(auth(user)).expect(200)).body;
     expect(p.status).toBe('expired');
     const trackId = top.redirectUrl.split('/').pop()!;

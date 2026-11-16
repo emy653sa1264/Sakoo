@@ -1,9 +1,11 @@
-import type { OrderStatus, WithdrawalStatus } from '@seko/shared';
+import type { OrderPartStatus, OrderStatus, WithdrawalStatus } from '@seko/shared';
 
 /** Cross-module events that become in-app notifications (club membership events live in pro-clubs/membership.schema.ts). */
 export const DomainEvents = {
   WithdrawalDecided: 'wallet.withdrawal_decided',
   OrderStatusChanged: 'shop.order_status_changed',
+  SellerOrderPaid: 'shop.seller_order_paid',
+  OrderPartChanged: 'shop.order_part_changed',
   CoachInvited: 'sportclub.coach_invited',
   CoachLinkChanged: 'training.coach_link_changed',
 } as const;
@@ -21,6 +23,25 @@ export interface OrderStatusChangedEvent {
   number: string;
   userId: string;
   status: OrderStatus;
+}
+
+/** An order containing this seller's items was paid. */
+export interface SellerOrderPaidEvent {
+  orderId: string;
+  number: string;
+  sellerId: string;
+  subtotal: number;
+}
+
+/** A seller shipped or cancelled their part of the buyer's order. */
+export interface OrderPartChangedEvent {
+  orderId: string;
+  number: string;
+  userId: string;
+  storeName: string;
+  status: OrderPartStatus;
+  trackingCode?: string;
+  reason?: string;
 }
 
 export interface CoachInvitedEvent {

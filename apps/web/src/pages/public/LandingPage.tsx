@@ -1,5 +1,5 @@
 import type { ApplicantRole } from '@seko/shared';
-import { Award, Building2, Clock3, ClipboardList, Heart, Network, Plus, ShieldCheck, Star, TrendingUp, User, type LucideIcon } from 'lucide-react';
+import { Award, Building2, Clock3, ClipboardList, Heart, Network, Plus, ShieldCheck, Star, Store, TrendingUp, User, type LucideIcon } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -32,10 +32,11 @@ const ROLES: { role: ApplicantRole; title: string; text: string; icon: LucideIco
   { role: 'parent', title: 'والدین', text: 'حضور، پیشرفت و پرداخت‌های فرزندتان را ساده و شفاف دنبال کنید.', icon: Heart },
   { role: 'club_manager', title: 'مدیر باشگاه', text: 'مربیان، کلاس‌ها، ثبت‌نام‌ها و درآمد باشگاه را یکجا مدیریت کنید.', icon: Building2 },
   { role: 'legal_entity', title: 'اشخاص حقوقی', text: 'هیئت‌ها و سازمان‌ها گزارش عملکرد و دسترسی کنترل‌شده می‌گیرند.', icon: Network },
+  { role: 'seller', title: 'فروشنده', text: 'فروشگاه خودتان را در سِکو باز کنید، محصول بگذارید و سفارش‌ها را ارسال کنید.', icon: Store },
 ];
 
 const STEPS = [
-  { title: 'نقش خود را انتخاب کنید', text: 'مربی، هنرجو، والدین، مدیر باشگاه یا شخص حقوقی؛ فقط فرم مخصوص شما باز می‌شود.' },
+  { title: 'نقش خود را انتخاب کنید', text: 'مربی، هنرجو، والدین، مدیر باشگاه، شخص حقوقی یا فروشنده؛ فقط فرم مخصوص شما باز می‌شود.' },
   { title: 'مدارک را بارگذاری کنید', text: 'عکس ۳×۴ و مدرک مرتبط با نقش، با راهنمای قالب و حجم مجاز.' },
   { title: 'تأیید مدیر سِکو', text: 'وضعیت درخواست همیشه پیداست. اگر نقصی باشد، همان بخش را اصلاح می‌کنید.' },
   { title: 'داشبورد شما آماده است', text: 'با یک راهنمای کوتاه، اولین کلاس یا اولین تمرین را شروع کنید.' },
@@ -290,7 +291,7 @@ function Roles() {
       <div className={WRAP}>
         <SectionHead
           id="roles-title"
-          title="یک پلتفرم، پنج نقش"
+          title="یک پلتفرم، شش نقش"
           text="هرکس بعد از ورود فقط چیزی را می‌بیند که به کارش می‌آید. مربی ابزار مدیریت می‌گیرد، والدین گزارش ساده."
         />
         <div className="mt-10 grid gap-4 lg:grid-cols-[1.08fr_2fr]">
@@ -316,7 +317,7 @@ function Roles() {
               <Link
                 key={r.role}
                 to={`/register?role=${r.role}`}
-                className="group rounded-[24px] border border-line bg-surface p-6 transition-colors hover:border-primary/40 hover:bg-white"
+                className="group rounded-[24px] border border-line bg-surface p-6 transition-colors hover:border-primary/40 hover:bg-white sm:last:odd:col-span-2"
               >
                 <span className="grid size-11 place-items-center rounded-control border border-line bg-white text-primary">
                   <r.icon className="size-5" aria-hidden="true" />

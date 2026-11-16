@@ -10,10 +10,10 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('RegisterPage (board 03: role first)', () => {
-  it('a visitor sees all five roles, including والدین, before creating an account', () => {
+  it('a visitor sees all six roles, including والدین, before creating an account', () => {
     renderPage(<RegisterPage />, { path: '/register' });
     expect(screen.getByRole('heading', { name: 'با چه نقشی وارد می‌شوید؟' })).toBeInTheDocument();
-    for (const role of ['مربی', 'هنرجو', 'والدین', 'مدیر باشگاه', 'اشخاص حقوقی']) {
+    for (const role of ['مربی', 'هنرجو', 'والدین', 'مدیر باشگاه', 'اشخاص حقوقی', 'فروشنده']) {
       expect(screen.getByRole('radio', { name: new RegExp(`^${role}`) })).toBeInTheDocument();
     }
     expect(screen.queryByLabelText('شمارهٔ موبایل')).not.toBeInTheDocument();

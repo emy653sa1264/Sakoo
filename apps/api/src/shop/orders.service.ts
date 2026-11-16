@@ -2,14 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type Connection, type Model, Types, isValidObjectId } from 'mongoose';
-import type { OrderStatus } from '@seko/shared';
-import { Order, OrderDocument, Shipping } from './shop.schema.js';
+import type { OrderPartStatus, OrderStatus } from '@seko/shared';
+import { Order, OrderDocument, OrderPart, Shipping, partKey } from './shop.schema.js';
 import { ProductsService } from './products.service.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import type { PaymentDocument } from '../payments/payment.schema.js';
+import { SettingsService } from '../settings/settings.module.js';
 import { AppException } from '../common/errors.js';
-import { DomainEvents, type OrderStatusChangedEvent } from '../notifications/domain-events.js';
+import {
+  DomainEvents,
+  type OrderPartChangedEvent,
+  type OrderStatusChangedEvent,
+  type SellerOrderPaidEvent,
+} from '../notifications/domain-events.js';
 import type { UserDocument } from '../users/user.schema.js';
 
 export type PayWith = 'wallet' | 'gateway';
@@ -19,19 +25,34 @@ export interface OrderInput {
   shipping: Shipping;
 }
 
-/** Admin-allowed transitions. pending_payment → paid only happens through a payment. */
-const NEXT: Record<OrderStatus, OrderStatus[]> = {
-  pending_payment: ['cancelled'],
-  paid: ['processing', 'cancelled'],
+/** Allowed part transitions (admin on any part; sellers on their own, except delivered — that is the buyer's). */
+const NEXT: Record<OrderPartStatus, OrderPartStatus[]> = {
+  paid: ['processing', 'shipped', 'cancelled'],
   processing: ['shipped', 'cancelled'],
   shipped: ['delivered'],
   delivered: [],
   cancelled: [],
 };
+/** Who moved a part, for the cancellation refund text and notifications. */
+type Actor = { by?: Types.ObjectId; role: 'admin' | 'seller' | 'buyer' | 'system' };
 
 const notFound = () => new AppException('ORDER_NOT_FOUND', 'سفارش یافت نشد.', 404);
 const unavailable = () => new AppException('PRODUCT_UNAVAILABLE', 'یکی از محصولات انتخاب‌شده دیگر موجود نیست.', 400);
 const notPayable = () => new AppException('ORDER_NOT_PAYABLE', 'این سفارش در انتظار پرداخت نیست.', 409);
+const invalidOrder = () => new AppException('INVALID_ORDER_TRANSITION', 'تغییر وضعیت سفارش به این مرحله مجاز نیست.', 409);
+const invalidPart = () => new AppException('INVALID_PART_TRANSITION', 'تغییر وضعیت این بخش از سفارش به این مرحله مجاز نیست.', 409);
+
+/** Order status after payment, derived from its parts. */
+export function deriveStatus(parts: OrderPart[]): OrderStatus {
+  const live = parts.filter((p) => p.status !== 'cancelled');
+  if (!live.length) return 'cancelled';
+  if (live.every((p) => p.status === 'delivered')) return 'delivered';
+  if (live.every((p) => p.status === 'shipped' || p.status === 'delivered')) return 'shipped';
+  if (live.some((p) => p.status !== 'paid')) return 'processing';
+  return 'paid';
+}
+
+const sameSeller = (a: Types.ObjectId | null | undefined, b: Types.ObjectId | null) => (a ? !!b && a.equals(b) : !b);
 
 @Injectable()
 export class OrdersService {
@@ -41,6 +62,7 @@ export class OrdersService {
     private readonly products: ProductsService,
     private readonly wallet: WalletService,
     private readonly payments: PaymentsService,
+    private readonly settings: SettingsService,
     private readonly events: EventEmitter2,
   ) {}
 
@@ -76,7 +98,14 @@ export class OrdersService {
 
     const items = [...qty].map(([id, n]) => {
       const p = byId.get(id)!;
-      return { productId: p._id, title: p.title, price: p.price, qty: n, lineTotal: p.price * n };
+      return {
+        productId: p._id,
+        title: p.title,
+        price: p.price,
+        qty: n,
+        lineTotal: p.price * n,
+        ...(p.sellerId ? { sellerId: p.sellerId } : {}),
+      };
     });
     const order = await this.orders.create({
       number: await this.nextNumber(),
@@ -117,6 +146,35 @@ export class OrdersService {
     return { order, redirectUrl };
   }
 
+  /** One part per seller (SEKO first), in item order. */
+  private partsOf(order: OrderDocument): OrderPart[] {
+    const parts: OrderPart[] = [];
+    for (const i of order.items) {
+      const sellerId = i.sellerId ?? null;
+      let part = parts.find((p) => sameSeller(p.sellerId, sellerId));
+      if (!part) {
+        part = { sellerId, subtotal: 0, status: 'paid' } as OrderPart;
+        if (sellerId) parts.push(part);
+        else parts.unshift(part);
+      }
+      part.subtotal += i.lineTotal;
+    }
+    return parts;
+  }
+
+  /** pending_payment → paid, splitting the order into parts; sellers hear about it. */
+  private async markPaid(order: OrderDocument, by: Types.ObjectId | undefined, extra: Partial<Order>) {
+    const paid = await this.transition(order._id, 'pending_payment', 'paid', by, { ...extra, parts: this.partsOf(order) });
+    if (paid) {
+      for (const p of paid.parts) {
+        if (!p.sellerId) continue;
+        const e: SellerOrderPaidEvent = { orderId: paid.id, number: paid.number, sellerId: String(p.sellerId), subtotal: p.subtotal };
+        this.events.emit(DomainEvents.SellerOrderPaid, e);
+      }
+    }
+    return paid;
+  }
+
   private async payFromWallet(user: UserDocument, order: OrderDocument) {
     await this.wallet.debit(user._id, order.total, {
       kind: 'shop_order',
@@ -124,7 +182,7 @@ export class OrdersService {
       idempotencyKey: `order:${order.id}`,
       ref: { type: 'order', id: order.id },
     });
-    const paid = await this.transition(order._id, 'pending_payment', 'paid', user._id, { paidAt: new Date(), payWith: 'wallet' });
+    const paid = await this.markPaid(order, user._id, { paidAt: new Date(), payWith: 'wallet' });
     if (paid) return paid;
     const current = (await this.orders.findById(order._id))!;
     // A wallet-paid order (paidAt, no paymentId) consumed this very debit (same idempotency key): a parallel request won.
@@ -133,7 +191,7 @@ export class OrdersService {
       throw notPayable();
     }
     // Paid by the gateway or cancelled while unpaid in the meantime: give the wallet money back.
-    await this.refund(order, `order:${order.id}:revert`, user._id);
+    await this.refund(order, order.total, `order:${order.id}:revert`, user._id);
     throw notPayable();
   }
 
@@ -141,11 +199,7 @@ export class OrdersService {
   async onPaymentPaid(payment: PaymentDocument) {
     const order = payment.refId && isValidObjectId(payment.refId) ? await this.orders.findById(payment.refId) : null;
     if (!order) return;
-    const paid = await this.transition(order._id, 'pending_payment', 'paid', undefined, {
-      paidAt: new Date(),
-      payWith: 'gateway',
-      paymentId: payment.id,
-    });
+    const paid = await this.markPaid(order, undefined, { paidAt: new Date(), payWith: 'gateway', paymentId: payment.id });
     if (paid) return;
     const current = await this.orders.findById(order._id);
     if (current?.paymentId === payment.id) return;
@@ -165,18 +219,204 @@ export class OrdersService {
     return cancelled;
   }
 
-  async setStatusByAdmin(admin: UserDocument, id: string, to: OrderStatus) {
+  /**
+   * Admin status change. An unpaid order can only be cancelled (as a whole). A paid order is moved part by part: the
+   * SEKO part by default, or the part of `sellerId` (disputes); the order status then follows its parts.
+   */
+  async setStatusByAdmin(admin: UserDocument, id: string, to: OrderStatus, sellerId?: string, trackingCode?: string) {
     const order = isValidObjectId(id) ? await this.orders.findById(id) : null;
     if (!order) throw notFound();
-    const from = order.status;
-    const invalid = () => new AppException('INVALID_ORDER_TRANSITION', 'تغییر وضعیت سفارش به این مرحله مجاز نیست.', 409);
-    if (!NEXT[from].includes(to)) throw invalid();
-    const updated = to === 'cancelled' ? await this.cancel(order, from, admin._id) : await this.transition(order._id, from, to, admin._id);
-    if (!updated) throw invalid();
-    return updated;
+    if (order.status === 'pending_payment') {
+      const cancelled = to === 'cancelled' ? await this.cancel(order, 'pending_payment', admin._id) : null;
+      if (!cancelled) throw invalidOrder();
+      return cancelled;
+    }
+    const seller = sellerId ? (isValidObjectId(sellerId) ? new Types.ObjectId(sellerId) : undefined) : null;
+    const part = seller === undefined ? undefined : order.parts.find((p) => sameSeller(p.sellerId, seller));
+    if (!part || to === 'pending_payment' || to === 'paid' || !NEXT[part.status].includes(to)) throw invalidOrder();
+    const actor: Actor = { by: admin._id, role: 'admin' };
+    const done = await this.movePart(order, part.sellerId, to, actor, { trackingCode });
+    if (!done) throw invalidOrder();
+    return done;
   }
 
-  /** from → cancelled; refunds a paid order to the wallet and puts the stock back (each at most once). */
+  /* ---------- parts ---------- */
+
+  /**
+   * Moves one part to `to` if it is still in a state that allows it (conditional update: one winner under concurrency),
+   * then runs the side effects: refund + restock on cancel, settlement on delivery, notifications, order status.
+   * Returns null when the part was not in an allowed state.
+   */
+  private async movePart(
+    order: OrderDocument,
+    sellerId: Types.ObjectId | null,
+    to: OrderPartStatus,
+    actor: Actor,
+    info: { trackingCode?: string; reason?: string } = {},
+    now = new Date(),
+  ): Promise<OrderDocument | null> {
+    const from = (Object.keys(NEXT) as OrderPartStatus[]).filter((s) => NEXT[s].includes(to));
+    const set: Record<string, unknown> = { 'parts.$.status': to };
+    if (to === 'shipped') {
+      set['parts.$.shippedAt'] = now;
+      if (info.trackingCode) set['parts.$.trackingCode'] = info.trackingCode;
+    }
+    if (to === 'delivered') set['parts.$.deliveredAt'] = now;
+    if (to === 'cancelled') {
+      set['parts.$.cancelledAt'] = now;
+      if (info.reason) set['parts.$.cancelReason'] = info.reason;
+    }
+    const moved = await this.orders.findOneAndUpdate(
+      { _id: order._id, status: { $ne: 'pending_payment' }, parts: { $elemMatch: { sellerId, status: { $in: from } } } },
+      { $set: set },
+      { returnDocument: 'after' },
+    );
+    if (!moved) return null;
+    const part = moved.parts.find((p) => sameSeller(p.sellerId, sellerId))!;
+    if (to === 'cancelled') {
+      await this.refund(moved, part.subtotal, `order-part-refund:${moved.id}:${partKey(sellerId)}`, moved.userId);
+      const items = moved.items.filter((i) => sameSeller(i.sellerId, sellerId));
+      await Promise.all(items.map((i) => this.products.release(i.productId, i.qty)));
+    }
+    if (to === 'delivered' && sellerId) await this.settle(moved, sellerId);
+    // An order with sellers notifies per shipment (SEKO's part included); a SEKO-only order keeps order-level notices.
+    if (moved.parts.some((p) => p.sellerId) && (to === 'shipped' || to === 'cancelled')) {
+      const store = sellerId ? (await this.products.sellersOf([{ sellerId }])).get(String(sellerId)) : { name: 'فروشگاه سِکو' };
+      const e: OrderPartChangedEvent = {
+        orderId: moved.id,
+        number: moved.number,
+        userId: String(moved.userId),
+        storeName: store?.name ?? 'فروشنده',
+        status: to,
+        trackingCode: part.trackingCode,
+        reason: part.cancelReason,
+      };
+      this.events.emit(DomainEvents.OrderPartChanged, e);
+    }
+    return this.syncStatus(moved._id, actor.by);
+  }
+
+  /** Brings `order.status` in line with its parts (retries if a concurrent change won the race). */
+  private async syncStatus(id: Types.ObjectId, by?: Types.ObjectId): Promise<OrderDocument> {
+    for (let i = 0; i < 5; i++) {
+      const o = (await this.orders.findById(id))!;
+      const to = deriveStatus(o.parts);
+      if (to === o.status) return o;
+      // Seller parts notify the buyer themselves; order-level notices are for orders SEKO fulfils alone.
+      const quiet = o.parts.some((p) => p.sellerId);
+      const updated = await this.transition(id, o.status, to, by, {}, quiet);
+      if (updated) return updated;
+    }
+    return (await this.orders.findById(id))!;
+  }
+
+  /** Credits the seller their part minus the commission (once per order and seller). */
+  private async settle(order: OrderDocument, sellerId: Types.ObjectId) {
+    const part = order.parts.find((p) => sameSeller(p.sellerId, sellerId));
+    if (!part || part.settledAt) return;
+    const commissionPercent = (await this.settings.get()).sellerCommissionPercent;
+    const payout = Math.floor((part.subtotal * (100 - commissionPercent)) / 100);
+    if (payout > 0) {
+      await this.wallet.credit(sellerId, payout, {
+        kind: 'shop_sale',
+        description: `فروش سفارش ${order.number} (کارمزد ${commissionPercent}٪)`,
+        idempotencyKey: `shop-sale:${order.id}:${sellerId}`,
+        ref: { type: 'order', id: order.id },
+      });
+    }
+    await this.orders.updateOne(
+      { _id: order._id, parts: { $elemMatch: { sellerId, settledAt: { $exists: false } } } },
+      { $set: { 'parts.$.settledAt': new Date(), 'parts.$.payout': payout, 'parts.$.commissionPercent': commissionPercent } },
+    );
+  }
+
+  /** Buyer «دریافت کردم» for one part (key = seller id or `seko`). Idempotent once delivered. */
+  async confirmReceipt(user: UserDocument, id: string, key: string) {
+    const order = await this.findOwned(user, id);
+    const sellerId = key === 'seko' ? null : isValidObjectId(key) ? new Types.ObjectId(key) : undefined;
+    const part = sellerId === undefined ? undefined : order.parts.find((p) => sameSeller(p.sellerId, sellerId));
+    if (!part) throw notFound();
+    if (part.status === 'delivered') return order;
+    if (part.status !== 'shipped') throw new AppException('PART_NOT_SHIPPED', 'این مرسوله هنوز ارسال نشده است.', 409);
+    const done = await this.movePart(order, part.sellerId, 'delivered', { by: user._id, role: 'buyer' });
+    return done ?? (await this.findOwned(user, id));
+  }
+
+  /**
+   * Scheduled: seller parts shipped before `shippedBefore` count as delivered and are settled; delivered parts whose
+   * settlement did not complete are settled again (the credit is idempotent). Returns how many parts were settled.
+   */
+  async settleDue(shippedBefore: Date, now = new Date()): Promise<number> {
+    let n = 0;
+    const due = await this.orders
+      .find({ parts: { $elemMatch: { sellerId: { $ne: null }, status: 'shipped', shippedAt: { $lt: shippedBefore } } } })
+      .limit(500);
+    for (const o of due) {
+      for (const p of o.parts) {
+        if (!p.sellerId || p.status !== 'shipped' || !p.shippedAt || p.shippedAt >= shippedBefore) continue;
+        if (await this.movePart(o, p.sellerId, 'delivered', { role: 'system' }, {}, now)) n++;
+      }
+    }
+    const unsettled = await this.orders
+      .find({ parts: { $elemMatch: { sellerId: { $ne: null }, status: 'delivered', settledAt: { $exists: false } } } })
+      .limit(500);
+    for (const o of unsettled) {
+      for (const p of o.parts) if (p.sellerId && p.status === 'delivered' && !p.settledAt) await this.settle(o, p.sellerId);
+    }
+    return n;
+  }
+
+  /* ---------- seller ---------- */
+
+  private sellerFilter(sellerId: Types.ObjectId, status?: OrderPartStatus) {
+    return { parts: { $elemMatch: { sellerId, ...(status ? { status } : {}) } } };
+  }
+
+  async listForSeller(sellerId: Types.ObjectId, status: OrderPartStatus | undefined, page: number, limit: number) {
+    const f = this.sellerFilter(sellerId, status);
+    const [items, total] = await Promise.all([
+      this.orders.find(f).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
+      this.orders.countDocuments(f),
+    ]);
+    return { items, total, page, limit };
+  }
+
+  async findForSeller(sellerId: Types.ObjectId, id: string) {
+    const o = isValidObjectId(id) ? await this.orders.findOne({ _id: id, ...this.sellerFilter(sellerId) }) : null;
+    if (!o) throw notFound();
+    return o;
+  }
+
+  /** A seller moves their own part: processing, shipped (tracking code) or cancelled (reason; before shipping). */
+  async sellerMove(seller: UserDocument, id: string, to: 'processing' | 'shipped' | 'cancelled', info: { trackingCode?: string; reason?: string }) {
+    const order = await this.findForSeller(seller._id, id);
+    const done = await this.movePart(order, seller._id, to, { by: seller._id, role: 'seller' }, info);
+    if (!done) throw invalidPart();
+    return done;
+  }
+
+  async sellerDashboard(sellerId: Types.ObjectId, monthStart: Date) {
+    const [agg] = await this.orders.aggregate<{ sales: number; toShip: number; settled: number; pendingPayout: number }>([
+      { $match: { 'parts.sellerId': sellerId } },
+      { $unwind: '$parts' },
+      { $match: { 'parts.sellerId': sellerId } },
+      {
+        $group: {
+          _id: null,
+          sales: {
+            $sum: { $cond: [{ $and: [{ $gte: ['$paidAt', monthStart] }, { $ne: ['$parts.status', 'cancelled'] }] }, '$parts.subtotal', 0] },
+          },
+          toShip: { $sum: { $cond: [{ $in: ['$parts.status', ['paid', 'processing']] }, 1, 0] } },
+          settled: { $sum: { $ifNull: ['$parts.payout', 0] } },
+          pendingPayout: { $sum: { $cond: [{ $eq: ['$parts.status', 'shipped'] }, '$parts.subtotal', 0] } },
+        },
+      },
+    ]);
+    return { salesThisMonth: agg?.sales ?? 0, toShip: agg?.toShip ?? 0, settledIncome: agg?.settled ?? 0, awaitingDelivery: agg?.pendingPayout ?? 0 };
+  }
+
+  /* ---------- whole order ---------- */
+
   /** Cancels (and restocks) orders still waiting for payment since before `cutoff`. Returns how many. */
   async cancelStale(cutoff: Date): Promise<number> {
     const stale = await this.orders.find({ status: 'pending_payment', createdAt: { $lt: cutoff } }).limit(500);
@@ -185,17 +425,17 @@ export class OrdersService {
     return n;
   }
 
-  private async cancel(order: OrderDocument, from: OrderStatus, by?: Types.ObjectId) {
+  /** Unpaid order → cancelled; puts the stock back (once). Paid orders are cancelled part by part (movePart). */
+  private async cancel(order: OrderDocument, from: 'pending_payment', by?: Types.ObjectId) {
     const cancelled = await this.transition(order._id, from, 'cancelled', by);
     if (!cancelled) return null;
-    if (from !== 'pending_payment') await this.refund(cancelled, `order-refund:${order.id}`, cancelled.userId);
     const claimed = await this.orders.updateOne({ _id: order._id, restockedAt: { $exists: false } }, { $set: { restockedAt: new Date() } });
     if (claimed.modifiedCount) await Promise.all(order.items.map((i) => this.products.release(i.productId, i.qty)));
     return cancelled;
   }
 
-  private refund(order: OrderDocument, key: string, userId: Types.ObjectId) {
-    return this.wallet.credit(userId, order.total, {
+  private refund(order: OrderDocument, amount: number, key: string, userId: Types.ObjectId) {
+    return this.wallet.credit(userId, amount, {
       kind: 'shop_refund',
       description: `بازگشت وجه سفارش ${order.number}`,
       idempotencyKey: key,
@@ -204,13 +444,13 @@ export class OrdersService {
   }
 
   /** Conditional status change: only applies if the order is still in `from` (one winner under concurrency). */
-  private async transition(id: Types.ObjectId, from: OrderStatus, to: OrderStatus, by?: Types.ObjectId, extra: Partial<Order> = {}) {
+  private async transition(id: Types.ObjectId, from: OrderStatus, to: OrderStatus, by?: Types.ObjectId, extra: Partial<Order> = {}, quiet = false) {
     const o = await this.orders.findOneAndUpdate(
       { _id: id, status: from },
       { $set: { status: to, ...extra }, $push: { history: { status: to, at: new Date(), ...(by ? { by } : {}) } } },
       { returnDocument: 'after' },
     );
-    if (o) {
+    if (o && !quiet) {
       const e: OrderStatusChangedEvent = { orderId: o.id, number: o.number, userId: String(o.userId), status: to };
       this.events.emit(DomainEvents.OrderStatusChanged, e);
     }

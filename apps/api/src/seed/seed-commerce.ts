@@ -30,6 +30,16 @@ const PRODUCTS = [
     description: 'طناب بلبرینگی با دسته فوم، قابل تنظیم.' },
 ];
 
+/** Products of the seeded seller (09120000028, «ورزش‌سرای پارس»). */
+const SELLER_PRODUCTS = [
+  { slug: 'pars-boxing-gloves', title: 'دستکش بوکس چرمی ۱۲ اونس', category: 'تجهیزات حفاظتی', price: 1_450_000, stock: 12,
+    description: 'دستکش چرم طبیعی با لایهٔ فوم سه‌گانه.' },
+  { slug: 'pars-shin-guard', title: 'ساق‌بند ووشو', category: 'تجهیزات حفاظتی', price: 560_000, stock: 20,
+    description: 'ساق‌بند پارچه‌ای با پد فشرده، سایز S تا XL.' },
+  { slug: 'pars-gym-bag', title: 'ساک ورزشی', category: 'لوازم جانبی', price: 780_000, stock: 9,
+    description: 'ساک ضدآب با جای کفش جداگانه.' },
+];
+
 const POSTS = [
   { slug: 'taekwondo-basics', title: 'پنج تمرین پایه برای شروع تکواندو', category: 'آموزشی', tags: ['تکواندو', 'مبتدی'],
     excerpt: 'اگر تازه تکواندو را شروع کرده‌اید، این پنج تمرین را هر هفته انجام دهید.',
@@ -76,6 +86,14 @@ export async function seedCommerce(app: INestApplicationContext) {
   for (const p of PRODUCTS) {
     if (await productModel.exists({ slug: p.slug })) continue;
     await products.create(superAdmin, { ...p, imageFileIds: [], active: true });
+  }
+
+  const seller = await users.findByMobile('09120000028');
+  if (seller?.roles.some((r) => r.role === 'seller' && r.status === 'approved')) {
+    for (const p of SELLER_PRODUCTS) {
+      if (await productModel.exists({ slug: p.slug })) continue;
+      await products.create(seller, { ...p, imageFileIds: [], active: true }, seller._id);
+    }
   }
 
   const postModel = app.get<Model<BlogPost>>(getModelToken(BlogPost.name));

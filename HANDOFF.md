@@ -28,6 +28,7 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 | Wallet, Zibal payments, withdrawals | Done; real Zibal adapter implemented, **never called live**. |
 | SMS (OTP, reminders) via Kavenegar | Done; real adapter implemented, **never called live**; reminders go through a durable Redis queue. |
 | Shop, blog, admin reports/users/settings | Done. |
+| Sellers («فروشنده») / marketplace | Done (p26): seller role and store, own products, orders split per seller, ship/cancel, buyer «دریافت کردم» or 10-day auto-settlement minus `sellerCommissionPercent`. |
 | Content pages (terms, privacy, FAQ, about) | Done; wording is a sensible draft, **not legal advice** — have it reviewed. |
 | Required-field marks | Done (red asterisk via CSS + `aria-required`). |
 | User-suggested sports | Done; published when the suggester's application is approved. |
@@ -44,8 +45,6 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 
 ## Not done / next candidates
 
-- **Store owners («فروشنده»)**: agreed with the product owner to do later — a seller role and a marketplace; today
-  the shop is run only by the super admin.
 - **A student / child without their own phone**: an account belongs to a person and a mobile; a parent and child
   sharing one phone need separate numbers today.
 - **Admin tool to resolve national-ID conflicts** (e.g. a typo bound by a coach, or duplicates the startup backfill

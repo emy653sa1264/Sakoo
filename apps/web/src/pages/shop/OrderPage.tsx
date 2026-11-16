@@ -1,14 +1,14 @@
 import { OrderStatusLabels, type OrderStatus } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Check, CreditCard, Loader2, PackageX, WalletCards } from 'lucide-react';
+import { Ban, Check, CreditCard, Loader2, PackageCheck, PackageX, WalletCards } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cancelOrder, commerceKeys, fetchOrder, fetchWallet, payOrder, type OrderDto } from '@/features/commerce/api';
+import { cancelOrder, commerceKeys, confirmPart, fetchOrder, fetchWallet, payOrder, type OrderDto, type OrderItemDto, type OrderPartDto } from '@/features/commerce/api';
 import { goToGateway } from '@/features/commerce/redirect';
-import { card, ORDER_META, OrderStatusBadge } from '@/features/commerce/ui';
+import { card, ORDER_META, OrderStatusBadge, PartStatusBadge, SEKO_STORE } from '@/features/commerce/ui';
 import { faDate, faMoney, faNum, faTime } from '@/lib/format';
 import { nameOf, useCities, useProvinces } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -66,7 +66,7 @@ export function OrderTimeline({ order }: { order: OrderDto }) {
   );
 }
 
-export function ShippingBlock({ order }: { order: OrderDto }) {
+export function ShippingBlock({ order }: { order: Pick<OrderDto, 'shipping'> }) {
   const provinces = useProvinces();
   const cities = useCities(order.shipping.provinceId);
   const place = [nameOf(provinces.data, order.shipping.provinceId), nameOf(cities.data, order.shipping.cityId)].filter(Boolean).join('، ');
@@ -138,6 +138,77 @@ function PendingActions({ order }: { order: OrderDto }) {
   );
 }
 
+function ItemRow({ i }: { i: OrderItemDto }) {
+  return (
+    <li className="flex items-center justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <div className="text-sm font-bold text-ink">{i.title}</div>
+        <div className="text-xs text-ink-2">
+          {faNum(i.qty)} × {faMoney(i.price)}
+        </div>
+      </div>
+      <span className="shrink-0 text-sm font-extrabold text-ink">{faMoney(i.lineTotal)}</span>
+    </li>
+  );
+}
+
+/** One seller's shipment of the order: its items, status, tracking code and «دریافت کردم» once shipped. */
+function PartSection({ order, part }: { order: OrderDto; part: OrderPartDto }) {
+  const qc = useQueryClient();
+  const name = part.store?.name ?? SEKO_STORE;
+  const confirm = useMutation({
+    mutationFn: () => confirmPart(order.id, part.key),
+    onSuccess: (o) => {
+      qc.setQueryData(commerceKeys.order(order.id), o);
+      qc.invalidateQueries({ queryKey: commerceKeys.orders });
+    },
+  });
+  const items = order.items.filter((i) => (i.sellerId ?? null) === part.sellerId);
+  return (
+    <section aria-label={`مرسولهٔ ${name}`} className="rounded-control border border-line p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {part.store ? (
+          <Link to={`/shop/store/${encodeURIComponent(part.store.slug)}`} className="text-sm font-extrabold text-ink hover:text-primary">
+            {name}
+          </Link>
+        ) : (
+          <span className="text-sm font-extrabold text-ink">{name}</span>
+        )}
+        <PartStatusBadge status={part.status} />
+      </div>
+      <ul className="divide-y divide-line">
+        {items.map((i) => (
+          <ItemRow key={i.productId} i={i} />
+        ))}
+      </ul>
+      {part.trackingCode && (
+        <p className="text-xs text-ink-2">
+          کد رهگیری: <bdi className="font-bold text-ink">{faNum(part.trackingCode)}</bdi>
+        </p>
+      )}
+      {part.status === 'cancelled' && (
+        <p className="mt-1 text-xs text-ink-2">
+          {faMoney(part.subtotal)} به کیف پول شما برگشت.{part.cancelReason ? ` دلیل: ${part.cancelReason}` : ''}
+        </p>
+      )}
+      {part.status === 'shipped' && (
+        <div className="mt-3">
+          <Button size="sm" onClick={() => confirm.mutate()} disabled={confirm.isPending}>
+            {confirm.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <PackageCheck data-icon="inline-start" aria-hidden="true" />}
+            دریافت کردم
+          </Button>
+          <p className="mt-1 text-xs text-ink-2">پس از دریافت مرسوله بزنید؛ اگر نزنید، ۱۰ روز پس از ارسال خودکار تحویل‌شده حساب می‌شود.</p>
+          {confirm.error && (
+            <p role="alert" className="mt-1 text-[13px] text-danger">
+              {(confirm.error as Error).message}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** /shop/orders/:id — order detail with timeline. */
 export default function OrderPage() {
   const { id = '' } = useParams();
@@ -171,19 +242,19 @@ export default function OrderPage() {
           <div className="mt-6 grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
             <section aria-label="اقلام سفارش" className={cn(card, 'p-5 sm:p-6')}>
               <h2 className="text-lg font-extrabold text-ink">اقلام</h2>
-              <ul className="mt-2 divide-y divide-line">
-                {o.items.map((i) => (
-                  <li key={i.productId} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-ink">{i.title}</div>
-                      <div className="text-xs text-ink-2">
-                        {faNum(i.qty)} × {faMoney(i.price)}
-                      </div>
-                    </div>
-                    <span className="shrink-0 text-sm font-extrabold text-ink">{faMoney(i.lineTotal)}</span>
-                  </li>
-                ))}
-              </ul>
+              {o.parts?.length ? (
+                <div className="mt-3 mb-3 space-y-3">
+                  {o.parts.map((p) => (
+                    <PartSection key={p.key} order={o} part={p} />
+                  ))}
+                </div>
+              ) : (
+                <ul className="mt-2 divide-y divide-line">
+                  {o.items.map((i) => (
+                    <ItemRow key={i.productId} i={i} />
+                  ))}
+                </ul>
+              )}
               <div className="flex items-center justify-between border-t border-line pt-3">
                 <span className="text-sm text-ink-2">جمع کل · {o.payWith === 'wallet' ? 'کیف پول' : 'درگاه بانکی'}</span>
                 <span className="text-lg font-black text-ink">{faMoney(o.total)}</span>

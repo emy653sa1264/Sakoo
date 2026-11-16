@@ -14,6 +14,7 @@ const page = (path: string, load: () => Promise<{ default: ComponentType }>): Ro
 export const commercePublicRoutes: RouteObject[] = [
   page('/shop', () => import('@/pages/shop/ShopPage')),
   page('/shop/cart', () => import('@/pages/shop/CartPage')),
+  page('/shop/store/:slug', () => import('@/pages/shop/StorePage')),
   page('/shop/:slug', () => import('@/pages/shop/ProductPage')),
   page('/blog', () => import('@/pages/blog/BlogPage')),
   page('/blog/:slug', () => import('@/pages/blog/PostPage')),

@@ -1,157 +1,44 @@
-import { normalizePersianText, OrderStatus, OrderStatusLabels, slugSchema } from '@seko/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Loader2, PackageOpen, Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { Field } from '@/components/auth/fields';
+import { OrderPartStatusLabels, OrderStatus, OrderStatusLabels, type OrderPartStatus } from '@seko/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, PackageOpen, Pencil, Plus, ReceiptText, Store, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Textarea } from '@/components/ui/textarea';
 import {
   adminCommerceKeys,
   adminCreateProduct,
   adminDeleteProduct,
   adminFetchOrders,
   adminFetchProducts,
+  adminFetchStores,
   adminSetOrderStatus,
+  adminSetStoreActive,
   adminUpdateProduct,
   type AdminOrderDto,
   type AdminProductDto,
-  type ProductInput,
+  type AdminStoreDto,
+  type OrderPartDto,
 } from '@/features/commerce/api';
-import { parseToman } from '@/features/commerce/money';
-import { MoneyInput } from '@/features/commerce/MoneyInput';
-import { OrderStatusBadge } from '@/features/commerce/ui';
+import { ProductDialog } from '@/features/commerce/ProductDialog';
+import { OrderStatusBadge, PartStatusBadge, SEKO_STORE } from '@/features/commerce/ui';
 import { faDate, faInt, faMoney, faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { OrderTimeline, ShippingBlock } from '@/pages/shop/OrderPage';
-import { ImagesField, Switch } from './ImagesField';
+import { Switch } from './ImagesField';
 import { AdminCard, AdminSearch, ConfirmDialog, errText, FilterSelect, LoadMore, TabBar, tableCls, Thumb, usePagedList, useTab } from './parts';
 
-/* ---------- product form ---------- */
+/* ---------- products ---------- */
 
-interface Draft {
-  title: string;
-  slug: string;
-  category: string;
-  price: number | null;
-  stock: string;
-  description: string;
-  active: boolean;
-  imageFileIds: string[];
-}
-const EMPTY: Draft = { title: '', slug: '', category: '', price: null, stock: '', description: '', active: true, imageFileIds: [] };
-const toDraft = (p: AdminProductDto): Draft => ({ ...p, price: p.price, stock: String(p.stock) });
+const useStores = () => useQuery({ queryKey: adminCommerceKeys.stores, queryFn: () => adminFetchStores() });
 
-type Errors = Partial<Record<keyof Draft | 'form', string>>;
-
-function toInput(d: Draft): { value?: ProductInput; errors: Errors } {
-  const errors: Errors = {};
-  const title = normalizePersianText(d.title).trim();
-  if (title.length < 2) errors.title = 'عنوان حداقل ۲ حرف است.';
-  const slug = slugSchema.safeParse(d.slug.trim());
-  if (!slug.success) errors.slug = 'نامک فقط شامل حروف، اعداد و خط تیره است.';
-  const category = normalizePersianText(d.category).trim();
-  if (!category) errors.category = 'دسته را وارد کنید.';
-  if (!d.price) errors.price = 'قیمت را وارد کنید.';
-  const stock = parseToman(d.stock);
-  if (stock === null) errors.stock = 'موجودی را به عدد وارد کنید.';
-  if (Object.keys(errors).length) return { errors };
-  return {
-    errors,
-    value: { title, slug: slug.data!, description: d.description.trim(), price: d.price!, category, imageFileIds: d.imageFileIds, stock: stock!, active: d.active },
-  };
-}
-
-/** Fields that differ from the saved product (PATCH body). */
-function diff(input: ProductInput, p: AdminProductDto): Partial<ProductInput> {
-  const out: Partial<ProductInput> = {};
-  for (const k of Object.keys(input) as (keyof ProductInput)[]) {
-    if (JSON.stringify(input[k]) !== JSON.stringify(p[k])) (out as Record<string, unknown>)[k] = input[k];
-  }
-  return out;
-}
-
-function ProductDialog({ product, open, onClose }: { product?: AdminProductDto; open: boolean; onClose: () => void }) {
-  const qc = useQueryClient();
-  const [d, setD] = useState<Draft>(product ? toDraft(product) : EMPTY);
-  const [errors, setErrors] = useState<Errors>({});
-  const save = useMutation({
-    mutationFn: (input: ProductInput) => (product ? adminUpdateProduct(product.id, diff(input, product)) : adminCreateProduct(input)),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin', 'shop', 'products'] });
-      qc.invalidateQueries({ queryKey: ['shop'] });
-      onClose();
-    },
-    onError: (e) => setErrors({ form: errText(e) }),
-  });
-  const set = (p: Partial<Draft>) => setD((cur) => ({ ...cur, ...p }));
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const { value, errors } = toInput(d);
-    setErrors(errors);
-    if (value) save.mutate(value);
-  };
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="text-lg font-extrabold text-ink">{product ? 'ویرایش محصول' : 'محصول جدید'}</DialogTitle>
-          <DialogDescription className="text-ink-2">قیمت به تومان؛ اعداد فارسی یا انگلیسی پذیرفته می‌شوند.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
-          <Field label="عنوان" required error={errors.title} className="sm:col-span-2">
-            {(p) => <Input {...p} className="h-11" maxLength={120} value={d.title} onChange={(e) => set({ title: e.target.value })} />}
-          </Field>
-          <Field label="نامک (آدرس)" required error={errors.slug} hint="مثال: black-belt">
-            {(p) => <Input {...p} className="h-11 text-end" dir="ltr" maxLength={120} value={d.slug} onChange={(e) => set({ slug: e.target.value })} />}
-          </Field>
-          <Field label="دسته" required error={errors.category}>
-            {(p) => <Input {...p} className="h-11" maxLength={40} value={d.category} onChange={(e) => set({ category: e.target.value })} />}
-          </Field>
-          <Field label="قیمت" required error={errors.price}>
-            {(p) => <MoneyInput {...p} className="h-11" value={d.price} onChange={(n) => set({ price: n })} />}
-          </Field>
-          <Field label="موجودی انبار" required error={errors.stock}>
-            {(p) => <Input {...p} className="h-11 text-end" dir="ltr" inputMode="numeric" maxLength={9} value={faNum(d.stock)} onChange={(e) => set({ stock: e.target.value })} />}
-          </Field>
-          <Field label="توضیحات" optional className="sm:col-span-2">
-            {(p) => <Textarea {...p} rows={4} maxLength={5000} value={d.description} onChange={(e) => set({ description: e.target.value })} />}
-          </Field>
-          <div className="space-y-2 sm:col-span-2">
-            <span className="block text-sm font-bold text-ink">تصاویر <span className="ms-1 text-xs font-normal text-ink-2">(اختیاری)</span></span>
-            <ImagesField value={d.imageFileIds} onChange={(ids) => set({ imageFileIds: ids })} />
-          </div>
-          <div className="flex items-center gap-3 sm:col-span-2">
-            <Switch checked={d.active} onChange={(v) => set({ active: v })} label="نمایش در فروشگاه" />
-            <span className="text-sm text-ink">نمایش در فروشگاه</span>
-          </div>
-          {errors.form && (
-            <p role="alert" className="text-[13px] text-danger sm:col-span-2">
-              {errors.form}
-            </p>
-          )}
-          <div className="flex justify-end gap-2 sm:col-span-2">
-            <Button type="button" variant="outline" onClick={onClose}>
-              انصراف
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending && <Loader2 className="animate-spin" aria-hidden="true" />}
-              ذخیرهٔ محصول
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function Products() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
-  const q = usePagedList(adminCommerceKeys.products(search), (page) => adminFetchProducts(search || undefined, page));
+  const [seller, setSeller] = useState('');
+  const stores = useStores();
+  const q = usePagedList(adminCommerceKeys.products(search, seller), (page) => adminFetchProducts(search || undefined, page, seller || undefined));
   const [editing, setEditing] = useState<AdminProductDto | 'new'>();
   const [deleting, setDeleting] = useState<AdminProductDto>();
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin', 'shop', 'products'] });
@@ -161,7 +48,15 @@ function Products() {
   return (
     <>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <AdminSearch label="جستجوی محصول" placeholder="نام محصول" value={search} onChange={setSearch} />
+        <div className="flex flex-wrap items-center gap-2">
+          <AdminSearch label="جستجوی محصول" placeholder="نام محصول" value={search} onChange={setSearch} />
+          <FilterSelect
+            label="فروشنده"
+            value={seller}
+            onChange={setSeller}
+            options={[{ v: 'seko', label: SEKO_STORE }, ...(stores.data?.items ?? []).map((s) => ({ v: s.ownerId, label: s.name }))]}
+          />
+        </div>
         <Button onClick={() => setEditing('new')}>
           <Plus aria-hidden="true" />
           محصول جدید
@@ -177,6 +72,7 @@ function Products() {
             <thead className="bg-surface">
               <tr>
                 <th>محصول</th>
+                <th>فروشنده</th>
                 <th>قیمت</th>
                 <th>موجودی</th>
                 <th>نمایش</th>
@@ -197,6 +93,7 @@ function Products() {
                       </div>
                     </div>
                   </td>
+                  <td className="text-ink-2">{p.seller?.name ?? SEKO_STORE}</td>
                   <td className="font-extrabold whitespace-nowrap text-ink">{faMoney(p.price)}</td>
                   <td className={cn('whitespace-nowrap', p.stock === 0 ? 'font-bold text-danger' : 'text-ink')}>{faInt(p.stock)} عدد</td>
                   <td>
@@ -219,7 +116,17 @@ function Products() {
         )}
         <LoadMore list={q} />
       </AdminCard>
-      {editing && <ProductDialog key={editing === 'new' ? 'new' : editing.id} open product={editing === 'new' ? undefined : editing} onClose={() => setEditing(undefined)} />}
+      {editing && (
+        <ProductDialog
+          key={editing === 'new' ? 'new' : editing.id}
+          open
+          product={editing === 'new' ? undefined : editing}
+          onClose={() => setEditing(undefined)}
+          create={adminCreateProduct}
+          update={adminUpdateProduct}
+          invalidate={[['admin', 'shop', 'products']]}
+        />
+      )}
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(undefined)}
@@ -237,7 +144,7 @@ function Products() {
 
 /* ---------- orders ---------- */
 
-/** Mirrors NEXT in apps/api/src/shop/orders.service.ts. */
+/** Order-level moves for orders without parts (unpaid ones: cancel only). */
 const NEXT: Record<OrderStatus, OrderStatus[]> = {
   pending_payment: ['cancelled'],
   paid: ['processing', 'cancelled'],
@@ -246,6 +153,90 @@ const NEXT: Record<OrderStatus, OrderStatus[]> = {
   delivered: [],
   cancelled: [],
 };
+/** Mirrors the part NEXT in apps/api/src/shop/orders.service.ts. */
+const PART_NEXT: Record<OrderPartStatus, OrderPartStatus[]> = {
+  paid: ['processing', 'shipped', 'cancelled'],
+  processing: ['shipped', 'cancelled'],
+  shipped: ['delivered'],
+  delivered: [],
+  cancelled: [],
+};
+/** Button text for moving a part to a status. */
+const MOVE_LABEL: Record<OrderPartStatus, string> = { ...OrderPartStatusLabels, processing: OrderStatusLabels.processing };
+
+/** One seller's (or SEKO's) part of a paid order, with the admin's moves for it (disputes included). */
+function PartBlock({ o, part }: { o: AdminOrderDto; part: OrderPartDto }) {
+  const qc = useQueryClient();
+  const [cancelling, setCancelling] = useState(false);
+  const name = part.store?.name ?? SEKO_STORE;
+  const m = useMutation({
+    mutationFn: (s: OrderPartStatus) => adminSetOrderStatus(o.id, s, part.sellerId ?? undefined),
+    onSuccess: () => {
+      setCancelling(false);
+      qc.invalidateQueries({ queryKey: ['admin', 'shop', 'orders'] });
+    },
+  });
+  const items = o.items.filter((i) => (i.sellerId ?? null) === part.sellerId);
+  const next = PART_NEXT[part.status];
+  return (
+    <div role="group" aria-label={`بخش ${name}`} className="rounded-control border border-line bg-white p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-extrabold text-ink">{name}</span>
+        <PartStatusBadge status={part.status} />
+      </div>
+      <ul className="mt-2 space-y-1 text-sm">
+        {items.map((i) => (
+          <li key={i.productId} className="flex justify-between gap-3">
+            <span className="text-ink">
+              {i.title} × {faNum(i.qty)}
+            </span>
+            <span className="font-bold text-ink">{faMoney(i.lineTotal)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2 space-y-1 text-xs text-ink-2">
+        {part.trackingCode && (
+          <p>
+            کد رهگیری: <bdi className="font-bold text-ink">{faNum(part.trackingCode)}</bdi>
+          </p>
+        )}
+        {part.cancelReason && <p>دلیل لغو: {part.cancelReason}</p>}
+        {part.payout !== undefined && part.payout !== null && (
+          <p>
+            تسویه با فروشنده: {faMoney(part.payout)} (کارمزد {faNum(String(part.commissionPercent ?? 0))}٪)
+          </p>
+        )}
+      </div>
+      {next.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {next
+            .filter((s) => s !== 'cancelled')
+            .map((s) => (
+              <Button key={s} size="sm" onClick={() => m.mutate(s)} disabled={m.isPending}>
+                {MOVE_LABEL[s]}
+              </Button>
+            ))}
+          {next.includes('cancelled') && (
+            <Button size="sm" variant="outline" className="text-danger" onClick={() => setCancelling(true)} disabled={m.isPending}>
+              لغو این بخش
+            </Button>
+          )}
+        </div>
+      )}
+      {m.error && <p className="mt-2 text-[13px] text-danger">{errText(m.error)}</p>}
+      <ConfirmDialog
+        open={cancelling}
+        onOpenChange={setCancelling}
+        title={`لغو بخش ${name} از سفارش ${faNum(o.number)}`}
+        description={`${faMoney(part.subtotal)} به کیف پول خریدار برمی‌گردد و موجودی این کالاها به انبار.`}
+        confirmLabel="لغو این بخش"
+        danger
+        busy={m.isPending}
+        onConfirm={() => m.mutate('cancelled')}
+      />
+    </div>
+  );
+}
 
 function OrderRow({ o }: { o: AdminOrderDto }) {
   const qc = useQueryClient();
@@ -258,7 +249,8 @@ function OrderRow({ o }: { o: AdminOrderDto }) {
       qc.invalidateQueries({ queryKey: ['admin', 'shop', 'orders'] });
     },
   });
-  const next = NEXT[o.status];
+  const parts = o.parts ?? [];
+  const next = parts.length ? [] : NEXT[o.status];
   return (
     <li>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-surface">
@@ -277,7 +269,7 @@ function OrderRow({ o }: { o: AdminOrderDto }) {
       {open && (
         <div className="grid gap-5 border-t border-line bg-surface/50 p-4 md:grid-cols-[1.2fr_1fr]">
           <div>
-            <ul className="space-y-1.5 text-sm">
+            <ul className={cn('space-y-1.5 text-sm', parts.length > 0 && 'hidden')}>
               {o.items.map((i) => (
                 <li key={i.productId} className="flex justify-between gap-3">
                   <span className="text-ink">
@@ -287,6 +279,13 @@ function OrderRow({ o }: { o: AdminOrderDto }) {
                 </li>
               ))}
             </ul>
+            {parts.length > 0 && (
+              <div className="mt-4 space-y-3">
+                {parts.map((p) => (
+                  <PartBlock key={p.key} o={o} part={p} />
+                ))}
+              </div>
+            )}
             <div className="mt-4">
               <ShippingBlock order={o} />
             </div>
@@ -349,7 +348,70 @@ function Orders() {
   );
 }
 
-const TABS = ['products', 'orders'] as const;
+/* ---------- stores ---------- */
+
+function Stores() {
+  const qc = useQueryClient();
+  const q = usePagedList(adminCommerceKeys.stores, (page) => adminFetchStores(page));
+  const toggle = useMutation({
+    mutationFn: (s: AdminStoreDto) => adminSetStoreActive(s.id, !s.active),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: adminCommerceKeys.stores });
+      qc.invalidateQueries({ queryKey: ['shop'] });
+    },
+  });
+  return (
+    <AdminCard>
+      {q.isLoading ? (
+        <Skeleton className="m-4 h-24" />
+      ) : !q.data?.items.length ? (
+        <EmptyState className="m-4" icon={Store} title="هنوز فروشگاهی نیست" description="با تأیید درخواست «فروشنده»، فروشگاه او ساخته می‌شود." />
+      ) : (
+        <table className={tableCls}>
+          <thead className="bg-surface">
+            <tr>
+              <th>فروشگاه</th>
+              <th>فروشنده</th>
+              <th>محصولات</th>
+              <th>فعال</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {q.data.items.map((s) => (
+              <tr key={s.id}>
+                <td className="max-md:w-full">
+                  <div className="flex items-center gap-3">
+                    <Thumb fileId={s.logoFileId} />
+                    <div className="min-w-0">
+                      <div className="font-bold text-ink">{s.name}</div>
+                      <div className="text-xs text-ink-2">{s.cityName}</div>
+                    </div>
+                  </div>
+                </td>
+                <td className="text-ink">
+                  <div>{s.owner?.name}</div>
+                  {s.owner && (
+                    <div className="text-xs text-ink-2" dir="ltr">
+                      {faNum(s.owner.mobile)}
+                    </div>
+                  )}
+                </td>
+                <td className="whitespace-nowrap text-ink">{faInt(s.productCount)}</td>
+                <td>
+                  <Switch checked={s.active} onChange={() => toggle.mutate(s)} label={`فعال بودن ${s.name}`} disabled={toggle.isPending} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {toggle.error && <p className="px-4 pb-3 text-[13px] text-danger">{errText(toggle.error)}</p>}
+      <LoadMore list={q} />
+    </AdminCard>
+  );
+}
+
+const TABS = ['products', 'orders', 'stores'] as const;
 
 /** /admin/shop — products CRUD and order management (Jp.txt «Shop Management»). */
 export default function ShopAdminPage() {
@@ -358,7 +420,7 @@ export default function ShopAdminPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[26px] leading-tight font-extrabold text-ink sm:text-h1">فروشگاه</h1>
-        <p className="mt-1 text-sm text-ink-2">محصولات، موجودی و پیگیری سفارش‌ها.</p>
+        <p className="mt-1 text-sm text-ink-2">محصولات، موجودی، سفارش‌ها و فروشگاه‌های فروشندگان.</p>
       </div>
       <TabBar
         label="بخش‌ها"
@@ -367,9 +429,10 @@ export default function ShopAdminPage() {
         tabs={[
           { v: 'products', label: 'محصولات' },
           { v: 'orders', label: 'سفارش‌ها' },
+          { v: 'stores', label: 'فروشگاه‌ها' },
         ]}
       />
-      {tab === 'products' ? <Products /> : <Orders />}
+      {tab === 'products' ? <Products /> : tab === 'orders' ? <Orders /> : <Stores />}
     </div>
   );
 }

@@ -26,6 +26,15 @@ describe('commerce seed', () => {
     expect(await t.mongo.collection('posts').countDocuments({ published: true })).toBeGreaterThanOrEqual(3);
   });
 
+  it('gives the approved seller persona three products of their own, once', async () => {
+    const seller = await createUser(t, '09120000028');
+    await t.mongo.collection('users').updateOne({ _id: seller._id }, { $push: { roles: { role: 'seller', status: 'approved' } } as never });
+    await seedCommerce(t.app);
+    await seedCommerce(t.app);
+    expect(await t.mongo.collection('products').countDocuments({ sellerId: seller._id })).toBe(3);
+    expect(await t.mongo.collection('products').countDocuments({ sellerId: { $exists: false } })).toBeGreaterThanOrEqual(6);
+  });
+
   it('skips wallet data when the personas are missing', async () => {
     await seedCommerce(t.app);
     expect(await t.mongo.collection('wallet_entries').countDocuments({})).toBe(0);

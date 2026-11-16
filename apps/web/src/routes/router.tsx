@@ -17,6 +17,7 @@ import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { clubAuthRoutes, clubPublicRoutes, SHARED_ROLE_PAGES } from '@/pages/clubs/routes';
 import { CLUB_MANAGER_PAGES } from '@/pages/club/pages';
 import { ORG_PAGES } from '@/pages/org/pages';
+import { SELLER_PAGES } from '@/pages/seller/pages';
 import { FullPageLoader, RedirectIfAuthed, RequireAuth, RequireRole } from './guards';
 import { commercePublicRoutes, commerceStandaloneRoutes, walletRolePage } from './commerce';
 
@@ -35,6 +36,7 @@ ROLE_PAGES.student = STUDENT_PAGES;
 ROLE_PAGES.parent = PARENT_PAGES;
 ROLE_PAGES.club_manager = CLUB_MANAGER_PAGES;
 ROLE_PAGES.legal_entity = ORG_PAGES;
+ROLE_PAGES.seller = SELLER_PAGES;
 // Notification centre for every role area (role pages may override it).
 for (const role of Object.keys(ROLE_BASE) as Role[]) ROLE_PAGES[role] = { notifications: NOTIFICATIONS_ELEMENT, ...ROLE_PAGES[role] };
 
@@ -59,7 +61,7 @@ function roleChildren(role: Role): RouteObject[] {
   return routes;
 }
 
-const DASHBOARD_ROLES = ['coach', 'student', 'parent', 'club_manager', 'legal_entity'] as const;
+const DASHBOARD_ROLES = ['coach', 'student', 'parent', 'club_manager', 'legal_entity', 'seller'] as const;
 for (const r of DASHBOARD_ROLES) ROLE_PAGES[r] = { ...walletRolePage(), ...ROLE_PAGES[r] };
 
 /** `/app` → the signed-in user's home area. */

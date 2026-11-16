@@ -53,7 +53,7 @@ export const stats: RegistrationStats = {
   avgReviewMinutes: 4,
   awaitingCorrection: 12,
   unreadableDocs: 8,
-  byRoleThisWeek: { student: 184, parent: 96, coach: 42, club_manager: 11, legal_entity: 3 },
+  byRoleThisWeek: { student: 184, parent: 96, coach: 42, club_manager: 11, seller: 0, legal_entity: 3 },
 };
 
 export const row = (over: Partial<RegistrationRow> = {}): RegistrationRow => ({

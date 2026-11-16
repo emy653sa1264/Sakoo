@@ -35,6 +35,14 @@ describe('RegistrationDetailPanel', () => {
     expect(screen.getByText('۰۹۱۲۰۰۰۰۰۰۱')).toBeInTheDocument();
   });
 
+  it('a seller application shows the store name and description', async () => {
+    const base = detail();
+    open([], detail({ role: 'seller', data: { ...base.data, storeName: 'ورزش‌سرای پارس', storeDescription: 'لوازم رزمی' }, disciplineNames: [] }));
+    expect(await screen.findByText(/درخواست نقش فروشنده/)).toBeInTheDocument();
+    expect(screen.getByText('ورزش‌سرای پارس')).toBeInTheDocument();
+    expect(screen.getByText('لوازم رزمی')).toBeInTheDocument();
+  });
+
   it('pages through the documents with an authenticated preview', async () => {
     const { fn } = open();
     const viewer = await screen.findByRole('region', { name: 'مدارک' });

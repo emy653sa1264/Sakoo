@@ -1,4 +1,4 @@
-import type { OrderStatus, PaymentPurpose, PaymentStatus, WalletEntryKind, WithdrawalStatus } from '@seko/shared';
+import type { OrderPartStatus, OrderStatus, PaymentPurpose, PaymentStatus, WalletEntryKind, WithdrawalStatus } from '@seko/shared';
 import { api } from '@/lib/api';
 
 /* ---------- DTOs (mirror apps/api to*Dto) ---------- */
@@ -62,10 +62,20 @@ export interface ProductDto {
   category: string;
   imageFileIds: string[];
   inStock: boolean;
+  /** Store selling it; null = SEKO's own shop. */
+  seller?: SellerRef | null;
+}
+export interface SellerRef {
+  name: string;
+  slug: string;
 }
 export interface AdminProductDto extends ProductDto {
   stock: number;
   active: boolean;
+  /** Switched off by the admin: the seller cannot switch it back on. */
+  adminDisabled?: boolean;
+  /** Store owner's user id (seller products only). */
+  sellerId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -81,10 +91,40 @@ export interface ShippingDto {
 
 export type PayWith = 'wallet' | 'gateway';
 
+export interface OrderItemDto {
+  productId: string;
+  title: string;
+  price: number;
+  qty: number;
+  lineTotal: number;
+  /** Absent = SEKO's own item. */
+  sellerId?: string;
+}
+
+/** One seller's share of a paid order (key = seller id, or `seko`). */
+export interface OrderPartDto {
+  key: string;
+  sellerId: string | null;
+  store: SellerRef | null;
+  subtotal: number;
+  status: OrderPartStatus;
+  trackingCode?: string;
+  cancelReason?: string;
+  shippedAt?: string;
+  deliveredAt?: string;
+  cancelledAt?: string;
+  /** Admin and seller views only. */
+  settledAt?: string;
+  payout?: number;
+  commissionPercent?: number;
+}
+
 export interface OrderDto {
   id: string;
   number: number;
-  items: { productId: string; title: string; price: number; qty: number; lineTotal: number }[];
+  items: OrderItemDto[];
+  /** Empty until paid. */
+  parts: OrderPartDto[];
   total: number;
   status: OrderStatus;
   payWith: PayWith;
@@ -152,6 +192,21 @@ export const fetchProducts = (q: { q?: string; category?: string; page?: number 
   api<Page<ProductDto> & { categories: string[] }>('/shop/products', { query: { ...q, limit: 48 } });
 export const fetchProduct = (slug: string) => api<ProductDto>(`/shop/products/${encodeURIComponent(slug)}`);
 
+export interface StoreDto {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  logoFileId?: string;
+  provinceId: string;
+  cityId: string;
+  cityName?: string;
+  active: boolean;
+  createdAt: string;
+}
+export const fetchStore = (slug: string) =>
+  api<Page<ProductDto> & { store: StoreDto }>(`/shop/stores/${encodeURIComponent(slug)}`, { query: { limit: 48 } });
+
 export interface OrderInput {
   items: { productId: string; qty: number }[];
   payWith: PayWith;
@@ -164,6 +219,9 @@ export const fetchOrder = (id: string) => api<OrderDto>(`/shop/orders/${encodeUR
 export const payOrder = (id: string, payWith: PayWith) =>
   api<OrderResult>(`/shop/orders/${encodeURIComponent(id)}/pay`, { method: 'POST', body: { payWith } });
 export const cancelOrder = (id: string) => api<OrderDto>(`/shop/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+/** «دریافت کردم» for one shipped part. */
+export const confirmPart = (id: string, key: string) =>
+  api<OrderDto>(`/shop/orders/${encodeURIComponent(id)}/parts/${encodeURIComponent(key)}/confirm`, { method: 'POST' });
 
 export const fetchPosts = (q: { q?: string; category?: string; page?: number }) =>
   api<Page<PostSummaryDto> & { categories: string[] }>('/blog/posts', { query: q });
@@ -187,7 +245,8 @@ export const adminCommerceKeys = {
   wallets: (q?: string, page = 1) => ['admin', 'wallets', q ?? '', page] as const,
   userLedger: (userId: string) => ['admin', 'wallets', 'ledger', userId] as const,
   ledger: (kind?: string, page = 1) => ['admin', 'wallet-transactions', kind ?? 'all', page] as const,
-  products: (q?: string) => ['admin', 'shop', 'products', q ?? ''] as const,
+  products: (q?: string, seller?: string) => ['admin', 'shop', 'products', q ?? '', seller ?? ''] as const,
+  stores: ['admin', 'shop', 'stores'] as const,
   orders: (status?: string) => ['admin', 'shop', 'orders', status ?? 'all'] as const,
   posts: (q?: string) => ['admin', 'blog', 'posts', q ?? ''] as const,
 };
@@ -221,8 +280,13 @@ export interface ProductInput {
   stock: number;
   active: boolean;
 }
-export const adminFetchProducts = (q?: string, page = 1) =>
-  api<Page<AdminProductDto>>('/admin/shop/products', { query: { q, page, limit: ADMIN_LIST_LIMIT } });
+/** `seller`: a store owner's id, or `seko` for SEKO's own products. */
+export const adminFetchProducts = (q?: string, page = 1, seller?: string) =>
+  api<Page<AdminProductDto>>('/admin/shop/products', { query: { q, page, limit: ADMIN_LIST_LIMIT, seller } });
+
+export type AdminStoreDto = StoreDto & { ownerId: string; owner?: UserSummary; productCount: number };
+export const adminFetchStores = (page = 1) => api<Page<AdminStoreDto>>('/admin/shop/stores', { query: { page, limit: ADMIN_LIST_LIMIT } });
+export const adminSetStoreActive = (id: string, active: boolean) => api<StoreDto>(`/admin/shop/stores/${id}`, { method: 'PATCH', body: { active } });
 export const adminCreateProduct = (body: ProductInput) => api<AdminProductDto>('/admin/shop/products', { method: 'POST', body });
 export const adminUpdateProduct = (id: string, body: Partial<ProductInput>) =>
   api<AdminProductDto>(`/admin/shop/products/${id}`, { method: 'PATCH', body });
@@ -230,8 +294,9 @@ export const adminDeleteProduct = (id: string) => api<void>(`/admin/shop/product
 
 export const adminFetchOrders = (status?: OrderStatus, page = 1) =>
   api<Page<AdminOrderDto>>('/admin/shop/orders', { query: { status, page, limit: ADMIN_LIST_LIMIT } });
-export const adminSetOrderStatus = (id: string, status: OrderStatus) =>
-  api<OrderDto>(`/admin/shop/orders/${id}/status`, { method: 'PATCH', body: { status } });
+/** Moves SEKO's part, or `sellerId`'s part, of a paid order; cancels an unpaid one. */
+export const adminSetOrderStatus = (id: string, status: OrderStatus, sellerId?: string) =>
+  api<OrderDto>(`/admin/shop/orders/${id}/status`, { method: 'PATCH', body: sellerId ? { status, sellerId } : { status } });
 
 export interface PostInput {
   title: string;

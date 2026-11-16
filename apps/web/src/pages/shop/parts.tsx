@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import type { ProductDto } from '@/features/commerce/api';
 import { cart, MAX_QTY, useCart } from '@/features/commerce/cart';
-import { StoredImage } from '@/features/commerce/ui';
+import { SEKO_STORE, StoredImage } from '@/features/commerce/ui';
 import { useAuth } from '@/lib/auth';
 import { faMoney, faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -63,6 +63,7 @@ export function ProductCard({ p }: { p: ProductDto }) {
         <span className="mt-2 block text-xs text-ink-2">{p.category}</span>
         <h3 className="mt-1 text-sm leading-6 font-bold text-ink group-hover:text-primary">{p.title}</h3>
       </Link>
+      <SellerLine seller={p.seller} className="mt-1" />
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
         <span className="text-sm font-extrabold whitespace-nowrap text-ink sm:text-base">{faMoney(p.price)}</span>
         <Button variant="outline" size="sm" className="h-9 px-3" disabled={!p.inStock} onClick={() => cart.add(p)} aria-label={`افزودن ${p.title} به سبد`}>
@@ -71,6 +72,16 @@ export function ProductCard({ p }: { p: ProductDto }) {
         </Button>
       </div>
     </article>
+  );
+}
+
+/** «فروشنده: <store>» linking to the store page; SEKO's own products say «فروشگاه سِکو». */
+export function SellerLine({ seller, className }: { seller?: ProductDto['seller']; className?: string }) {
+  if (!seller) return <span className={cn('block text-xs text-ink-2', className)}>{SEKO_STORE}</span>;
+  return (
+    <Link to={`/shop/store/${encodeURIComponent(seller.slug)}`} className={cn('block w-fit text-xs font-semibold text-primary hover:underline', className)}>
+      فروشنده: {seller.name}
+    </Link>
   );
 }
 

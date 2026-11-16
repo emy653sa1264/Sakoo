@@ -109,6 +109,8 @@ export interface PlatformSettings {
   tuitionDueDay: number;
   registrationOpen: Record<ApplicantRole, boolean>;
   supportPhone: string;
+  /** Whole percent SEKO keeps of each settled seller sale (0–50). */
+  sellerCommissionPercent: number;
   updatedAt?: string;
 }
 

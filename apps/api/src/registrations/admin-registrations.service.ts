@@ -11,6 +11,7 @@ import { FilesService } from '../files/files.service.js';
 import { toFileDto } from '../files/file.schema.js';
 import { ReferenceService } from '../reference/reference.service.js';
 import { AppException } from '../common/errors.js';
+import { StoresService } from '../shop/stores.service.js';
 import { tehranDate, tehranInstant } from '../training/tehran.js';
 
 /** Documents each role must provide (the "۲ از ۲" column on board 06). */
@@ -20,6 +21,7 @@ export const REQUIRED_DOCS: Record<ApplicantRole, ApplicationItemKey[]> = {
   club_manager: ['photo', 'license'],
   parent: [],
   legal_entity: ['photo', 'appointment'],
+  seller: ['photo'],
 };
 
 export interface AdminListQuery {
@@ -48,6 +50,7 @@ export class AdminRegistrationsService {
     private readonly users: UsersService,
     private readonly files: FilesService,
     private readonly ref: ReferenceService,
+    private readonly stores: StoresService,
   ) {}
 
   async list(query: AdminListQuery) {
@@ -128,7 +131,7 @@ export class AdminRegistrationsService {
       // Admin nav badge «برداشت‌ها» (read directly: the wallet module is not a dependency here).
       this.applications.db.collection('withdrawals').countDocuments({ status: 'pending' }),
     ]);
-    const byRoleThisWeek: Record<ApplicantRole, number> = { student: 0, parent: 0, coach: 0, club_manager: 0, legal_entity: 0 };
+    const byRoleThisWeek: Record<ApplicantRole, number> = { student: 0, parent: 0, coach: 0, club_manager: 0, legal_entity: 0, seller: 0 };
     byRole.forEach((r) => (byRoleThisWeek[r._id] = r.n));
     return {
       pending,
@@ -172,6 +175,7 @@ export class AdminRegistrationsService {
         await this.approveCoachRole(app);
         await this.files.publishPhotos([String((app.data as Record<string, unknown>).photoFileId)]);
       } else {
+        if (app.role === 'seller') await this.createStore(app);
         await this.users.addOrUpdateRole(app.userId, { role: app.role, status: 'approved', applicationId: app._id });
       }
       // Sports the applicant suggested become public once their application is approved.
@@ -269,6 +273,21 @@ export class AdminRegistrationsService {
       }
       throw e;
     }
+  }
+
+  /** An approved seller gets their store; the application photo becomes its (public) logo. */
+  private async createStore(app: ApplicationDocument) {
+    const d = app.data as Record<string, unknown>;
+    const logo = typeof d.photoFileId === 'string' ? d.photoFileId : undefined;
+    if (logo) await this.files.publishPhotos([logo]);
+    await this.stores.createFor({
+      ownerId: app.userId,
+      name: String(d.storeName),
+      description: typeof d.storeDescription === 'string' ? d.storeDescription : '',
+      logoFileId: logo,
+      provinceId: String(d.provinceId),
+      cityId: String(d.cityId),
+    });
   }
 
   /** Writes the approved coach role with a fresh unique 4-digit code, retrying on a code collision. */

@@ -13,6 +13,8 @@ import { MoneyInput } from '@/features/commerce/MoneyInput';
 import { faDate, faNum, faTime, parseFaNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
+const SELLER_FEE_ERROR = 'کارمزد فروشندگان باید عدد صحیح بین ۰ و ۵۰ باشد.';
+
 /** Same limits as the API (`apps/api/src/settings/settings.module.ts`). */
 const schema = z.object({
   platformFeePercent: z.number({ error: 'کارمزد را وارد کنید.' }).min(0, 'کارمزد نمی‌تواند منفی باشد.').max(50, 'کارمزد حداکثر ۵۰٪ است.'),
@@ -23,6 +25,11 @@ const schema = z.object({
     .max(50_000_000, 'حداقل برداشت بیش از حد بزرگ است.'),
   tuitionDueDay: z.number({ error: 'روز سررسید را وارد کنید.' }).int('روز سررسید بین ۱ تا ۲۹ است.').min(1, 'روز سررسید بین ۱ تا ۲۹ است.').max(29, 'روز سررسید بین ۱ تا ۲۹ است.'),
   supportPhone: z.string().regex(/^(\d{8,13})?$/, 'شمارهٔ پشتیبانی معتبر نیست.'),
+  sellerCommissionPercent: z
+    .number({ error: 'کارمزد فروشندگان را وارد کنید.' })
+    .int(SELLER_FEE_ERROR)
+    .min(0, SELLER_FEE_ERROR)
+    .max(50, SELLER_FEE_ERROR),
 });
 type FieldKey = keyof z.infer<typeof schema>;
 
@@ -31,6 +38,7 @@ interface Form {
   withdrawalMin: number | null;
   day: string;
   phone: string;
+  sellerFee: string;
   open: Record<ApplicantRole, boolean>;
 }
 
@@ -46,6 +54,7 @@ const fromSettings = (s: PlatformSettings): Form => ({
   withdrawalMin: s.withdrawalMin,
   day: faNum(String(s.tuitionDueDay)),
   phone: s.supportPhone ? faNum(s.supportPhone) : '',
+  sellerFee: faNum(String(s.sellerCommissionPercent ?? 10)),
   open: { ...s.registrationOpen },
 });
 
@@ -116,6 +125,7 @@ export default function SettingsPage() {
       withdrawalMin: form.withdrawalMin ?? undefined,
       tuitionDueDay: toNumber(form.day),
       supportPhone: digitsOnly(form.phone),
+      sellerCommissionPercent: toNumber(form.sellerFee),
     };
     const r = schema.safeParse(input);
     if (!r.success) {
@@ -158,6 +168,16 @@ export default function SettingsPage() {
               </Field>
               <Field label="حداقل مبلغ برداشت" required hint="درخواست‌های برداشت کمتر از این مبلغ پذیرفته نمی‌شوند." error={errors.withdrawalMin}>
                 {(p) => <MoneyInput {...p} value={form.withdrawalMin} onChange={(v) => patch({ withdrawalMin: v })} />}
+              </Field>
+              <Field
+                label="کارمزد فروش فروشندگان (درصد)"
+                required
+                hint="از هر فروش فروشندگان هنگام تسویه کسر می‌شود؛ باقی‌مانده (گرد به پایین) به کیف پول فروشنده می‌رود."
+                error={errors.sellerCommissionPercent}
+              >
+                {(p) => (
+                  <Input {...p} inputMode="numeric" dir="ltr" className="h-12 text-end" value={form.sellerFee} onChange={(e) => patch({ sellerFee: e.target.value })} />
+                )}
               </Field>
               <Field label="روز سررسید شهریه" required hint="روز ماه شمسی (۱ تا ۲۹)؛ شهریهٔ پرداخت‌نشده پس از این روز معوق می‌شود." error={errors.tuitionDueDay}>
                 {(p) => (

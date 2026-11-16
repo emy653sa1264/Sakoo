@@ -128,6 +128,15 @@ const personas: Persona[] = [
     }),
   },
   {
+    // Approved seller: store «ورزش‌سرای پارس» with three products (seed-commerce).
+    mobile: '09120000028',
+    decide: 'approve',
+    input: (f) => ({
+      role: 'seller', ...base('حسین', 'پارسا', 410001100), photoFileId: f.photo, storeName: 'ورزش‌سرای پارس',
+      storeDescription: 'لوازم ورزش‌های رزمی با ارسال از شیراز.', provinceId: 'fars', cityId: 'fars-shiraz',
+    }),
+  },
+  {
     mobile: '09120000025',
     input: (f) => ({ role: 'student', ...base('کیان', 'مرادی', 410000600), photoFileId: f.photo, coachCode: '4218' }),
   },

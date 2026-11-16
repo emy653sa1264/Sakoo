@@ -10,7 +10,7 @@ import { cart } from '@/features/commerce/cart';
 import { StoredImage } from '@/features/commerce/ui';
 import { faMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { QtyStepper, WRAP } from './parts';
+import { QtyStepper, SellerLine, WRAP } from './parts';
 
 export const BackLink = ({ to, label }: { to: string; label: string }) => (
   <Link to={to} className="mb-2 flex w-fit items-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-primary">
@@ -66,6 +66,7 @@ export default function ProductPage() {
           <div>
             <span className="inline-flex rounded-pill bg-primary-50 px-3 py-1 text-xs font-bold text-primary">{p.category}</span>
             <h1 className="mt-3 text-[26px] leading-tight font-extrabold text-ink sm:text-h1">{p.title}</h1>
+            <SellerLine seller={p.seller} className="mt-2 text-sm" />
             <div className="mt-4 text-2xl font-black text-ink">{faMoney(p.price)}</div>
             <p className={cn('mt-2 text-sm font-semibold', p.inStock ? 'text-success' : 'text-danger')}>{p.inStock ? 'موجود در انبار' : 'فعلاً ناموجود'}</p>
             {p.description && <p className="mt-5 text-body whitespace-pre-line text-ink-2">{p.description}</p>}

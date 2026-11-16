@@ -4,10 +4,12 @@ export const Role = {
   ClubManager: 'club_manager',
   Parent: 'parent',
   LegalEntity: 'legal_entity',
+  /** Store owner selling in the SEKO marketplace. */
+  Seller: 'seller',
   SuperAdmin: 'super_admin',
 } as const;
 export type Role = (typeof Role)[keyof typeof Role];
-export const ApplicantRoles = ['coach', 'student', 'club_manager', 'parent', 'legal_entity'] as const;
+export const ApplicantRoles = ['coach', 'student', 'club_manager', 'parent', 'legal_entity', 'seller'] as const;
 export type ApplicantRole = (typeof ApplicantRoles)[number];
 
 export const RegistrationStatus = {
@@ -39,5 +41,6 @@ export const RoleLabels: Record<Role, string> = {
   club_manager: 'مدیر باشگاه',
   parent: 'والدین',
   legal_entity: 'اشخاص حقوقی',
+  seller: 'فروشنده',
   super_admin: 'مدیر کل',
 };

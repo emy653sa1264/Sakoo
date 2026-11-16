@@ -4,12 +4,13 @@ import {
   CoachApplication,
   LegalEntityApplication,
   ParentApplication,
+  SellerApplication,
   StudentApplication,
   toPersianDigits,
   type ApplicantRole,
   type ApplicationItemKey,
 } from '@seko/shared';
-import { Building2, ClipboardList, Heart, Network, User, type LucideIcon } from 'lucide-react';
+import { Building2, ClipboardList, Heart, Network, Store, User, type LucideIcon } from 'lucide-react';
 import type { z } from 'zod';
 
 /* ---------- roles & steps ---------- */
@@ -20,9 +21,10 @@ export const ROLE_INFO: Record<ApplicantRole, { title: string; desc: string; ico
   parent: { title: 'والدین', desc: 'پیگیری فرزند', icon: Heart },
   club_manager: { title: 'مدیر باشگاه', desc: 'مربیان، کلاس‌ها و درآمد', icon: Building2 },
   legal_entity: { title: 'اشخاص حقوقی', desc: 'هیئت، فدراسیون و سازمان', icon: Network },
+  seller: { title: 'فروشنده', desc: 'فروش لوازم ورزشی در فروشگاه سِکو', icon: Store },
 };
 /** Board 03 order. */
-export const ROLE_ORDER: ApplicantRole[] = ['coach', 'student', 'parent', 'club_manager', 'legal_entity'];
+export const ROLE_ORDER: ApplicantRole[] = ['coach', 'student', 'parent', 'club_manager', 'legal_entity', 'seller'];
 
 export type StepKey = 'role' | 'info' | 'docs' | 'coach' | 'review';
 export const STEP_LABEL: Record<StepKey, string> = {
@@ -39,7 +41,13 @@ export function stepsFor(role: ApplicantRole): StepKey[] {
 
 /* ---------- fields ---------- */
 
-export type FileField = 'photoFileId' | 'certificateFileId' | 'licenseFileId' | 'appointmentFileId' | 'nationalCardFileId';
+export type FileField =
+  | 'photoFileId'
+  | 'certificateFileId'
+  | 'licenseFileId'
+  | 'appointmentFileId'
+  | 'nationalCardFileId'
+  | 'businessLicenseFileId';
 export type TextField =
   | 'firstName'
   | 'lastName'
@@ -52,6 +60,8 @@ export type TextField =
   | 'disciplineId'
   | 'organizationName'
   | 'position'
+  | 'storeName'
+  | 'storeDescription'
   | 'coachCode';
 
 export interface DocSpec {
@@ -87,6 +97,8 @@ const NATIONAL_CARD: DocSpec = {
   optional: true,
 };
 const doc = (field: FileField, item: ApplicationItemKey, title: string): DocSpec => ({ field, item, kind: 'document', title, hint: DOC_HINT, accept: DOC });
+/** A seller's photo is the store logo shown on the shop. */
+const LOGO: DocSpec = { ...PHOTO, title: 'لوگو یا عکس فروشگاه', hint: 'تصویر مربع و روشن · JPG یا PNG' };
 
 export const DOCS: Record<ApplicantRole, DocSpec[]> = {
   coach: [PHOTO, doc('certificateFileId', 'certificate', 'گواهی مربیگری'), NATIONAL_CARD],
@@ -94,6 +106,7 @@ export const DOCS: Record<ApplicantRole, DocSpec[]> = {
   club_manager: [PHOTO, doc('licenseFileId', 'license', 'مجوز باشگاه'), NATIONAL_CARD],
   parent: [NATIONAL_CARD],
   legal_entity: [PHOTO, doc('appointmentFileId', 'appointment', 'حکم انتصاب'), NATIONAL_CARD],
+  seller: [LOGO, { ...doc('businessLicenseFileId', 'businessLicense', 'جواز کسب'), optional: true }, NATIONAL_CARD],
 };
 
 /** Documents collected on a given step (the student's photo lives in the info step). */
@@ -110,7 +123,10 @@ export const INFO_FIELDS: Record<ApplicantRole, TextField[]> = {
   club_manager: ['firstName', 'lastName', 'nationalId', ...LOCATION],
   parent: ['firstName', 'lastName', 'nationalId', 'relation', 'studentName', 'disciplineId', ...LOCATION],
   legal_entity: ['firstName', 'lastName', 'nationalId', 'organizationName', 'position', ...LOCATION],
+  seller: ['firstName', 'lastName', 'nationalId', 'storeName', 'storeDescription', ...LOCATION],
 };
+/** Info fields that may stay empty. */
+export const OPTIONAL_FIELDS = new Set<TextField>(['storeDescription']);
 
 export const FIELD_LABEL: Record<TextField, string> = {
   firstName: 'نام',
@@ -124,6 +140,8 @@ export const FIELD_LABEL: Record<TextField, string> = {
   disciplineId: 'رشتهٔ ورزشی فرزند',
   organizationName: 'نام سازمان',
   position: 'سمت',
+  storeName: 'نام فروشگاه',
+  storeDescription: 'معرفی فروشگاه',
   coachCode: 'کد مربی',
 };
 
@@ -139,6 +157,7 @@ export const ITEM_LABEL: Record<ApplicationItemKey, string> = {
   license: 'مجوز باشگاه',
   appointment: 'حکم انتصاب',
   nationalCard: 'کارت ملی',
+  businessLicense: 'جواز کسب',
 };
 
 /* ---------- draft ---------- */
@@ -161,12 +180,15 @@ export interface Draft extends Record<TextField, unknown> {
   disciplineId: string;
   organizationName: string;
   position: string;
+  storeName: string;
+  storeDescription: string;
   coachCode: string;
   photoFileId: string;
   certificateFileId: string;
   licenseFileId: string;
   appointmentFileId: string;
   nationalCardFileId: string;
+  businessLicenseFileId: string;
   termsAccepted: boolean;
   /** Display info for uploaded files (not sent). */
   files: Partial<Record<FileField, FileMeta>>;
@@ -189,12 +211,15 @@ export const emptyDraft = (role: ApplicantRole): Draft => ({
   disciplineId: '',
   organizationName: '',
   position: '',
+  storeName: '',
+  storeDescription: '',
   coachCode: '',
   photoFileId: '',
   certificateFileId: '',
   licenseFileId: '',
   appointmentFileId: '',
   nationalCardFileId: '',
+  businessLicenseFileId: '',
   termsAccepted: false,
   files: {},
 });
@@ -207,6 +232,7 @@ const SCHEMA: Record<ApplicantRole, z.ZodObject> = {
   club_manager: ClubManagerApplication,
   parent: ParentApplication,
   legal_entity: LegalEntityApplication,
+  seller: SellerApplication,
 };
 
 const SELECT_FIELDS = new Set<string>(['provinceId', 'cityId', 'relation', 'disciplineId']);
@@ -260,7 +286,7 @@ export function validateFields(role: ApplicantRole, fields: { name: string; opti
 
 export function validateStep(role: ApplicantRole, step: StepKey, draft: Draft): Record<string, string> {
   const fields: { name: string; optional?: boolean }[] = [];
-  if (step === 'info') fields.push(...INFO_FIELDS[role].map((name) => ({ name })));
+  if (step === 'info') fields.push(...INFO_FIELDS[role].map((name) => ({ name, optional: OPTIONAL_FIELDS.has(name) })));
   if (step === 'coach') fields.push({ name: 'coachCode' });
   if (step === 'review') fields.push({ name: 'termsAccepted' });
   fields.push(...docsInStep(role, step).map((d) => ({ name: d.field, optional: d.optional })));
@@ -272,7 +298,7 @@ export function buildPayload(draft: Draft): Record<string, unknown> {
   const { role } = draft;
   const out: Record<string, unknown> = { role, termsAccepted: draft.termsAccepted };
   const values = draft as unknown as Record<string, unknown>;
-  for (const f of INFO_FIELDS[role]) out[f] = values[f];
+  for (const f of INFO_FIELDS[role]) if (!(OPTIONAL_FIELDS.has(f) && !values[f])) out[f] = values[f];
   if (role === 'student') out.coachCode = draft.coachCode;
   for (const d of DOCS[role]) if (draft[d.field]) out[d.field] = draft[d.field];
   return out;

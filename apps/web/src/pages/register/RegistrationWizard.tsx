@@ -357,6 +357,8 @@ function ReviewStep({
         {fields.has('disciplineId') && <Row label="رشته">{sportName(draft.disciplineId)}</Row>}
         {fields.has('organizationName') && <Row label={FIELD_LABEL.organizationName}>{draft.organizationName}</Row>}
         {fields.has('position') && <Row label={FIELD_LABEL.position}>{draft.position}</Row>}
+        {fields.has('storeName') && <Row label={FIELD_LABEL.storeName}>{draft.storeName}</Row>}
+        {fields.has('storeDescription') && draft.storeDescription && <Row label={FIELD_LABEL.storeDescription}>{draft.storeDescription}</Row>}
         {fields.has('disciplines') && <Row label="رشته">{draft.disciplines.map((d) => sportName(d) || d).join('، ')}</Row>}
         {fields.has('provinceId') && (
           <Row label="محل">{[nameOf(provinces.data, draft.provinceId), nameOf(cities.data, draft.cityId)].filter(Boolean).join('، ')}</Row>
