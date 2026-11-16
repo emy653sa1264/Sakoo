@@ -15,6 +15,7 @@ import { RegistrationsService } from '../registrations/registrations.service.js'
 import { AdminRegistrationsService } from '../registrations/admin-registrations.service.js';
 import { Application } from '../registrations/application.schema.js';
 import { env } from '../config/env.js';
+import { seedClubs } from './clubs.seed.js';
 
 try {
   process.loadEnvFile();
@@ -148,6 +149,7 @@ async function main() {
   );
 
   console.log(`seed: ${created} personas created, ${pending.length} pending applications`);
+  console.log(await seedClubs(app, superAdmin));
   await app.close();
 }
 
