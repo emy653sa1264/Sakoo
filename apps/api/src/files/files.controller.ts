@@ -1,10 +1,28 @@
-import { Controller, Get, Module, Param, Post, Query, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import {
+  CallHandler,
+  Controller,
+  ExecutionContext,
+  Get,
+  Injectable,
+  Module,
+  NestInterceptor,
+  Param,
+  PayloadTooLargeException,
+  Post,
+  Query,
+  Res,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { memoryStorage } from 'multer';
+import { diskStorage, memoryStorage } from 'multer';
+import { tmpdir } from 'node:os';
 import { z } from 'zod';
-import { FilesService, MAX_VIDEO_BYTES } from './files.service.js';
+import { FilesService } from './files.service.js';
+import type { FileKind } from './file.schema.js';
 import { StoredFile, StoredFileSchema, toFileDto } from './file.schema.js';
 import { LocalStorageAdapter, STORAGE } from './storage.adapter.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -14,18 +32,45 @@ import { AppException } from '../common/errors.js';
 
 const KindQuery = z.object({ kind: z.enum(['photo', 'document', 'video']) });
 
+/** Multer receiver per kind: photos/documents are buffered with a 5 MB cap; videos stream to a temp file with their own cap. */
+const receivers = new Map<FileKind, NestInterceptor>(
+  (['photo', 'document', 'video'] as FileKind[]).map((kind) => {
+    const [fileSize] = FilesService.limitFor(kind);
+    const storage = kind === 'video' ? diskStorage({ destination: tmpdir() }) : memoryStorage();
+    const Receiver = FileInterceptor('file', { storage, limits: { fileSize, files: 1 } });
+    return [kind, new Receiver()];
+  }),
+);
+
+/** Validates ?kind= before reading the body, then cuts the body off at that kind's size limit while receiving. */
+@Injectable()
+export class KindUploadInterceptor implements NestInterceptor {
+  async intercept(ctx: ExecutionContext, next: CallHandler) {
+    const { kind } = parse(KindQuery, ctx.switchToHttp().getRequest().query);
+    try {
+      return await receivers.get(kind)!.intercept(ctx, next);
+    } catch (e) {
+      if (e instanceof PayloadTooLargeException) throw new AppException('FILE_TOO_LARGE', FilesService.limitFor(kind)[1], 413);
+      throw e;
+    }
+  }
+}
+
 @Controller('files')
 export class FilesController {
   constructor(private readonly files: FilesService) {}
 
   @Post()
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: MAX_VIDEO_BYTES, files: 1 } }))
+  @UseInterceptors(KindUploadInterceptor)
   async upload(@CurrentUser() user: UserDocument, @Query() query: unknown, @UploadedFile() file?: Express.Multer.File) {
     const { kind } = parse(KindQuery, query);
     if (!file) throw new AppException('FILE_REQUIRED', 'فایلی انتخاب نشده است.', 400);
     // multer decodes the filename as latin1; restore UTF-8 so Persian names survive.
     const name = Buffer.from(file.originalname, 'latin1').toString('utf8');
-    return toFileDto(await this.files.upload(user, kind, file.buffer, name));
+    const stored = file.path
+      ? await this.files.uploadFromDisk(user, kind, file.path, file.size, name)
+      : await this.files.upload(user, kind, file.buffer, name);
+    return toFileDto(stored);
   }
 
   @Get(':id')

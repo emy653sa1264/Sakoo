@@ -2,7 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types, isValidObjectId } from 'mongoose';
 import { randomUUID } from 'node:crypto';
-import { fileTypeFromBuffer } from 'file-type';
+import { rm } from 'node:fs/promises';
+import { fileTypeFromBuffer, fileTypeFromFile } from 'file-type';
 import { StoredFile, StoredFileDocument, FileKind } from './file.schema.js';
 import { STORAGE, StorageAdapter } from './storage.adapter.js';
 import { AppException } from '../common/errors.js';
@@ -39,23 +40,45 @@ export class FilesService {
     @Inject(STORAGE) private readonly storage: StorageAdapter,
   ) {}
 
+  /** Byte limit and message per kind; also used by the upload interceptor to cut oversized bodies off while receiving. */
+  static limitFor(kind: FileKind): [number, string] {
+    return LIMIT[kind];
+  }
+
   async upload(owner: UserDocument, kind: FileKind, buf: Buffer, originalName: string): Promise<StoredFileDocument> {
+    const mime = await this.check(kind, buf.length, await fileTypeFromBuffer(buf));
+    const key = this.keyFor(owner, mime);
+    await this.storage.put(key, buf, mime);
+    return this.record(owner, kind, mime, buf.length, originalName, key);
+  }
+
+  /** Same as upload, for a body multer already streamed to a temp file (videos). The temp file is always consumed. */
+  async uploadFromDisk(owner: UserDocument, kind: FileKind, path: string, size: number, originalName: string): Promise<StoredFileDocument> {
+    try {
+      const mime = await this.check(kind, size, await fileTypeFromFile(path));
+      const key = this.keyFor(owner, mime);
+      await this.storage.putFile(key, path, mime);
+      return await this.record(owner, kind, mime, size, originalName, key);
+    } finally {
+      await rm(path, { force: true });
+    }
+  }
+
+  private async check(kind: FileKind, size: number, detected: { mime: string } | undefined): Promise<string> {
     const [max, tooLarge] = LIMIT[kind];
-    if (buf.length > max) throw new AppException('FILE_TOO_LARGE', tooLarge, 413);
-    const detected = await fileTypeFromBuffer(buf);
+    if (size > max) throw new AppException('FILE_TOO_LARGE', tooLarge, 413);
     if (!detected || !ALLOWED[kind].includes(detected.mime)) {
       throw new AppException('UNSUPPORTED_FILE', `فرمت فایل باید ${ALLOWED_LABEL[kind]} باشد.`, 415);
     }
-    const key = `${owner.id}/${randomUUID()}.${EXT[detected.mime]}`;
-    await this.storage.put(key, buf, detected.mime);
-    return this.files.create({
-      ownerId: owner._id,
-      kind,
-      mime: detected.mime,
-      size: buf.length,
-      originalName: originalName.slice(0, 200),
-      key,
-    });
+    return detected.mime;
+  }
+
+  private keyFor(owner: UserDocument, mime: string) {
+    return `${owner.id}/${randomUUID()}.${EXT[mime]}`;
+  }
+
+  private record(owner: UserDocument, kind: FileKind, mime: string, size: number, originalName: string, key: string) {
+    return this.files.create({ ownerId: owner._id, kind, mime, size, originalName: originalName.slice(0, 200), key });
   }
 
   async findAccessible(id: string, user: UserDocument): Promise<StoredFileDocument> {
