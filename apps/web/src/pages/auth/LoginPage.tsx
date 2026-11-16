@@ -7,7 +7,11 @@ import { Button } from '@/components/ui/button';
 import { api, ApiError, type Me } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { faNum } from '@/lib/format';
-import { homePathFor, safeNext } from '@/lib/nav';
+import { homePathFor, ROLE_BASE, safeNext } from '@/lib/nav';
+import { ROLE_INFO } from '@/lib/registration';
+import { toast } from 'sonner';
+import type { ApplicantRole } from '@seko/shared';
+import { lastLoginRole, LoginRolePicker, rememberLoginRole } from './LoginRolePicker';
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : 'خطای غیرمنتظره‌ای رخ داد. دوباره تلاش کنید.');
 
@@ -39,8 +43,33 @@ export function LoginPage() {
   const [serverError, setServerError] = useState('');
   const [busy, setBusy] = useState(false);
   const countdown = useCountdown();
+  const [role, setRole] = useState<ApplicantRole>(lastLoginRole);
 
-  const done = (user: Me) => navigate(safeNext(params.get('next')) ?? homePathFor(user), { replace: true });
+  /** After sign-in: enter as the chosen role when the account has it; otherwise explain and go to the usual home. */
+  async function done(user: Me) {
+    rememberLoginRole(role);
+    const next = safeNext(params.get('next'));
+    const go = (path: string) => navigate(next ?? path, { replace: true });
+    const title = ROLE_INFO[role].title;
+    const entry = user.roles.find((r) => r.role === role);
+    if (entry?.status === 'approved') {
+      // Best effort: the role's pages work either way, so a failed switch must not block signing in.
+      if (user.activeRole !== role) await auth.setActiveRole(role).catch(() => undefined);
+      return go(ROLE_BASE[role]);
+    }
+    if (entry && entry.status !== 'rejected') {
+      toast(`درخواست نقش ${title} هنوز در حال بررسی است.`);
+      return go('/register/status');
+    }
+    const admin = user.roles.some((r) => r.role === 'super_admin' && r.status === 'approved');
+    if (!admin) {
+      toast(`حساب شما نقش ${title} ندارد.`, {
+        description: 'می‌توانید درخواست این نقش را ثبت کنید.',
+        action: { label: 'درخواست نقش', onClick: () => navigate(`/register?role=${role}`) },
+      });
+    }
+    return go(homePathFor(user));
+  }
 
   function switchMode(m: 'password' | 'otp') {
     setMode(m);
@@ -78,7 +107,7 @@ export function LoginPage() {
       if (!password) errs.password = 'رمز عبور را وارد کنید.';
       setErrors(errs);
       if (Object.keys(errs).length) return;
-      void run(async () => done(await auth.login(mobile!, password)));
+      void run(async () => void (await done(await auth.login(mobile!, password))));
       return;
     }
     if (!codeSentTo) {
@@ -91,7 +120,7 @@ export function LoginPage() {
       return;
     }
     setErrors({});
-    void run(async () => done(await auth.loginWithOtp(codeSentTo, code)));
+    void run(async () => void (await done(await auth.loginWithOtp(codeSentTo, code))));
   }
 
   const otpWaiting = mode === 'otp' && !!codeSentTo;
@@ -100,6 +129,7 @@ export function LoginPage() {
     <AuthShell>
       <WelcomeHero />
       <form noValidate onSubmit={onSubmit} className="mt-6 space-y-4">
+        <LoginRolePicker value={role} onChange={setRole} />
         <Field label="شمارهٔ موبایل" error={errors.mobile}>
           {(p) => (
             <MobileInput
