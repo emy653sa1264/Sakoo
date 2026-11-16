@@ -5,6 +5,7 @@ import { IS_PUBLIC } from './public.decorator.js';
 import { UsersService } from '../users/users.service.js';
 import { AppException } from '../common/errors.js';
 import { env } from '../config/env.js';
+import { accountSuspended } from './auth.service.js';
 
 const unauthorized = () => new AppException('UNAUTHORIZED', 'لطفاً دوباره وارد شوید.', 401);
 
@@ -25,15 +26,20 @@ export class JwtAuthGuard implements CanActivate {
       if (isPublic) return true;
       throw unauthorized();
     }
+    let suspended = false;
     try {
       const payload = await this.jwt.verifyAsync<{ sub: string }>(token, { secret: env().JWT_ACCESS_SECRET });
       const user = await this.users.findById(payload.sub);
       if (!user) throw unauthorized();
+      if (user.suspended) {
+        suspended = true;
+        throw accountSuspended();
+      }
       req.user = user;
       return true;
     } catch {
       if (isPublic) return true;
-      throw unauthorized();
+      throw suspended ? accountSuspended() : unauthorized();
     }
   }
 }

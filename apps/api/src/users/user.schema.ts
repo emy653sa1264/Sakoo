@@ -19,6 +19,12 @@ export class User {
   @Prop() lastName?: string;
   @Prop({ type: [RoleEntrySchema], default: [] }) roles: RoleEntry[];
   @Prop({ type: String }) activeRole?: Role;
+  /** Set by a super admin: the user cannot sign in, refresh or use an access token. */
+  @Prop({ default: false, index: true }) suspended?: boolean;
+  @Prop() suspendedAt?: Date;
+  @Prop() suspendReason?: string;
+  /** Last time tokens were issued (login, OTP login or refresh). */
+  @Prop() lastLoginAt?: Date;
   createdAt: Date;
 }
 export type UserDocument = HydratedDocument<User>;

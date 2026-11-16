@@ -34,6 +34,10 @@ export class UsersService {
     }
   }
 
+  async touchLogin(id: Types.ObjectId): Promise<void> {
+    await this.users.updateOne({ _id: id }, { $set: { lastLoginAt: new Date() } });
+  }
+
   private dummyHash?: Promise<string>;
 
   /** Same cost as a real verification; always false. */
