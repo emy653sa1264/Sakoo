@@ -1,0 +1,33 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { getConnectionToken } from '@nestjs/mongoose';
+import { Connection } from 'mongoose';
+import Redis from 'ioredis';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/main.config.js';
+import { REDIS } from '../src/common/redis.module.js';
+
+export interface TestApp {
+  app: INestApplication;
+  http: () => ReturnType<typeof request>;
+  mongo: Connection;
+  redis: Redis;
+  reset(): Promise<void>;
+  close(): Promise<void>;
+}
+
+export async function createTestApp(): Promise<TestApp> {
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const app = moduleRef.createNestApplication({ logger: ['error'] });
+  configureApp(app);
+  await app.init();
+  const mongo = app.get<Connection>(getConnectionToken());
+  const redis = app.get<Redis>(REDIS);
+  const http = () => request(app.getHttpServer());
+  const reset = async () => {
+    await Promise.all(Object.values(mongo.collections).map((c) => c.deleteMany({})));
+    await redis.flushdb();
+  };
+  return { app, http, mongo, redis, reset, close: () => app.close() };
+}
