@@ -53,6 +53,18 @@ describe('PaymentResultPage', () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: ['tuition'] });
   });
 
+  it('sends a club fee to the join step of the club named on the payment', async () => {
+    mockFetch({ 'GET /payments/p5': () => payment({ id: 'p5', purpose: 'club_fee', refId: 'm1', clubSlug: '180' }) });
+    at('paymentId=p5&status=paid&purpose=club_fee&club=180');
+    expect(await screen.findByRole('link', { name: 'ادامهٔ عضویت در کلوب' })).toHaveAttribute('href', '/professional-clubs/180/join');
+  });
+
+  it('an expired club fee goes back to the join step to pay again', async () => {
+    mockFetch({ 'GET /payments/p6': () => payment({ id: 'p6', purpose: 'club_fee', refId: 'm1', clubSlug: '180', status: 'expired' }) });
+    at('paymentId=p6&status=expired&purpose=club_fee&club=180');
+    expect(await screen.findByRole('link', { name: 'پرداخت دوباره' })).toHaveAttribute('href', '/professional-clubs/180/join');
+  });
+
   it('sends a paid club fee on to the video step via my clubs', async () => {
     mockFetch({ 'GET /payments/p4': () => payment({ id: 'p4', purpose: 'club_fee', refId: 'm1' }) });
     const { client } = at('paymentId=p4&status=paid&purpose=club_fee');

@@ -42,6 +42,8 @@ export interface PaymentDto {
   id: string;
   purpose: PaymentPurpose;
   refId?: string;
+  /** club_fee only: slug of the club being joined. */
+  clubSlug?: string;
   amount: number;
   status: PaymentStatus;
   gateway: string;
