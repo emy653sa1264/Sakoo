@@ -6,6 +6,7 @@ import { PublicLayout } from '@/layouts/PublicLayout';
 import { useAuth } from '@/lib/auth';
 import { homePathFor, NAV, NAV_FOOTER, ROLE_BASE } from '@/lib/nav';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { LandingPage } from '@/pages/public/LandingPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { FullPageLoader, RedirectIfAuthed, RequireAuth, RequireRole } from './guards';
 
@@ -58,7 +59,7 @@ export const routes: RouteObject[] = [
   {
     element: <PublicLayout />,
     children: [
-      publicPage('/', 'سِکو'),
+      { path: '/', element: <LandingPage /> },
       publicPage('/professional-clubs', 'کلوب حرفه‌ای‌ها'),
       publicPage('/shop', 'فروشگاه'),
       publicPage('/blog', 'بلاگ'),
@@ -67,11 +68,31 @@ export const routes: RouteObject[] = [
       publicPage('/faq', 'سؤالات متداول'),
       publicPage('/about', 'درباره ما'),
       publicPage('/verify-certificate', 'استعلام گواهی'),
+    ],
+  },
+  // Login and registration use the standalone AuthShell (board 03), not the site header; code-split.
+  {
+    element: <RedirectIfAuthed />,
+    children: [{ path: '/login', lazy: async () => ({ Component: (await import('@/pages/auth/LoginPage')).LoginPage }), HydrateFallback: FullPageLoader }],
+  },
+  {
+    path: '/register',
+    lazy: async () => ({ Component: (await import('@/pages/register/RegisterPage')).RegisterPage }),
+    HydrateFallback: FullPageLoader,
+  },
+  {
+    element: <RequireAuth />,
+    children: [
       {
-        element: <RedirectIfAuthed />,
-        children: [publicPage('/login', 'ورود'), publicPage('/register', 'ثبت‌نام')],
+        path: '/register/status',
+        lazy: async () => ({ Component: (await import('@/pages/register/RegistrationStatusPage')).RegistrationStatusPage }),
+        HydrateFallback: FullPageLoader,
       },
-      { element: <RequireAuth />, children: [publicPage('/register/status', 'وضعیت ثبت‌نام')] },
+      {
+        path: '/register/fix/:id',
+        lazy: async () => ({ Component: (await import('@/pages/register/RegistrationFixPage')).RegistrationFixPage }),
+        HydrateFallback: FullPageLoader,
+      },
     ],
   },
   {
