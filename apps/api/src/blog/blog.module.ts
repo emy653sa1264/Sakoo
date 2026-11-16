@@ -145,7 +145,7 @@ export class BlogService {
     if (opts.category) filter.category = normalizePersianText(opts.category);
     if (opts.tag) filter.tags = normalizePersianText(opts.tag);
     if (opts.q?.trim()) filter.title = { $regex: escapeRegex(normalizePersianText(opts.q)), $options: 'i' };
-    const sort = opts.publishedOnly ? { publishedAt: -1 as const, _id: -1 as const } : { updatedAt: -1 as const, _id: -1 as const };
+    const sort: Record<string, -1> = opts.publishedOnly ? { publishedAt: -1, _id: -1 } : { updatedAt: -1, _id: -1 };
     const [items, total] = await Promise.all([
       this.posts.find(filter).sort(sort).skip((opts.page - 1) * opts.limit).limit(opts.limit),
       this.posts.countDocuments(filter),
