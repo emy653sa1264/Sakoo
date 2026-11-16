@@ -10,6 +10,8 @@ import { LandingPage } from '@/pages/public/LandingPage';
 import { ADMIN_PAGES } from '@/pages/admin/pages';
 import { COACH_PAGES } from '@/pages/coach/pages';
 import { NOTIFICATIONS_ELEMENT } from '@/features/notifications/route';
+import { PARENT_PAGES } from '@/pages/parent/pages';
+import { STUDENT_PAGES } from '@/pages/student/pages';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { FullPageLoader, RedirectIfAuthed, RequireAuth, RequireRole } from './guards';
 
@@ -24,6 +26,8 @@ const CoachShell = lazy(() => import('@/pages/coach/CoachShell'));
 export const ROLE_PAGES: Partial<Record<Role, Record<string, RouteObject['element']>>> = {};
 ROLE_PAGES.super_admin = ADMIN_PAGES;
 ROLE_PAGES.coach = COACH_PAGES;
+ROLE_PAGES.student = STUDENT_PAGES;
+ROLE_PAGES.parent = PARENT_PAGES;
 // Notification centre for every role area (role pages may override it).
 for (const role of Object.keys(ROLE_BASE) as Role[]) ROLE_PAGES[role] = { notifications: NOTIFICATIONS_ELEMENT, ...ROLE_PAGES[role] };
 
