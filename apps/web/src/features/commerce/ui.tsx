@@ -79,9 +79,16 @@ const ART: { bg: string; fg: string; icon: LucideIcon }[] = [
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** Board 02 style tinted tile, used when a product/post has no viewable image. */
+const KEYWORD_ICON: [RegExp, LucideIcon][] = [
+  [/لباس|دوبوک|یونیفرم/, Shirt],
+  [/حفاظ|محافظ|هوگو/, Shield],
+  [/کمربند|مدال|گواهی/, Medal],
+  [/تمرین|میت|طناب|کفش/, Dumbbell],
+];
+
 export function ArtTile({ seed, className, children }: { seed: string; className?: string; children?: ReactNode }) {
   const a = ART[hash(seed) % ART.length];
-  const Icon = a.icon;
+  const Icon = KEYWORD_ICON.find(([re]) => re.test(seed))?.[1] ?? a.icon;
   return (
     <div className={cn('relative grid place-items-center overflow-hidden', a.bg, className)}>
       <Icon className={cn('size-12', a.fg)} strokeWidth={1.6} aria-hidden="true" />

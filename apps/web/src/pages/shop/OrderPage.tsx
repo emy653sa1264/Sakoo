@@ -87,8 +87,8 @@ export function ShippingBlock({ order }: { order: OrderDto }) {
       </div>
       <div>
         <dt className="text-xs text-ink-2">کد پستی</dt>
-        <dd className="text-ink" dir="ltr">
-          {faNum(order.shipping.postalCode)}
+        <dd className="text-ink">
+          <bdi>{faNum(order.shipping.postalCode)}</bdi>
         </dd>
       </div>
     </dl>

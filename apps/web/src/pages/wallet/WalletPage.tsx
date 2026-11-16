@@ -128,7 +128,7 @@ function LedgerRow({ e }: { e: WalletEntryDto }) {
         {credit ? <ArrowDownLeft className="size-4" aria-hidden="true" /> : <ArrowUpRight className="size-4" aria-hidden="true" />}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-bold text-ink">{e.description}</div>
+        <div className="truncate text-sm font-bold text-ink">{faNum(e.description)}</div>
         <div className="mt-0.5 text-xs text-ink-2">
           {WalletEntryKindLabels[e.kind]} · {faDate(e.createdAt)} · {faTime(e.createdAt)}
         </div>

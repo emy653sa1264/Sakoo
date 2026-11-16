@@ -112,7 +112,7 @@ function PostDialog({ post, onClose }: { post?: AdminPostDto; onClose: () => voi
             {(p) => <Textarea {...p} rows={2} maxLength={400} value={d.excerpt} onChange={(e) => set({ excerpt: e.target.value })} />}
           </Field>
           <Field label="متن مقاله (Markdown)" error={errors.body} className="sm:col-span-2">
-            {(p) => <Textarea {...p} rows={10} maxLength={100000} value={d.body} onChange={(e) => set({ body: e.target.value })} />}
+            {(p) => <Textarea {...p} rows={10} maxLength={100000} className="min-h-56" value={d.body} onChange={(e) => set({ body: e.target.value })} />}
           </Field>
           <div className="space-y-2">
             <span className="block text-sm font-bold text-ink">کاور</span>

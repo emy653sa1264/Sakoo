@@ -14,7 +14,7 @@ import { CategoryChips, SearchField } from '../shop/ShopPage';
 function PostCard({ p, wide }: { p: PostSummaryDto; wide?: boolean }) {
   return (
     <Link to={`/blog/${encodeURIComponent(p.slug)}`} className="group block">
-      <StoredImage fileId={p.coverFileId} seed={p.category + p.slug} alt="" className={cn('rounded-[20px]', wide ? 'aspect-[1.75] md:aspect-[2.1]' : 'aspect-[1.75]')}>
+      <StoredImage fileId={p.coverFileId} seed={p.category + p.slug} alt="" className="aspect-[1.75] rounded-[20px]">
         <span className="absolute top-3 end-3 z-10 rounded-pill bg-white px-2.5 py-0.5 text-xs font-bold text-primary">{p.category}</span>
       </StoredImage>
       <h2 className={cn('mt-4 leading-7 font-extrabold text-ink group-hover:text-primary', wide ? 'text-xl' : 'text-[17px]')}>{p.title}</h2>
@@ -61,10 +61,10 @@ export default function BlogPage() {
         <EmptyState className="mt-8 bg-white" icon={FileSearch} title="مطلبی پیدا نشد" description="دسته یا عبارت جستجو را تغییر دهید." />
       ) : (
         <>
-          <ul className="mt-8 grid gap-x-6 gap-y-10 md:grid-cols-3">
+          <ul className="mt-8 grid gap-x-6 gap-y-10 md:grid-cols-[1.3fr_1fr_1fr]">
             {items.map((p, i) => (
-              <li key={p.id} className={cn(i === 0 && page === 1 && 'md:col-span-2')}>
-                <PostCard p={p} wide={i === 0 && page === 1} />
+              <li key={p.id}>
+                <PostCard p={p} wide={i % 3 === 0} />
               </li>
             ))}
           </ul>

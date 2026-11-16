@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { QtyStepper, WRAP } from './parts';
 
 export const BackLink = ({ to, label }: { to: string; label: string }) => (
-  <Link to={to} className="mb-2 inline-flex items-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-primary">
+  <Link to={to} className="mb-2 flex w-fit items-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-primary">
     <ChevronRight className="size-4" aria-hidden="true" />
     {label}
   </Link>

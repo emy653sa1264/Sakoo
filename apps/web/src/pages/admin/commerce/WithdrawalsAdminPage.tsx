@@ -199,7 +199,7 @@ function EntryList({ items }: { items: (WalletEntryDto & { user?: UserSummary })
       {items.map((e) => (
         <li key={e.id} className="flex items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-bold text-ink">{e.description}</div>
+            <div className="truncate text-sm font-bold text-ink">{faNum(e.description)}</div>
             <div className="mt-0.5 text-xs text-ink-2">
               {e.user ? `${who(e.user)} · ` : ''}
               {WalletEntryKindLabels[e.kind]} · {faDate(e.createdAt)} · {faTime(e.createdAt)}

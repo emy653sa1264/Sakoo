@@ -39,9 +39,14 @@ export default function PostPage() {
         <>
           <span className="inline-flex rounded-pill bg-primary-50 px-3 py-1 text-xs font-bold text-primary">{p.category}</span>
           <h1 className="mt-3 text-[28px] leading-[1.45] font-extrabold text-ink sm:text-h1">{p.title}</h1>
-          <p className="mt-3 text-[13px] text-ink-2">
-            {p.publishedAt && `${faDate(p.publishedAt)} · `}
-            {faNum(readingMinutes(p.body))} دقیقه مطالعه
+          <p className="mt-3 flex flex-wrap gap-x-2 text-[13px] text-ink-2">
+            {p.publishedAt && (
+              <>
+                <bdi>{faDate(p.publishedAt)}</bdi>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            <bdi>{faNum(readingMinutes(p.body))} دقیقه مطالعه</bdi>
           </p>
           <StoredImage fileId={p.coverFileId} seed={p.category + p.slug} alt="" className="mt-6 aspect-[1.9] rounded-[24px]" />
           {p.excerpt && <p className="mt-6 text-lg leading-8 font-semibold text-ink">{p.excerpt}</p>}

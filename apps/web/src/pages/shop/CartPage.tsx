@@ -14,7 +14,7 @@ import { cart, useCart } from '@/features/commerce/cart';
 import { goToGateway } from '@/features/commerce/redirect';
 import { card, StoredImage } from '@/features/commerce/ui';
 import { displayName, useAuth } from '@/lib/auth';
-import { faMoney } from '@/lib/format';
+import { faMoney, faNum } from '@/lib/format';
 import { useCities, useProvinces } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { QtyStepper, ShopBar, WRAP } from './parts';
@@ -113,7 +113,7 @@ function Checkout({ total }: { total: number }) {
           {(p) => <Input {...p} className="h-12" maxLength={80} value={s.fullName} onChange={(e) => set({ fullName: e.target.value })} />}
         </Field>
         <Field label="موبایل گیرنده" error={errors.mobile}>
-          {(p) => <Input {...p} className="h-12 text-end" dir="ltr" type="tel" inputMode="tel" maxLength={14} value={s.mobile} onChange={(e) => set({ mobile: e.target.value })} />}
+          {(p) => <Input {...p} className="h-12 text-end" dir="ltr" type="tel" inputMode="tel" maxLength={14} value={faNum(s.mobile)} onChange={(e) => set({ mobile: e.target.value })} />}
         </Field>
         <Field label="استان" error={errors.provinceId}>
           {(p) => (
@@ -148,7 +148,7 @@ function Checkout({ total }: { total: number }) {
           {(p) => <Textarea {...p} rows={3} maxLength={300} value={s.address} onChange={(e) => set({ address: e.target.value })} />}
         </Field>
         <Field label="کد پستی" error={errors.postalCode}>
-          {(p) => <Input {...p} className="h-12 text-end" dir="ltr" inputMode="numeric" maxLength={12} value={s.postalCode} onChange={(e) => set({ postalCode: e.target.value })} />}
+          {(p) => <Input {...p} className="h-12 text-end" dir="ltr" inputMode="numeric" maxLength={12} value={faNum(s.postalCode)} onChange={(e) => set({ postalCode: e.target.value })} />}
         </Field>
       </div>
 
