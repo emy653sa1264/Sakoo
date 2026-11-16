@@ -1,4 +1,8 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { Redis } from 'ioredis';
+import { REDIS } from '../common/redis.module.js';
+import { rateLimitWait, tooManyRequests } from '../common/rate-limit.js';
 import { z } from 'zod';
 import {
   CertificateRevokeInput,
@@ -136,9 +140,15 @@ export class AdminProClubsController {
   }
 }
 
+/** Public verification lookups allowed per client IP per minute (certificate codes are sequential). */
+export const VERIFY_LIMIT_PER_MIN = 30;
+
 @Controller()
 export class CertificatesController {
-  constructor(private readonly certificates: CertificatesService) {}
+  constructor(
+    private readonly certificates: CertificatesService,
+    @Inject(REDIS) private readonly redis: Redis,
+  ) {}
 
   @Get('me/certificates')
   mine(@CurrentUser() user: UserDocument) {
@@ -153,7 +163,13 @@ export class CertificatesController {
   /** Public verification by certificate number or QR scan (no sign-in). Exposes no private data. */
   @Public()
   @Get('verify/:code')
-  verify(@Param('code') code: string) {
+  async verify(@Param('code') code: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // req.ip is the socket address (trust proxy is off), so X-Forwarded-For cannot dodge the limit.
+    const wait = await rateLimitWait(this.redis, `ratelimit:verify:${req.ip}`, VERIFY_LIMIT_PER_MIN, 60);
+    if (wait) {
+      res.setHeader('Retry-After', String(wait));
+      throw tooManyRequests();
+    }
     return this.certificates.verify(code);
   }
 }
