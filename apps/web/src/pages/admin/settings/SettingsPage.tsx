@@ -151,15 +151,15 @@ export default function SettingsPage() {
         <form onSubmit={submit} noValidate className="space-y-5">
           <div className="grid gap-5 lg:grid-cols-2">
             <Card title="مالی" icon={Wallet}>
-              <Field label="کارمزد پلتفرم (درصد)" hint="فعلاً فقط ذخیره می‌شود و از پرداخت‌ها کسر نمی‌شود." error={errors.platformFeePercent}>
+              <Field label="کارمزد پلتفرم (درصد)" required hint="فعلاً فقط ذخیره می‌شود و از پرداخت‌ها کسر نمی‌شود." error={errors.platformFeePercent}>
                 {(p) => (
                   <Input {...p} inputMode="decimal" dir="ltr" className="h-12 text-end" value={form.fee} onChange={(e) => patch({ fee: e.target.value })} />
                 )}
               </Field>
-              <Field label="حداقل مبلغ برداشت" hint="درخواست‌های برداشت کمتر از این مبلغ پذیرفته نمی‌شوند." error={errors.withdrawalMin}>
+              <Field label="حداقل مبلغ برداشت" required hint="درخواست‌های برداشت کمتر از این مبلغ پذیرفته نمی‌شوند." error={errors.withdrawalMin}>
                 {(p) => <MoneyInput {...p} value={form.withdrawalMin} onChange={(v) => patch({ withdrawalMin: v })} />}
               </Field>
-              <Field label="روز سررسید شهریه" hint="روز ماه شمسی (۱ تا ۲۹)؛ شهریهٔ پرداخت‌نشده پس از این روز معوق می‌شود." error={errors.tuitionDueDay}>
+              <Field label="روز سررسید شهریه" required hint="روز ماه شمسی (۱ تا ۲۹)؛ شهریهٔ پرداخت‌نشده پس از این روز معوق می‌شود." error={errors.tuitionDueDay}>
                 {(p) => (
                   <Input {...p} inputMode="numeric" dir="ltr" className="h-12 text-end" value={form.day} onChange={(e) => patch({ day: e.target.value })} />
                 )}

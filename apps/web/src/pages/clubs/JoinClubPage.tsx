@@ -84,7 +84,7 @@ function InfoStep({ club, m, onBack }: { club: ProClub; m?: Membership; onBack: 
             تلاش قبلی شما رد شد. با پرداخت و ویدیوی تازه دوباره شروع کنید.
           </p>
         )}
-        <Field label="رشتهٔ ورزشی" error={touched ? errors.discipline : undefined}>
+        <Field label="رشتهٔ ورزشی" required error={touched ? errors.discipline : undefined}>
           {(p) => (
             <select {...p} value={disciplineId} onChange={(e) => setDisciplineId(e.target.value)} className={selectClass}>
               <option value="">انتخاب کنید</option>
@@ -99,10 +99,10 @@ function InfoStep({ club, m, onBack }: { club: ProClub; m?: Membership; onBack: 
         {needsName ? (
           <>
             <p className="text-[13px] leading-6 text-ink-2">نام شما همان‌طور که اینجا می‌نویسید روی گواهی درج می‌شود.</p>
-            <Field label="نام" error={touched ? errors.first : undefined}>
+            <Field label="نام" required error={touched ? errors.first : undefined}>
               {(p) => <Input {...p} value={firstName} onChange={(e) => setFirst(e.target.value)} autoComplete="given-name" maxLength={80} />}
             </Field>
-            <Field label="نام خانوادگی" error={touched ? errors.last : undefined}>
+            <Field label="نام خانوادگی" required error={touched ? errors.last : undefined}>
               {(p) => <Input {...p} value={lastName} onChange={(e) => setLast(e.target.value)} autoComplete="family-name" maxLength={80} />}
             </Field>
           </>

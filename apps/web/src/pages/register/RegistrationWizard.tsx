@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { FormAlert } from '@/components/auth/fields';
+import { REQUIRED_LABEL } from '@/components/common/RequiredMark';
 import { Stepper } from '@/components/common/Stepper';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -372,9 +373,10 @@ function ReviewStep({
           checked={draft.termsAccepted}
           onCheckedChange={(v) => onTerms(v === true)}
           aria-invalid={error ? true : undefined}
+          aria-required
           className="mt-1 size-5"
         />
-        <label htmlFor="terms" className="text-sm leading-7 text-ink">
+        <label htmlFor="terms" className={cn('text-sm leading-7 text-ink', REQUIRED_LABEL)}>
           <Link to="/terms" target="_blank" className="font-bold text-primary">
             قوانین سایت
           </Link>{' '}

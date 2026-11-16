@@ -66,6 +66,8 @@ describe('RegistrationWizard — coach', () => {
     await u.click(screen.getByRole('button', { name: 'ادامه' }));
     expect(screen.getAllByText('این فیلد الزامی است.')).toHaveLength(3);
     expect(screen.getByText('حداقل یک رشته را انتخاب کنید.')).toBeInTheDocument();
+    expect(screen.getByLabelText('نام')).toHaveAttribute('aria-required', 'true');
+    expect(screen.getByLabelText('کد ملی')).toHaveAttribute('aria-required', 'true');
 
     await fillPerson(u);
     await u.click(await screen.findByRole('button', { name: 'تکواندو' }));
@@ -74,6 +76,9 @@ describe('RegistrationWizard — coach', () => {
     await pick(u, 'شهر', 'شیراز');
     await u.click(screen.getByRole('button', { name: 'ادامه' }));
 
+    // docs: required documents carry aria-required, the optional national card does not
+    expect(await screen.findByLabelText('عکس ۳×۴')).toHaveAttribute('aria-required', 'true');
+    expect(screen.getByLabelText('کارت ملی (اختیاری)')).not.toHaveAttribute('aria-required');
     // docs: gated until required files are uploaded
     expect(await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'قدم ۳ از ۴، مدارک')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'ادامه پس از اتمام بارگذاری' })).toBeDisabled();
@@ -87,6 +92,7 @@ describe('RegistrationWizard — coach', () => {
     expect(within(personal).getByText('علی رضایی')).toBeInTheDocument();
     expect(within(personal).getByText('تکواندو، ووشو')).toBeInTheDocument();
     expect(within(personal).getByText('فارس، شیراز')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /قوانین سایت/ })).toHaveAttribute('aria-required', 'true');
     await u.click(screen.getByRole('button', { name: 'ارسال برای بررسی' }));
     expect(screen.getByText('پذیرش قوانین الزامی است.')).toBeInTheDocument();
     await u.click(screen.getByRole('checkbox', { name: /قوانین سایت/ }));

@@ -32,7 +32,7 @@ describe('public and auth routes', () => {
   });
 
   it('/register shows account creation to visitors and the wizard to signed-in users', async () => {
-    renderAt('/register');
+    renderAt('/register?role=student');
     expect(await screen.findByRole('heading', { name: 'به سِکو خوش آمدید' })).toBeInTheDocument();
   });
 

@@ -2,6 +2,7 @@ import { toAsciiDigits, type ApplicantRole } from '@seko/shared';
 import { Check, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Field } from '@/components/auth/fields';
+import { REQUIRED_LABEL } from '@/components/common/RequiredMark';
 import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { Input } from '@/components/ui/input';
 import { faNum } from '@/lib/format';
@@ -25,7 +26,7 @@ export interface InfoFieldsProps {
 export function InfoFields({ role, draft, errors, onChange }: InfoFieldsProps) {
   const fields = new Set(INFO_FIELDS[role]);
   const text = (name: 'firstName' | 'lastName' | 'studentName' | 'organizationName' | 'position', autoComplete?: string) => (
-    <Field label={FIELD_LABEL[name]} error={errors[name]}>
+    <Field label={FIELD_LABEL[name]} required error={errors[name]}>
       {(p) => <Input {...p} autoComplete={autoComplete} value={draft[name]} onChange={(e) => onChange({ [name]: e.target.value })} />}
     </Field>
   );
@@ -36,7 +37,7 @@ export function InfoFields({ role, draft, errors, onChange }: InfoFieldsProps) {
         {text('firstName', 'given-name')}
         {text('lastName', 'family-name')}
       </div>
-      <Field label={FIELD_LABEL.nationalId} error={errors.nationalId}>
+      <Field label={FIELD_LABEL.nationalId} required error={errors.nationalId}>
         {(p) => (
           <Input
             {...p}
@@ -51,8 +52,8 @@ export function InfoFields({ role, draft, errors, onChange }: InfoFieldsProps) {
       </Field>
 
       {fields.has('relation') && (
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-bold text-ink">{FIELD_LABEL.relation}</legend>
+        <fieldset role="radiogroup" aria-required="true" className="space-y-2">
+          <legend className={cn('text-sm font-bold text-ink', REQUIRED_LABEL)}>{FIELD_LABEL.relation}</legend>
           <div className="grid grid-cols-2 gap-3">
             {(Object.keys(RELATION_LABEL) as (keyof typeof RELATION_LABEL)[]).map((r) => (
               <label
@@ -92,11 +93,12 @@ export function InfoFields({ role, draft, errors, onChange }: InfoFieldsProps) {
 function DisciplineSelect({ value, error, onChange }: { value: string; error?: string; onChange: (v: string) => void }) {
   const { data } = useDisciplines();
   return (
-    <Field label={FIELD_LABEL.disciplineId} error={error}>
+    <Field label={FIELD_LABEL.disciplineId} required error={error}>
       {(p) => (
         <SearchableSelect
           id={p.id}
           invalid={!!error}
+          required
           label={FIELD_LABEL.disciplineId}
           options={toOptions(data)}
           value={value || undefined}
@@ -121,7 +123,7 @@ function DisciplineChips({ value, error, onChange }: { value: string[]; error?: 
 
   return (
     <fieldset className="space-y-3">
-      <legend className="text-sm font-bold text-ink">
+      <legend className={cn('text-sm font-bold text-ink', REQUIRED_LABEL)}>
         {FIELD_LABEL.disciplines}
         <span className="ms-1 text-xs font-normal text-ink-2">(تا {faNum(MAX_DISCIPLINES)} رشته)</span>
       </legend>
@@ -177,11 +179,12 @@ function LocationFields({
   const cities = useCities(provinceId || undefined);
   return (
     <div className="grid grid-cols-2 gap-3">
-      <Field label={FIELD_LABEL.provinceId} error={errors.provinceId}>
+      <Field label={FIELD_LABEL.provinceId} required error={errors.provinceId}>
         {(p) => (
           <SearchableSelect
             id={p.id}
             invalid={!!errors.provinceId}
+            required
             label={FIELD_LABEL.provinceId}
             options={toOptions(provinces.data)}
             value={provinceId || undefined}
@@ -191,11 +194,12 @@ function LocationFields({
           />
         )}
       </Field>
-      <Field label={FIELD_LABEL.cityId} error={errors.cityId}>
+      <Field label={FIELD_LABEL.cityId} required error={errors.cityId}>
         {(p) => (
           <SearchableSelect
             id={p.id}
             invalid={!!errors.cityId}
+            required
             label={FIELD_LABEL.cityId}
             options={toOptions(cities.data)}
             value={cityId || undefined}
