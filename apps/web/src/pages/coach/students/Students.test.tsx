@@ -57,7 +57,7 @@ describe('StudentsPage — افزودن هنرجو', () => {
     const u = userEvent.setup();
     const fetch = mockFetch({
       'GET /coach/students': () => studentRows,
-      'POST /coach/students': () => apiError(409, 'STUDENT_ALREADY_REGISTERED', 'این شماره قبلاً به‌عنوان هنرجو ثبت شده است.'),
+      'POST /coach/students': () => apiError(409, 'HAS_ACCOUNT', 'این شماره در سِکو حساب دارد.'),
     });
     renderPage(<StudentsPage />, { path: '/coach/students', auth });
     await u.click(await screen.findByRole('button', { name: 'افزودن هنرجو' }));
@@ -71,7 +71,7 @@ describe('StudentsPage — افزودن هنرجو', () => {
     await u.type(within(dialog).getByLabelText('شمارهٔ موبایل هنرجو'), '09121600032');
     await u.type(within(dialog).getByLabelText('کد ملی'), '0084575948');
     await u.click(within(dialog).getByRole('button', { name: 'افزودن هنرجو' }));
-    expect(await within(dialog).findByText('این شماره قبلاً به‌عنوان هنرجو ثبت شده است.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('این شماره در سِکو حساب دارد.')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('شمارهٔ موبایل هنرجو')).toHaveAttribute('aria-invalid', 'true');
   });
 });

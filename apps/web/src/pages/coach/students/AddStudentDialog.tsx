@@ -13,7 +13,7 @@ type Key = 'firstName' | 'lastName' | 'mobile' | 'nationalId';
 const EMPTY: Record<Key, string> = { firstName: '', lastName: '', mobile: '', nationalId: '' };
 const SERVER_FIELD: Record<string, Key> = {
   ALREADY_YOUR_STUDENT: 'mobile',
-  STUDENT_ALREADY_REGISTERED: 'mobile',
+  HAS_ACCOUNT: 'mobile',
   CANNOT_ADD_SELF: 'mobile',
 };
 
@@ -71,7 +71,7 @@ export function AddStudentDialog({ open, onClose }: { open: boolean; onClose: ()
         <DialogHeader>
           <DialogTitle className="text-lg font-extrabold text-ink">افزودن هنرجو</DialogTitle>
           <DialogDescription className="text-ink-2">
-            هنرجو مستقیم به شاگردان شما اضافه می‌شود و پیامکی برای ورود به سِکو دریافت می‌کند.
+            برای هنرجویی که هنوز در سِکو حساب ندارد: مستقیم به شاگردان شما اضافه می‌شود و پیامک ورود دریافت می‌کند. اگر حساب دارد، خودش از «ثبت‌نام» با کد مربی شما درخواست می‌دهد.
           </DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={submit} className="space-y-4">

@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { randomInt } from 'node:crypto';
 import { type Model, Types } from 'mongoose';
 import { Redis } from 'ioredis';
-import { normalizePersianText, type CoachAddStudentInput } from '@seko/shared';
+import { normalizePersianText, toPersianDigits, type CoachAddStudentInput } from '@seko/shared';
 import { Application } from '../registrations/application.schema.js';
 import { User } from '../users/user.schema.js';
 import { UsersService } from '../users/users.service.js';
@@ -18,9 +18,10 @@ import { RosterService } from './roster.service.js';
 export const COACH_ADD_STUDENT_DAILY_LIMIT = 30;
 
 /**
- * A coach adds one of their own students. The coach is a verified professional and the record only links the student
- * to them, so it is approved at once (no admin review). New numbers get a password-less account and sign in with a
- * one-time code; an existing account (e.g. a parent) gains the student role. Anyone already a student is refused.
+ * A coach adds one of their own students by creating a NEW, password-less account linked to them and approved at once
+ * (the coach is a verified professional; the student signs in with a one-time code sent to that number).
+ * An existing account is never changed by a coach — not even to add a role — because its owner has not agreed and an
+ * admin may have rejected them before; the coach is told to ask that person to apply with the coach code instead.
  */
 @Injectable()
 export class CoachStudentsService {
@@ -37,24 +38,23 @@ export class CoachStudentsService {
     if (input.mobile === coach.mobile) {
       throw new AppException('CANNOT_ADD_SELF', 'نمی‌توانید شمارهٔ خودتان را به‌عنوان هنرجو ثبت کنید.', 409);
     }
-    let user = await this.users.findByMobile(input.mobile);
-    if (user) {
-      const app = await this.applications
-        .findOne({ userId: user._id, role: 'student', status: { $in: ['approved', 'pending', 'correction_required'] } })
-        .lean();
-      const mine = app?.status === 'approved' && String((app.data as { coachUserId?: unknown }).coachUserId) === String(coach._id);
-      if (mine) throw new AppException('ALREADY_YOUR_STUDENT', 'این هنرجو از قبل در فهرست شاگردان شماست.', 409);
-      if (app || user.roles.some((r) => r.role === 'student' && r.status !== 'rejected')) {
-        throw new AppException('STUDENT_ALREADY_REGISTERED', 'این شماره قبلاً به‌عنوان هنرجو ثبت شده است.', 409);
-      }
-    }
+    const existing = await this.users.findByMobile(input.mobile);
+    if (existing) throw await this.existingAccount(coach._id, existing._id);
     // Counted only for requests that would create a student (and send an SMS).
     if (await rateLimitWait(this.redis, `coach-add-student:${coach._id}`, COACH_ADD_STUDENT_DAILY_LIMIT, 86_400)) {
       throw tooManyRequests();
     }
-
-    const created = !user;
-    if (!user) user = await this.users.create({ mobile: input.mobile, firstName: input.firstName, lastName: input.lastName });
+    let user;
+    try {
+      user = await this.users.create({ mobile: input.mobile, firstName: input.firstName, lastName: input.lastName });
+    } catch (e) {
+      // Someone created this number in the meantime (another coach, or the person signing up): the unique mobile wins.
+      if (e instanceof AppException && e.code === 'MOBILE_TAKEN') {
+        const now = await this.users.findByMobile(input.mobile);
+        if (now) throw await this.existingAccount(coach._id, now._id);
+      }
+      throw e;
+    }
     const now = new Date();
     const name = `${input.firstName} ${input.lastName}`;
     const app = await this.createApplication({
@@ -77,12 +77,8 @@ export class CoachStudentsService {
       decidedAt: now,
       decidedBy: coach._id,
     });
-    await this.users.addOrUpdateRole(
-      user._id,
-      { role: 'student', status: 'approved', applicationId: app._id },
-      created ? {} : { firstName: user.firstName || input.firstName, lastName: user.lastName || input.lastName },
-    );
-    if (created) await this.userModel.updateOne({ _id: user._id }, { $set: { activeRole: 'student' } });
+    await this.users.addOrUpdateRole(user._id, { role: 'student', status: 'approved', applicationId: app._id });
+    await this.userModel.updateOne({ _id: user._id }, { $set: { activeRole: 'student' } });
 
     const coachName = (await this.roster.person(coach._id, 'coach')).name;
     await this.sms.enqueue([
@@ -91,7 +87,19 @@ export class CoachStudentsService {
         text: `سکو: ${coachName} شما را به‌عنوان هنرجو در سِکو ثبت کرد. برای ورود به ${env().WEB_ORIGIN}/login بروید و «ورود با رمز یکبار مصرف» را بزنید.`,
       },
     ]);
-    return { id: String(user._id), name, created };
+    return { id: String(user._id), name, created: true };
+  }
+
+  /** The refusal for a number that already has an account: already this coach's student, or «apply with my code». */
+  private async existingAccount(coachId: Types.ObjectId, userId: Types.ObjectId): Promise<AppException> {
+    const mine = await this.applications.exists({ userId, role: 'student', status: 'approved', 'data.coachUserId': coachId });
+    if (mine) return new AppException('ALREADY_YOUR_STUDENT', 'این هنرجو از قبل در فهرست شاگردان شماست.', 409);
+    const code = toPersianDigits((await this.roster.coachCode(coachId)) ?? '');
+    return new AppException(
+      'HAS_ACCOUNT',
+      `این شماره در سِکو حساب دارد. از هنرجو بخواهید از بخش «ثبت‌نام» نقش هنرجو را با کد مربی شما (${code}) درخواست کند.`,
+      409,
+    );
   }
 
   private async createApplication(doc: Partial<Application>) {

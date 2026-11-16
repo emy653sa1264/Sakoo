@@ -45,27 +45,31 @@ describe('coach adds own students (POST /coach/students)', () => {
     expect(texts[0][1]).toContain('علی رضایی');
   });
 
-  it('adds the student role to an existing account that has another role', async () => {
-    const parent = await makeParent(t, '09121600021');
-    const r = await add(body({ mobile: '09121600021' })).expect(201);
-    expect(r.body).toMatchObject({ id: parent.id, created: false });
-    expect((await roster()).map((s) => s.id)).toEqual([parent.id]);
-    const user = await t.mongo.collection('users').findOne({ _id: new Types.ObjectId(parent.id) });
-    expect(user?.roles.map((x: { role: string; status: string }) => `${x.role}:${x.status}`).sort()).toEqual(['parent:approved', 'student:approved']);
-  });
-
-  it('refuses a number that is already a student — of this coach or of another', async () => {
+  it('never changes an existing account: it asks the person to apply with the coach code instead (consent)', async () => {
     await makeStudent(t, '09121600031', coach.id);
     await makeStudent(t, '09121600032', other.id);
-    expect((await add(body({ mobile: '09121600031' })).expect(409)).body.code).toBe('ALREADY_YOUR_STUDENT');
-    expect((await add(body({ mobile: '09121600032' })).expect(409)).body.code).toBe('STUDENT_ALREADY_REGISTERED');
-    // A student application still waiting for review also counts.
-    const pending = await makeParent(t, '09121600033');
+    const parent = await makeParent(t, '09121600021');
+    // Rejected student applicant: an admin decision a coach must not override.
     await t.mongo.collection('applications').insertOne({
-      userId: new Types.ObjectId(pending.id), role: 'student', status: 'pending', open: true,
-      trackingCode: '99999', data: {}, searchName: 'x', items: [], history: [], submittedAt: new Date(),
+      userId: new Types.ObjectId(parent.id), role: 'student', status: 'rejected', open: false,
+      trackingCode: '99998', data: {}, searchName: 'x', items: [], history: [], submittedAt: new Date(),
     });
-    expect((await add(body({ mobile: '09121600033' })).expect(409)).body.code).toBe('STUDENT_ALREADY_REGISTERED');
+    expect((await add(body({ mobile: '09121600031' })).expect(409)).body.code).toBe('ALREADY_YOUR_STUDENT');
+    for (const mobile of ['09121600032', '09121600021']) {
+      const r = await add(body({ mobile })).expect(409);
+      expect(r.body.code).toBe('HAS_ACCOUNT');
+      expect(r.body.message).toContain('۴۲۱۸'); // the coach code to apply with
+    }
+    const before = await t.mongo.collection('users').findOne({ _id: new Types.ObjectId(parent.id) });
+    expect(before?.roles.map((x: { role: string }) => x.role)).toEqual(['parent']);
+    expect(await t.mongo.collection('applications').countDocuments({ userId: new Types.ObjectId(parent.id), status: 'approved', role: 'student' })).toBe(0);
+  });
+
+  it('two coaches adding the same new number at once create one account; the other gets HAS_ACCOUNT', async () => {
+    const [a, b2] = await Promise.all([add(body()), add(body(), other.token)]);
+    expect([a.status, b2.status].sort()).toEqual([201, 409]);
+    expect(await t.mongo.collection('users').countDocuments({ mobile: '09121600011' })).toBe(1);
+    expect(await t.mongo.collection('applications').countDocuments({ role: 'student', 'data.addedByCoach': true })).toBe(1);
   });
 
   it('validates the input and refuses the coach’s own number', async () => {
