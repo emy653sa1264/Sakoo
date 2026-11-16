@@ -11,6 +11,7 @@ import { SmsModule } from './sms/sms.provider.js';
 import { ReferenceModule } from './reference/reference.controller.js';
 import { FilesModule } from './files/files.controller.js';
 import { RegistrationsModule } from './registrations/registrations.module.js';
+import { WalletModule } from './wallet/wallet.module.js';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { RegistrationsModule } from './registrations/registrations.module.js';
     RegistrationsModule,
     UsersModule,
     AuthModule,
+    WalletModule,
   ],
   controllers: [HealthController, AdminPingController],
 })
