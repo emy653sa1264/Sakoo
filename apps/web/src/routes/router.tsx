@@ -10,6 +10,8 @@ import { LandingPage } from '@/pages/public/LandingPage';
 import { ADMIN_PAGES } from '@/pages/admin/pages';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { clubAuthRoutes, clubPublicRoutes, SHARED_ROLE_PAGES } from '@/pages/clubs/routes';
+import { CLUB_MANAGER_PAGES } from '@/pages/club/pages';
+import { ORG_PAGES } from '@/pages/org/pages';
 import { FullPageLoader, RedirectIfAuthed, RequireAuth, RequireRole } from './guards';
 
 // Admin code is split into its own chunk so regular users never download it.
@@ -21,6 +23,8 @@ const AdminShell = lazy(() => import('@/pages/admin/AdminShell'));
  */
 export const ROLE_PAGES: Partial<Record<Role, Record<string, RouteObject['element']>>> = {};
 ROLE_PAGES.super_admin = ADMIN_PAGES;
+ROLE_PAGES.club_manager = CLUB_MANAGER_PAGES;
+ROLE_PAGES.legal_entity = ORG_PAGES;
 
 /** Child routes for a role area: every NAV item under the base gets a route (real page or placeholder). */
 function roleChildren(role: Role): RouteObject[] {
