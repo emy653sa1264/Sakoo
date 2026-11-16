@@ -4,9 +4,9 @@ import { afterEach, vi } from 'vitest';
 
 afterEach(() => cleanup());
 
-// Lazy route chunks are transformed on first import; under a loaded machine that exceeds the 1s default.
-configure({ asyncUtilTimeout: 8000 });
-// Long multi-step flows (registration wizard) exceed 5s when the whole suite runs in parallel.
+// Lazy route chunks can take several seconds to transform when the whole suite runs in parallel.
+configure({ asyncUtilTimeout: 10_000 });
+// Long user-event flows (the registration wizard) exceed the 5 s default on a loaded machine.
 vi.setConfig({ testTimeout: 15_000 });
 
 // jsdom gaps used by radix / cmdk / layouts

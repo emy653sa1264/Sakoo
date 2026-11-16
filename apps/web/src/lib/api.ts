@@ -176,7 +176,9 @@ export async function api<T = unknown>(path: string, init: ApiInit = {}): Promis
 
 /* ---------- upload with progress ---------- */
 
-function xhrUpload(kind: 'photo' | 'document', file: File, onProgress?: (pct: number) => void) {
+export type UploadKind = 'photo' | 'document' | 'video';
+
+function xhrUpload(kind: UploadKind, file: File, onProgress?: (pct: number) => void) {
   return new Promise<{ status: number; body: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', buildUrl('/files', { kind }));
@@ -195,7 +197,7 @@ function xhrUpload(kind: 'photo' | 'document', file: File, onProgress?: (pct: nu
 
 /** Uploads a file to `POST /files?kind=` with progress (0–100). */
 export async function uploadFile(
-  kind: 'photo' | 'document',
+  kind: UploadKind,
   file: File,
   onProgress?: (pct: number) => void,
 ): Promise<StoredFileDto> {

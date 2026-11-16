@@ -13,6 +13,9 @@ import { NOTIFICATIONS_ELEMENT } from '@/features/notifications/route';
 import { PARENT_PAGES } from '@/pages/parent/pages';
 import { STUDENT_PAGES } from '@/pages/student/pages';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
+import { clubAuthRoutes, clubPublicRoutes, SHARED_ROLE_PAGES } from '@/pages/clubs/routes';
+import { CLUB_MANAGER_PAGES } from '@/pages/club/pages';
+import { ORG_PAGES } from '@/pages/org/pages';
 import { FullPageLoader, RedirectIfAuthed, RequireAuth, RequireRole } from './guards';
 import { commercePublicRoutes, commerceStandaloneRoutes, walletRolePage } from './commerce';
 
@@ -29,6 +32,8 @@ ROLE_PAGES.super_admin = ADMIN_PAGES;
 ROLE_PAGES.coach = COACH_PAGES;
 ROLE_PAGES.student = STUDENT_PAGES;
 ROLE_PAGES.parent = PARENT_PAGES;
+ROLE_PAGES.club_manager = CLUB_MANAGER_PAGES;
+ROLE_PAGES.legal_entity = ORG_PAGES;
 // Notification centre for every role area (role pages may override it).
 for (const role of Object.keys(ROLE_BASE) as Role[]) ROLE_PAGES[role] = { notifications: NOTIFICATIONS_ELEMENT, ...ROLE_PAGES[role] };
 
@@ -43,7 +48,7 @@ function roleChildren(role: Role): RouteObject[] {
     const rel = item.to.slice(base.length).replace(/^\//, '');
     if (seen.has(rel)) continue;
     seen.add(rel);
-    const element = pages[rel] ?? <PlaceholderPage title={item.label} />;
+    const element = pages[rel] ?? SHARED_ROLE_PAGES[rel] ?? <PlaceholderPage title={item.label} />;
     routes.push(rel ? { path: rel, element } : { index: true, element });
   }
   for (const [rel, element] of Object.entries(pages)) {
@@ -74,13 +79,12 @@ export const routes: RouteObject[] = [
     element: <PublicLayout />,
     children: [
       { path: '/', element: <LandingPage /> },
-      publicPage('/professional-clubs', 'کلوب حرفه‌ای‌ها'),
+      ...clubPublicRoutes,
       ...commercePublicRoutes,
       publicPage('/terms', 'قوانین سایت'),
       publicPage('/privacy', 'حریم خصوصی'),
       publicPage('/faq', 'سؤالات متداول'),
       publicPage('/about', 'درباره ما'),
-      publicPage('/verify-certificate', 'استعلام گواهی'),
     ],
   },
   // Login and registration use the standalone AuthShell (board 03), not the site header; code-split.
@@ -113,6 +117,7 @@ export const routes: RouteObject[] = [
     element: <RequireAuth />,
     children: [
       { path: '/app', element: <HomeRedirect /> },
+      ...clubAuthRoutes,
       ...DASHBOARD_ROLES.map(
         (role): RouteObject => ({
           path: ROLE_BASE[role],

@@ -6,9 +6,12 @@ const RegistrationsPage = lazy(() => import('./RegistrationsPage'));
 const WithdrawalsAdminPage = lazy(() => import('./commerce/WithdrawalsAdminPage'));
 const ShopAdminPage = lazy(() => import('./commerce/ShopAdminPage'));
 const BlogAdminPage = lazy(() => import('./commerce/BlogAdminPage'));
+const ClubReviewQueuePage = lazy(() => import('./clubs/ClubReviewQueuePage'));
+const ClubReviewPage = lazy(() => import('./clubs/ClubReviewPage'));
+const CertificatesAdminPage = lazy(() => import('./clubs/CertificatesAdminPage'));
 
 /**
- * Real admin pages keyed by path under /admin. Every other admin nav item (users, clubs, certificates,
+ * Real admin pages keyed by path under /admin. Every other admin nav item (users,
  * reports, settings) intentionally renders the «به‌زودی» PlaceholderPage.
  */
 export const ADMIN_PAGES: Record<string, ReactNode> = {
@@ -17,4 +20,7 @@ export const ADMIN_PAGES: Record<string, ReactNode> = {
   withdrawals: <WithdrawalsAdminPage />,
   shop: <ShopAdminPage />,
   blog: <BlogAdminPage />,
+  clubs: <ClubReviewQueuePage />,
+  'clubs/:id': <ClubReviewPage />,
+  certificates: <CertificatesAdminPage />,
 };

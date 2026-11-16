@@ -29,8 +29,8 @@ describe('admin routing', () => {
       expect.arrayContaining(['/admin/withdrawals', '/admin/clubs', '/admin/shop', '/admin/blog']),
     );
     mockApi(...adminRoutes());
-    renderRoutes(routes, '/admin/clubs');
-    expect(await screen.findByRole('heading', { level: 1, name: 'کلوب‌های حرفه‌ای' })).toBeInTheDocument();
+    renderRoutes(routes, '/admin/users');
+    expect(await screen.findByRole('heading', { level: 1, name: 'کاربران' })).toBeInTheDocument();
     expect(screen.getByText('این بخش به‌زودی آماده می‌شود')).toBeInTheDocument();
   });
 

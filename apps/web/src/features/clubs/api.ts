@@ -1,0 +1,77 @@
+import type { ClubStatus } from '@seko/shared';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import type {
+  Certificate,
+  Membership,
+  MembershipDetail,
+  MembershipList,
+  MembershipOrNone,
+  PaymentStart,
+  ProClub,
+  ReviewScores,
+  VerifyResult,
+} from './types';
+
+const enc = encodeURIComponent;
+const club = (slug: string) => `/professional-clubs/${enc(slug)}`;
+
+export const clubKeys = {
+  list: ['pro-clubs'] as const,
+  one: (slug: string) => ['pro-clubs', slug] as const,
+  membership: (slug: string) => ['pro-clubs', slug, 'membership'] as const,
+  myCertificates: ['certificates', 'mine'] as const,
+  certificate: (code: string) => ['certificates', code] as const,
+  verify: (code: string) => ['verify', code] as const,
+  adminList: (status: string, page: number) => ['admin', 'club-memberships', status, page] as const,
+  adminDetail: (id: string) => ['admin', 'club-memberships', 'detail', id] as const,
+  admin: ['admin', 'club-memberships'] as const,
+};
+
+/* ---------- public + member ---------- */
+
+export const fetchClubs = () => api<ProClub[]>('/professional-clubs');
+export const fetchClub = (slug: string) => api<ProClub>(club(slug));
+export const fetchMembership = (slug: string) => api<MembershipOrNone>(`${club(slug)}/membership`);
+
+export const joinClub = (slug: string, body: { disciplineId: string; firstName?: string; lastName?: string }) =>
+  api<Membership>(`${club(slug)}/membership`, { method: 'POST', body });
+
+export const startClubPayment = (slug: string) => api<PaymentStart>(`${club(slug)}/membership/payment`, { method: 'POST' });
+
+export const verifyClubPayment = (slug: string, trackId: string) =>
+  api<Membership>(`${club(slug)}/membership/payment/verify`, { method: 'POST', body: { trackId } });
+
+export const submitClubVideo = (slug: string, fileId: string) =>
+  api<Membership>(`${club(slug)}/membership/video`, { method: 'POST', body: { fileId } });
+
+export const fetchMyCertificates = () => api<Certificate[]>('/me/certificates');
+export const fetchCertificate = (code: string) => api<Certificate>(`/certificates/${enc(code)}`);
+/** Public; no sign-in. */
+export const verifyCertificate = (code: string) => api<VerifyResult>(`/verify/${enc(code)}`);
+
+export const useClubs = () => useQuery({ queryKey: clubKeys.list, queryFn: fetchClubs, staleTime: 60_000 });
+export const useClub = (slug: string) => useQuery({ queryKey: clubKeys.one(slug), queryFn: () => fetchClub(slug), staleTime: 60_000 });
+export const useMembership = (slug: string, enabled = true) =>
+  useQuery({ queryKey: clubKeys.membership(slug), queryFn: () => fetchMembership(slug), enabled });
+export const useMyCertificates = (enabled = true) =>
+  useQuery({ queryKey: clubKeys.myCertificates, queryFn: fetchMyCertificates, enabled });
+
+/* ---------- admin ---------- */
+
+export const ADMIN_PAGE_SIZE = 20;
+
+export const fetchAdminMemberships = (status: ClubStatus | undefined, page = 1, limit = ADMIN_PAGE_SIZE) =>
+  api<MembershipList>('/admin/club-memberships', { query: { status, page, limit } });
+
+export const fetchAdminMembership = (id: string) => api<MembershipDetail>(`/admin/club-memberships/${enc(id)}`);
+
+export const reviewMembership = (
+  id: string,
+  body: { decision: 'approve' | 'reject' | 'correction'; scores?: ReviewScores; feedback?: string },
+) => api<Membership>(`/admin/club-memberships/${enc(id)}/review`, { method: 'POST', body });
+
+export const issueCertificate = (id: string) => api<Certificate>(`/admin/club-memberships/${enc(id)}/certificate`, { method: 'POST' });
+
+export const revokeCertificate = (code: string, reason: string) =>
+  api<Certificate>(`/admin/certificates/${enc(code)}/revoke`, { method: 'POST', body: { reason } });
