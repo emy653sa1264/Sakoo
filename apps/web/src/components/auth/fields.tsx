@@ -1,13 +1,18 @@
 import { mobileSchema, toAsciiDigits } from '@seko/shared';
 import { AlertCircle, Eye, EyeOff, Smartphone } from 'lucide-react';
 import { useEffect, useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { REQUIRED_LABEL } from '@/components/common/RequiredMark';
 import { Input } from '@/components/ui/input';
 import { faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-/** Label + control + error/hint. The control receives `id`, `aria-invalid`, `aria-describedby` via render prop. */
+/**
+ * Label + control + error/hint. The control receives `id`, `aria-invalid`, `aria-required`, `aria-describedby` via
+ * render prop. `required` adds the red asterisk (see RequiredMark.tsx); `optional` adds «(اختیاری)».
+ */
 export function Field({
   label,
+  required,
   optional,
   hint,
   error,
@@ -15,21 +20,27 @@ export function Field({
   children,
 }: {
   label: ReactNode;
+  required?: boolean;
   optional?: boolean;
   hint?: ReactNode;
   error?: string;
   className?: string;
-  children: (p: { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode;
+  children: (p: { id: string; 'aria-invalid'?: true; 'aria-required'?: true; 'aria-describedby'?: string }) => ReactNode;
 }) {
   const id = useId();
   const msgId = `${id}-msg`;
   return (
     <div className={cn('space-y-2', className)}>
-      <label htmlFor={id} className="block text-sm font-bold text-ink">
+      <label htmlFor={id} className={cn('block text-sm font-bold text-ink', required && REQUIRED_LABEL)}>
         {label}
         {optional && <span className="ms-1 text-xs font-normal text-ink-2">(اختیاری)</span>}
       </label>
-      {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': error || hint ? msgId : undefined })}
+      {children({
+        id,
+        'aria-invalid': error ? true : undefined,
+        'aria-required': required ? true : undefined,
+        'aria-describedby': error || hint ? msgId : undefined,
+      })}
       {error ? (
         <p id={msgId} className="text-[13px] text-danger">
           {error}
