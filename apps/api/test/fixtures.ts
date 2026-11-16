@@ -24,3 +24,22 @@ export function pdf(): Buffer {
 export function fakePdf(): Buffer {
   return Buffer.from('MZ this is actually an executable pretending to be a pdf');
 }
+
+/** ISO-BMFF header with the given major brand ('isom' → mp4, 'qt  ' → mov), padded to `size`. */
+export function mp4(size = 4096, brand = 'isom'): Buffer {
+  const head = Buffer.alloc(32);
+  head.writeUInt32BE(32, 0);
+  head.write('ftyp', 4);
+  head.write(brand, 8);
+  head.write(brand, 16);
+  return Buffer.concat([head, Buffer.alloc(Math.max(0, size - head.length))]);
+}
+
+/** Minimal EBML header with DocType "webm". */
+export function webm(size = 4096): Buffer {
+  const head = Buffer.from([
+    0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0xf7, 0x81, 0x01, 0x42, 0xf2, 0x81, 0x04, 0x42, 0xf3, 0x81, 0x08,
+    0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d, 0x42, 0x87, 0x81, 0x04, 0x42, 0x85, 0x81, 0x02,
+  ]);
+  return Buffer.concat([head, Buffer.alloc(Math.max(0, size - head.length))]);
+}

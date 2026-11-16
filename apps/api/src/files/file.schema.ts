@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { type HydratedDocument, Types } from 'mongoose';
 
-export type FileKind = 'photo' | 'document';
+export type FileKind = 'photo' | 'document' | 'video';
 
 @Schema({ timestamps: true })
 export class StoredFile {
