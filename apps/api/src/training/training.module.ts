@@ -19,11 +19,17 @@ import { FamilyService } from './family.service.js';
 import { StudentController, ParentController } from './family.controller.js';
 import { CoachDashboardService } from './dashboard.service.js';
 import { CoachDashboardController } from './dashboard.controller.js';
+import { WalletEntry, WalletEntrySchema } from '../wallet/wallet.schema.js';
+import { TuitionPayment, TuitionPaymentSchema } from '../tuition/tuition.schema.js';
 
 /** Coaching domain: classes, sessions/attendance, programs, progress, badges, student & parent views. */
 @Module({
   imports: [
-    MongooseModule.forFeature([...TRAINING_MODELS, { name: Application.name, schema: ApplicationSchema }]),
+    MongooseModule.forFeature([...TRAINING_MODELS, { name: Application.name, schema: ApplicationSchema },
+      // read-only here: the coach dashboard's real tuition revenue / overdue fees
+      { name: WalletEntry.name, schema: WalletEntrySchema },
+      { name: TuitionPayment.name, schema: TuitionPaymentSchema },
+    ]),
     UsersModule,
     NotificationsModule,
   ],
