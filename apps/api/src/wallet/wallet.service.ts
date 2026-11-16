@@ -20,6 +20,8 @@ export interface TransferInput {
   debitKind: WalletEntryKind;
   creditKind: WalletEntryKind;
   description: string;
+  /** Payee's line; defaults to `description`. */
+  creditDescription?: string;
   idempotencyKey: string;
   ref?: { type: string; id: string };
 }
@@ -56,9 +58,12 @@ export class WalletService {
     if (oid(input.fromUserId).equals(oid(input.toUserId))) {
       throw new AppException('SAME_WALLET', 'پرداخت به کیف پول خودتان ممکن نیست.', 400);
     }
-    const common = { description: input.description, ref: input.ref };
-    const debit = await this.debit(input.fromUserId, input.amount, { ...common, kind: input.debitKind, idempotencyKey: `${input.idempotencyKey}:debit` });
-    const credit = await this.credit(input.toUserId, input.amount, { ...common, kind: input.creditKind, idempotencyKey: `${input.idempotencyKey}:credit` });
+    const debit = await this.debit(input.fromUserId, input.amount, {
+      kind: input.debitKind, description: input.description, ref: input.ref, idempotencyKey: `${input.idempotencyKey}:debit`,
+    });
+    const credit = await this.credit(input.toUserId, input.amount, {
+      kind: input.creditKind, description: input.creditDescription ?? input.description, ref: input.ref, idempotencyKey: `${input.idempotencyKey}:credit`,
+    });
     return { debit, credit };
   }
 

@@ -5,17 +5,23 @@ import { WalletService } from './wallet.service.js';
 import { WalletController } from './wallet.controller.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { PaymentsService } from '../payments/payments.service.js';
+import { Withdrawal, WithdrawalSchema } from './withdrawal.schema.js';
+import { WithdrawalsService } from './withdrawals.service.js';
+import { AdminWalletController } from './admin-wallet.controller.js';
+import { UsersModule } from '../users/users.module.js';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: WalletEntry.name, schema: WalletEntrySchema },
       { name: Wallet.name, schema: WalletSchema },
+      { name: Withdrawal.name, schema: WithdrawalSchema },
     ]),
     PaymentsModule,
+    UsersModule,
   ],
-  providers: [WalletService],
-  controllers: [WalletController],
+  providers: [WalletService, WithdrawalsService],
+  controllers: [WalletController, AdminWalletController],
   exports: [WalletService],
 })
 export class WalletModule implements OnModuleInit {
