@@ -40,6 +40,12 @@ describe('NotificationsPage', () => {
     expect(fetch.mock.calls.some(([u, i]) => String(u).includes('/notifications/a/read') && i?.method === 'POST')).toBe(true);
   });
 
+  it('shows Latin digits from older notifications in Persian', async () => {
+    mockFetch({ 'GET /notifications': () => ({ items: [n('t', { body: 'سارا محمدی — شهریهٔ آبان 1405' })], total: 1, unreadCount: 1 }) });
+    renderPage(<NotificationsPage />, { path: '/coach/notifications', auth });
+    expect(await screen.findByText('سارا محمدی — شهریهٔ آبان ۱۴۰۵')).toBeInTheDocument();
+  });
+
   it('maps role-neutral API links onto the current role area', async () => {
     const parent = fakeAuth({ user: me({ roles: [{ role: 'parent', status: 'approved' }], activeRole: 'parent' }) });
     mockFetch({
