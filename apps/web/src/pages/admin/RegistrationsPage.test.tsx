@@ -93,6 +93,20 @@ describe('RegistrationsPage — queue', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
+  it('moves on to the next application after a decision', async () => {
+    const fn = mockApi(
+      (u, i) => (i.method === 'POST' && u.pathname === '/api/v1/admin/registrations/a1/approve' ? json(200, { id: 'a1' }) : undefined),
+      ...adminRoutes(),
+    );
+    const { router } = page('/admin/registrations?id=a1');
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByRole('heading', { name: 'علی رضایی' });
+    for (const b of within(dialog).getAllByRole('button', { name: /^درست است/ })) await userEvent.click(b);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'تأیید' }));
+    await waitFor(() => expect(router.state.location.search).toContain('id=a2'));
+    expect(calls(fn, 'POST')).toHaveLength(1);
+  });
+
   it('exports every matching row as CSV', async () => {
     const fn = mockApi(...adminRoutes());
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});

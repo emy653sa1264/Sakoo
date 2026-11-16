@@ -83,7 +83,7 @@ export const detail = (over: Partial<RegistrationDetail> = {}): RegistrationDeta
   data: {
     firstName: 'علی',
     lastName: 'رضایی',
-    nationalId: '2280194763',
+    nationalId: '2280194767',
     photoFileId: 'f-photo',
     certificateFileId: 'f-cert',
   },
