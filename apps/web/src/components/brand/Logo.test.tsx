@@ -7,6 +7,11 @@ describe('Logo', () => {
     expect(screen.getByRole('img', { name: 'سِکو' })).toBeInTheDocument();
     expect(screen.getByText('سِکو')).toBeInTheDocument();
   });
+  it('puts the arc mark at the start, before the wordmark (boards 01/02/03/06)', () => {
+    render(<Logo />);
+    const root = screen.getByRole('img', { name: 'سِکو' });
+    expect(root.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+  });
   it('mark-only hides the wordmark', () => {
     render(<Logo markOnly />);
     expect(screen.queryByText('سِکو')).not.toBeInTheDocument();
