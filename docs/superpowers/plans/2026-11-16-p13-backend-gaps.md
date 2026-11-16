@@ -25,7 +25,7 @@ Tests: `TEST_MONGO_DB=seko_test_gaps TEST_REDIS_DB=12 pnpm --filter api test`.
    `wallet.withdrawal_decided`, `shop.order_status_changed`, `sportclub.coach_invited`. New NotificationType values in shared.
 4. **Verify rate limit.** Redis INCR + EXPIRE NX per IP: 30/min, then 429 TOO_MANY_REQUESTS.
 5. **Public files.** `@Public() GET /public/files/:id` → only `public:true` files; nosniff + `Cache-Control: public, max-age=86400`.
-6. **Expiry job.** `ExpiryService.run(now)` cancels shop orders pending_payment older than 30 min (restock) and marks pending
+6. **Expiry job.** `ExpiryJob.run(now)` (src/shop/expiry.job.ts) cancels shop orders pending_payment older than 30 min (restock) and marks pending
    payments older than 30 min `expired`. setInterval every 5 min, not started when NODE_ENV=test.
 7. **Phase-1 minors.** OTP hourly counter via MULTI INCR + EXPIRE NX; concurrent register with same signupToken → 409.
 
