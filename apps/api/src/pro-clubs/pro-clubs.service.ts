@@ -3,13 +3,17 @@ import { InjectModel } from '@nestjs/mongoose';
 import { type Model, isValidObjectId } from 'mongoose';
 import type { ProClubInput } from '@seko/shared';
 import { ProClub, ProClubDocument } from './pro-club.schema.js';
+import { Certificate } from './certificate.schema.js';
 import { AppException } from '../common/errors.js';
 
 export const clubNotFound = () => new AppException('CLUB_NOT_FOUND', 'کلوب یافت نشد.', 404);
 
 @Injectable()
 export class ProClubsService {
-  constructor(@InjectModel(ProClub.name) private readonly clubs: Model<ProClub>) {}
+  constructor(
+    @InjectModel(ProClub.name) private readonly clubs: Model<ProClub>,
+    @InjectModel(Certificate.name) private readonly certificates: Model<Certificate>,
+  ) {}
 
   listPublished(): Promise<ProClubDocument[]> {
     return this.clubs.find({ published: true }).sort({ createdAt: 1 }).exec();
@@ -36,8 +40,19 @@ export class ProClubsService {
     return this.clubs.create(input).catch(duplicate);
   }
 
+  /** Ids of clubs that issued at least one certificate; their certificate prefix can no longer change. */
+  async prefixLockedIds(): Promise<Set<string>> {
+    const ids = await this.certificates.distinct('clubId').exec();
+    return new Set(ids.map(String));
+  }
+
   async update(id: string, patch: Partial<ProClubInput>): Promise<ProClubDocument> {
     const club = await this.findById(id);
+    // Issued codes carry the old prefix and the public reads the prefix as the club's; changing it would split one
+    // club across two prefixes and free the old one for another club.
+    if (patch.certificatePrefix && patch.certificatePrefix !== club.certificatePrefix && (await this.certificates.exists({ clubId: club._id }))) {
+      throw new AppException('CERTIFICATE_PREFIX_LOCKED', 'این کلوب گواهی صادر کرده است؛ پیشوند گواهی دیگر قابل تغییر نیست.', 409);
+    }
     await this.assertUnique(patch, club.id);
     club.set(patch);
     return club.save().catch(duplicate);

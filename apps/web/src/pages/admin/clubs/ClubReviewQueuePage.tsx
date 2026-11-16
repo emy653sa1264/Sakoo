@@ -11,6 +11,7 @@ import { dayMonth } from '@/features/clubs/steps';
 import { faInt, faNum, faRelative } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Initials } from '../components/RegistrationQueue';
+import { ClubsAdminTabs } from './ClubsAdminTabs';
 
 export const QUEUE_TABS: { status: ClubStatus; label: string }[] = [
   { status: 'under_review', label: 'در صف داوری' },
@@ -48,6 +49,7 @@ export default function ClubReviewQueuePage() {
         <h1 className="text-[26px] leading-tight font-extrabold text-ink sm:text-h1">داوری ویدیوی کلوب‌ها</h1>
         <p className="mt-1 text-sm text-ink-2">زاویه، پایداری و اجرای بدون کمک را بسنجید؛ قدیمی‌ترین ارسال اول است.</p>
       </header>
+      <ClubsAdminTabs />
 
       <section className="rounded-card border border-line/70 bg-white shadow-card">
         <div role="tablist" aria-label="وضعیت عضویت" className="flex gap-1 overflow-x-auto border-b border-line px-3 sm:px-5">

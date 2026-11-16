@@ -8,6 +8,8 @@ const ShopAdminPage = lazy(() => import('./commerce/ShopAdminPage'));
 const BlogAdminPage = lazy(() => import('./commerce/BlogAdminPage'));
 const ClubReviewQueuePage = lazy(() => import('./clubs/ClubReviewQueuePage'));
 const ClubReviewPage = lazy(() => import('./clubs/ClubReviewPage'));
+const ClubsManagePage = lazy(() => import('./clubs/ClubsManagePage'));
+const ClubFormPage = lazy(() => import('./clubs/ClubFormPage'));
 const CertificatesAdminPage = lazy(() => import('./clubs/CertificatesAdminPage'));
 const UsersPage = lazy(() => import('./users/UsersPage'));
 const UserDetailPage = lazy(() => import('./users/UserDetailPage'));
@@ -23,6 +25,10 @@ export const ADMIN_PAGES: Record<string, ReactNode> = {
   blog: <BlogAdminPage />,
   clubs: <ClubReviewQueuePage />,
   'clubs/:id': <ClubReviewPage />,
+  // Static segments outrank `clubs/:id` in react-router's ranking, so these never reach the review page.
+  'clubs/manage': <ClubsManagePage />,
+  'clubs/manage/new': <ClubFormPage />,
+  'clubs/manage/:clubId': <ClubFormPage />,
   certificates: <CertificatesAdminPage />,
   users: <UsersPage />,
   'users/:id': <UserDetailPage />,

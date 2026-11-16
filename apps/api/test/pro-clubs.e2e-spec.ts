@@ -1,6 +1,6 @@
 import { createTestApp, TestApp } from './test-app.js';
 import { adminLogin, auth, newUser } from './helpers.js';
-import { CLUB_180, createProClub } from './club-helpers.js';
+import { CLUB_180, createProClub, memberUnderReview } from './club-helpers.js';
 
 describe('professional clubs catalog', () => {
   let t: TestApp;
@@ -44,6 +44,27 @@ describe('professional clubs catalog', () => {
     expect(a.body.code).toBe('CLUB_SLUG_TAKEN');
     const b = await t.http().post('/api/v1/admin/professional-clubs').set(auth(admin)).send({ ...CLUB_180, slug: 'other' }).expect(409);
     expect(b.body.code).toBe('CERTIFICATE_PREFIX_TAKEN');
+  });
+
+  it('the certificate prefix can change until the club issues a certificate, then it is locked', async () => {
+    const club = await createProClub(t, admin);
+    const url = `/api/v1/admin/professional-clubs/${club.id}`;
+    const fixed = await t.http().patch(url).set(auth(admin)).send({ certificatePrefix: 'SK-18' }).expect(200);
+    expect(fixed.body).toMatchObject({ certificatePrefix: 'SK-18', prefixLocked: false });
+
+    const user = await newUser(t, '09121111111');
+    const m = await memberUnderReview(t, user);
+    await t.http().post(`/api/v1/admin/club-memberships/${m.id}/review`).set(auth(admin)).send({ decision: 'approve' }).expect(200);
+    const cert = await t.http().post(`/api/v1/admin/club-memberships/${m.id}/certificate`).set(auth(admin)).expect(201);
+    expect(cert.body.code).toMatch(/^SK-18-\d{4}$/);
+
+    const all = await t.http().get('/api/v1/admin/professional-clubs').set(auth(admin)).expect(200);
+    expect(all.body[0]).toMatchObject({ id: club.id, prefixLocked: true });
+    const locked = await t.http().patch(url).set(auth(admin)).send({ certificatePrefix: 'SK-19' }).expect(409);
+    expect(locked.body.code).toBe('CERTIFICATE_PREFIX_LOCKED');
+    // Re-sending the same prefix and editing other fields still works.
+    const ok = await t.http().patch(url).set(auth(admin)).send({ certificatePrefix: 'SK-18', fee: 1000 }).expect(200);
+    expect(ok.body).toMatchObject({ certificatePrefix: 'SK-18', fee: 1000, prefixLocked: true });
   });
 
   it('invalid input → 400', async () => {
