@@ -21,16 +21,35 @@ export interface InfoFieldsProps {
   draft: Draft;
   errors: Record<string, string>;
   onChange: (patch: Partial<Draft>) => void;
+  /** Name and national id verified on an earlier role: shown read-only (still readable and focusable). */
+  identityLocked?: boolean;
 }
 
+export const IDENTITY_LOCKED_HINT =
+  'این اطلاعات از نقش‌های قبلی شما آمده و قابل تغییر نیست؛ برای اصلاح با پشتیبانی در ارتباط باشید.';
+const LOCKED_INPUT = 'bg-surface text-ink-2';
+const IDENTITY = new Set(['firstName', 'lastName']);
+
 /** Board 03 «اطلاعات پایه»: the non-file fields of a role's form. Shared by the wizard and the correction page. */
-export function InfoFields({ role, draft, errors, onChange }: InfoFieldsProps) {
+export function InfoFields({ role, draft, errors, onChange, identityLocked }: InfoFieldsProps) {
   const fields = new Set(INFO_FIELDS[role]);
-  const text = (name: 'firstName' | 'lastName' | 'studentName' | 'organizationName' | 'position', autoComplete?: string) => (
-    <Field label={FIELD_LABEL[name]} required error={errors[name]}>
-      {(p) => <Input {...p} autoComplete={autoComplete} value={draft[name]} onChange={(e) => onChange({ [name]: e.target.value })} />}
-    </Field>
-  );
+  const text = (name: 'firstName' | 'lastName' | 'studentName' | 'organizationName' | 'position', autoComplete?: string) => {
+    const locked = identityLocked && IDENTITY.has(name);
+    return (
+      <Field label={FIELD_LABEL[name]} required error={errors[name]}>
+        {(p) => (
+          <Input
+            {...p}
+            autoComplete={autoComplete}
+            readOnly={locked}
+            className={cn(locked && LOCKED_INPUT)}
+            value={draft[name]}
+            onChange={(e) => onChange({ [name]: e.target.value })}
+          />
+        )}
+      </Field>
+    );
+  };
 
   return (
     <div className="space-y-5">
@@ -38,14 +57,20 @@ export function InfoFields({ role, draft, errors, onChange }: InfoFieldsProps) {
         {text('firstName', 'given-name')}
         {text('lastName', 'family-name')}
       </div>
-      <Field label={FIELD_LABEL.nationalId} required error={errors.nationalId}>
+      <Field
+        label={FIELD_LABEL.nationalId}
+        required
+        error={errors.nationalId}
+        hint={identityLocked ? IDENTITY_LOCKED_HINT : undefined}
+      >
         {(p) => (
           <Input
             {...p}
             inputMode="numeric"
             dir="ltr"
             maxLength={10}
-            className="text-end"
+            readOnly={identityLocked}
+            className={cn('text-end', identityLocked && LOCKED_INPUT)}
             value={faNum(draft.nationalId)}
             onChange={(e) => onChange({ nationalId: toAsciiDigits(e.target.value).replace(/\D/g, '').slice(0, 10) })}
           />

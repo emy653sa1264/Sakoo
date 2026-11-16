@@ -14,13 +14,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { faNum } from '@/lib/format';
-import { qk, useMyApplications, type ApplicationDto, type ApplicationItemDto } from '@/lib/queries';
+import { qk, useMyApplications, useMyIdentity, type ApplicationDto, type ApplicationItemDto } from '@/lib/queries';
 import {
   DOCS,
   emptyDraft,
   INFO_FIELDS,
   ITEM_LABEL,
   MAX_UPLOAD_BYTES,
+  NATIONAL_ID_ERRORS,
   validateFields,
   type Draft,
   type FileField,
@@ -55,6 +56,7 @@ function FixForm({ app }: { app: ApplicationDto }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState('');
   const [busy, setBusy] = useState(false);
+  const identityLocked = !!useMyIdentity().data?.locked;
 
   const rejected = app.items.filter((i) => i.status === 'rejected');
   const ordered = [...rejected, ...app.items.filter((i) => i.status !== 'rejected')];
@@ -89,7 +91,8 @@ function FixForm({ app }: { app: ApplicationDto }) {
       await refreshMe();
       navigate('/register/status', { replace: true });
     } catch (e) {
-      setServerError(e instanceof ApiError ? e.message : 'ارسال انجام نشد. دوباره تلاش کنید.');
+      if (e instanceof ApiError && NATIONAL_ID_ERRORS.has(e.code)) setErrors({ nationalId: e.message });
+      else setServerError(e instanceof ApiError ? e.message : 'ارسال انجام نشد. دوباره تلاش کنید.');
     } finally {
       setBusy(false);
     }
@@ -164,7 +167,7 @@ function FixForm({ app }: { app: ApplicationDto }) {
               )}
               {isRejected && item.key === 'personal' && (
                 <div className="mt-4 space-y-5">
-                  <InfoFields role={app.role} draft={draft} errors={errors} onChange={update} />
+                  <InfoFields role={app.role} draft={draft} errors={errors} onChange={update} identityLocked={identityLocked} />
                   {app.role === 'student' && (
                     <Field label="کد مربی" required error={errors.coachCode}>
                       {(p) => (

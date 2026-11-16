@@ -2,11 +2,28 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types } from 'mongoose';
 import { hash, verify } from '@node-rs/argon2';
-import { normalizeMobile } from '@seko/shared';
+import { normalizeMobile, toPersianDigits } from '@seko/shared';
 import { User, UserDocument, RoleEntry } from './user.schema.js';
 import { AppException } from '../common/errors.js';
 import { LoginDay } from './login-day.schema.js';
 import { tehranDate } from '../training/tehran.js';
+
+/** «۰۹۱۲•••۴۵۶»: enough for the owner to recognise their number, nothing more. */
+export const maskMobile = (mobile: string) => toPersianDigits(`${mobile.slice(0, 4)}•••${mobile.slice(-3)}`);
+
+export const nationalIdInUse = (holderMobile: string) =>
+  new AppException(
+    'NATIONAL_ID_IN_USE',
+    `این کد ملی متعلق به حساب دیگری با شمارهٔ ${maskMobile(holderMobile)} است. با همان حساب وارد شوید.`,
+    409,
+  );
+
+export const nationalIdMismatch = () =>
+  new AppException('NATIONAL_ID_MISMATCH', 'کد ملی با کد ملی ثبت‌شده در حساب شما یکی نیست.', 422);
+
+const isDuplicateNationalId = (e: unknown) =>
+  (e as { code?: number; keyPattern?: Record<string, unknown> }).code === 11000 &&
+  !!(e as { keyPattern?: Record<string, unknown> }).keyPattern?.nationalId;
 
 @Injectable()
 export class UsersService {
@@ -25,15 +42,60 @@ export class UsersService {
     return this.users.findById(id).exec();
   }
 
-  async create(input: { mobile: string; password?: string; firstName?: string; lastName?: string }): Promise<UserDocument> {
+  /** The refusal when another account (not `exceptId`) holds this national id, or null when it is free. */
+  async nationalIdHeldElsewhere(nationalId: string, exceptId?: Types.ObjectId): Promise<AppException | null> {
+    const holder = await this.users
+      .findOne({ nationalId, ...(exceptId ? { _id: { $ne: exceptId } } : {}) }, { mobile: 1 })
+      .lean()
+      .exec();
+    return holder ? nationalIdInUse(holder.mobile) : null;
+  }
+
+  /**
+   * Binds a national id an admin has just checked: sets it (if unset) and marks the identity verified, atomically.
+   * Another account holding it → NATIONAL_ID_IN_USE; this account holding a different one → NATIONAL_ID_MISMATCH.
+   */
+  async bindNationalId(userId: Types.ObjectId, nationalId: string): Promise<void> {
+    try {
+      const r = await this.users.updateOne(
+        { _id: userId, $or: [{ nationalId: { $exists: false } }, { nationalId }] },
+        { $set: { nationalId, identityVerified: true } },
+      );
+      if (!r.matchedCount) {
+        if (await this.users.exists({ _id: userId })) throw nationalIdMismatch();
+        throw new AppException('USER_NOT_FOUND', 'کاربر یافت نشد.', 404);
+      }
+    } catch (e) {
+      if (!isDuplicateNationalId(e)) throw e;
+      throw (await this.nationalIdHeldElsewhere(nationalId, userId)) ?? e;
+    }
+  }
+
+  async create(input: {
+    mobile: string;
+    password?: string;
+    firstName?: string;
+    lastName?: string;
+    nationalId?: string;
+    identityVerified?: boolean;
+  }): Promise<UserDocument> {
     const mobile = normalizeMobile(input.mobile);
     if (!mobile) throw new AppException('VALIDATION_ERROR', 'شماره موبایل معتبر نیست.', 400);
     const taken = () => new AppException('MOBILE_TAKEN', 'این شماره قبلاً ثبت شده است.', 409);
     if (await this.users.exists({ mobile })) throw taken();
     const passwordHash = input.password ? await hash(input.password) : undefined;
     try {
-      return await this.users.create({ mobile, passwordHash, firstName: input.firstName, lastName: input.lastName, roles: [] });
+      const { nationalId, identityVerified } = input;
+      return await this.users.create({
+        mobile,
+        passwordHash,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        ...(nationalId ? { nationalId, identityVerified: !!identityVerified } : {}),
+        roles: [],
+      });
     } catch (e) {
+      if (isDuplicateNationalId(e)) throw (await this.nationalIdHeldElsewhere(input.nationalId!)) ?? e;
       // A concurrent create (e.g. the same signupToken submitted twice) won the unique index on mobile.
       if ((e as { code?: number }).code === 11000) throw taken();
       throw e;

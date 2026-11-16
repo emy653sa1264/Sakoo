@@ -82,3 +82,13 @@ export async function forceApproveCoach(t: TestApp, applicationId: string, coach
     .collection('users')
     .updateOne({ _id: app!.userId, 'roles.role': 'coach' }, { $set: { 'roles.$.status': 'approved', 'roles.$.coachCode': coachCode } });
 }
+
+/**
+ * A checksum-valid national id unique to `mobile` (its last nine digits plus the check digit). A national id belongs
+ * to one account once approved, so tests that approve several people need one id per person.
+ */
+export function nationalIdFor(mobile: string): string {
+  const d = mobile.slice(-9).split('').map(Number);
+  const s = d.reduce((acc, n, i) => acc + n * (10 - i), 0) % 11;
+  return d.join('') + String(s < 2 ? s : 11 - s);
+}

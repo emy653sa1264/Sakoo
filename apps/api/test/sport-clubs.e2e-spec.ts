@@ -1,11 +1,11 @@
 import { createTestApp, TestApp } from './test-app.js';
-import { adminLogin, auth, coachInput, login, createUser, studentInput, uploadFile, NID } from './helpers.js';
+import { adminLogin, auth, coachInput, login, createUser, studentInput, uploadFile, NID, nationalIdFor } from './helpers.js';
 
 /** Registers `mobile` with `input` through the API and has the super admin approve it. */
 async function approved(t: TestApp, admin: string, mobile: string, input: (token: string) => Promise<Record<string, unknown>>) {
   await createUser(t, mobile);
   const token = (await login(t, mobile)).token;
-  const sub = await t.http().post('/api/v1/registrations').set(auth(token)).send(await input(token)).expect(201);
+  const sub = await t.http().post('/api/v1/registrations').set(auth(token)).send({ ...(await input(token)), nationalId: nationalIdFor(mobile) }).expect(201);
   await t.http().post(`/api/v1/admin/registrations/${sub.body.id}/approve`).set(auth(admin)).expect(200);
   const me = await t.http().get('/api/v1/auth/me').set(auth(token)).expect(200);
   return { token, id: me.body.id as string, coachCode: me.body.roles.find((r: { coachCode?: string }) => r.coachCode)?.coachCode as string | undefined };
@@ -166,7 +166,7 @@ describe('club manager: profile and roster', () => {
   it('a pending club manager is refused', async () => {
     await createUser(t, '09121000010');
     const tk = (await login(t, '09121000010')).token;
-    await t.http().post('/api/v1/registrations').set(auth(tk)).send(await clubManager(t)(tk)).expect(201);
+    await t.http().post('/api/v1/registrations').set(auth(tk)).send({ ...(await clubManager(t)(tk)), nationalId: nationalIdFor('09121000010') }).expect(201);
     await t.http().get('/api/v1/club/profile').set(auth(tk)).expect(403);
   });
 });

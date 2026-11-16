@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types, isValidObjectId } from 'mongoose';
 import { randomInt } from 'node:crypto';
-import { ApplicantRole, ApplicationItemKey, RegistrationStatus, normalizePersianText, toAsciiDigits } from '@seko/shared';
+import { ApplicantRole, ApplicationItemKey, RegistrationStatus, normalizePersianText, toAsciiDigits, toPersianDigits } from '@seko/shared';
 import { Application, ApplicationDocument, ApplicationItem } from './application.schema.js';
 import { RegistrationsService, escapeRegex, fileIdsOf, toApplicationDto } from './registrations.service.js';
 import { User, UserDocument } from '../users/user.schema.js';
@@ -165,6 +165,9 @@ export class AdminRegistrationsService {
     const items = before.items.map((i) => ({ key: i.key, status: 'ok' as const }));
     const app = await this.transition(before, 'approved', admin, undefined, items);
     try {
+      // Documents checked: the national id now belongs to this account (one person = one account).
+      const nationalId = (app.data as Record<string, unknown>).nationalId;
+      if (typeof nationalId === 'string' && nationalId) await this.bindNationalId(app, nationalId);
       if (app.role === 'coach') {
         await this.approveCoachRole(app);
         await this.files.publishPhotos([String((app.data as Record<string, unknown>).photoFileId)]);
@@ -244,6 +247,26 @@ export class AdminRegistrationsService {
       await this.users.addOrUpdateRole(app.userId, { role: app.role, status, applicationId: app._id });
     } catch (e) {
       await this.revert(app, before);
+      throw e;
+    }
+  }
+
+  /** The user-facing refusals reworded for the reviewer; the application stays in the queue (approve reverts). */
+  private async bindNationalId(app: ApplicationDocument, nationalId: string) {
+    try {
+      await this.users.bindNationalId(app.userId, nationalId);
+    } catch (e) {
+      if (e instanceof AppException && e.code === 'NATIONAL_ID_IN_USE') {
+        const holder = await this.userModel.findOne({ nationalId }, { mobile: 1 }).lean();
+        throw new AppException(
+          'NATIONAL_ID_IN_USE',
+          `کد ملی این درخواست به حساب دیگری${holder ? ` (${toPersianDigits(holder.mobile)})` : ''} تعلق دارد؛ درخواست تأیید نشد.`,
+          409,
+        );
+      }
+      if (e instanceof AppException && e.code === 'NATIONAL_ID_MISMATCH') {
+        throw new AppException('NATIONAL_ID_MISMATCH', 'کد ملی این درخواست با کد ملی ثبت‌شده در حساب متقاضی یکی نیست؛ درخواست تأیید نشد.', 422);
+      }
       throw e;
     }
   }

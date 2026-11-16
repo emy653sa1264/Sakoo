@@ -18,7 +18,7 @@ import {
   ApplicationStatusChangedEvent,
 } from './application.schema.js';
 import { User, UserDocument } from '../users/user.schema.js';
-import { UsersService } from '../users/users.service.js';
+import { UsersService, nationalIdMismatch } from '../users/users.service.js';
 import { FilesService } from '../files/files.service.js';
 import { ReferenceService } from '../reference/reference.service.js';
 import { AppException } from '../common/errors.js';
@@ -72,14 +72,44 @@ export class RegistrationsService {
     private readonly events: EventEmitter2,
   ) {}
 
-  async submit(user: UserDocument, input: RoleApplicationInput): Promise<ApplicationDocument> {
-    const entry = user.roles.find((r) => r.role === input.role);
+  /** The caller's identity for prefilling the form; `locked` = verified by an admin, so it cannot be changed. */
+  identity(user: UserDocument) {
+    const out: { firstName?: string; lastName?: string; nationalId?: string; locked: boolean } = { locked: !!user.identityVerified };
+    if (user.firstName) out.firstName = user.firstName;
+    if (user.lastName) out.lastName = user.lastName;
+    if (user.nationalId) out.nationalId = user.nationalId;
+    return out;
+  }
+
+  /**
+   * One person = one account = one national id. The posted id must match the account's own one (if it has one) and
+   * must not be bound to another account (pending applications reserve nothing). A verified identity's names replace
+   * the posted ones.
+   */
+  private async withIdentity<T extends RoleApplicationInput>(user: UserDocument, input: T): Promise<T> {
+    if (user.nationalId) {
+      if (user.nationalId !== input.nationalId) throw nationalIdMismatch();
+      if (!user.identityVerified) return input;
+      return {
+        ...input,
+        ...(user.firstName ? { firstName: user.firstName } : {}),
+        ...(user.lastName ? { lastName: user.lastName } : {}),
+      };
+    }
+    const held = await this.users.nationalIdHeldElsewhere(input.nationalId, user._id);
+    if (held) throw held;
+    return input;
+  }
+
+  async submit(user: UserDocument, posted: RoleApplicationInput): Promise<ApplicationDocument> {
+    const entry = user.roles.find((r) => r.role === posted.role);
     if (entry?.status === 'approved') {
       throw new AppException('ROLE_ALREADY_APPROVED', 'این نقش قبلاً برای شما تأیید شده است.', 409);
     }
-    if (await this.applications.exists({ userId: user._id, role: input.role, status: { $in: OPEN_STATUSES } })) {
+    if (await this.applications.exists({ userId: user._id, role: posted.role, status: { $in: OPEN_STATUSES } })) {
       throw new AppException('APPLICATION_EXISTS', 'درخواست شما برای این نقش در حال بررسی است.', 409);
     }
+    const input = await this.withIdentity(user, posted);
     const { role, ...data } = input;
     const extra = await this.validateData(user, input);
     const now = new Date();
@@ -115,8 +145,9 @@ export class RegistrationsService {
       const issue = parsed.error.issues[0];
       throw new AppException('VALIDATION_ERROR', `${issue.path.join('.')}: ${issue.message}`, 400);
     }
-    const { role, ...data } = parsed.data;
-    const extra = await this.validateData(user, parsed.data);
+    const input = await this.withIdentity(user, parsed.data);
+    const { role, ...data } = input;
+    const extra = await this.validateData(user, input);
     const keys = itemKeysFor(data);
     const before = app.data as Record<string, unknown>;
     const after = { ...data, ...extra } as Record<string, unknown>;

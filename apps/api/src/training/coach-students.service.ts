@@ -46,9 +46,18 @@ export class CoachStudentsService {
     }
     const existing = await this.users.findByMobile(input.mobile);
     if (existing) throw await this.existingAccount(coach._id, existing._id);
+    // One person = one account: a national id bound to another account is refused (after the rate limit above).
+    const held = await this.users.nationalIdHeldElsewhere(input.nationalId);
+    if (held) throw held;
     let user;
     try {
-      user = await this.users.create({ mobile: input.mobile, firstName: input.firstName, lastName: input.lastName });
+      user = await this.users.create({
+        mobile: input.mobile,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        nationalId: input.nationalId,
+        identityVerified: false,
+      });
     } catch (e) {
       // Someone created this number in the meantime (another coach, or the person signing up): the unique mobile wins.
       if (e instanceof AppException && e.code === 'MOBILE_TAKEN') {

@@ -17,6 +17,13 @@ export class User {
   @Prop() passwordHash?: string;
   @Prop() firstName?: string;
   @Prop() lastName?: string;
+  /**
+   * کد ملی: one account per person. Bound when an admin approves any application (documents checked), or typed by a
+   * coach who created the account (then `identityVerified` is false). Unique across accounts.
+   */
+  @Prop({ type: String }) nationalId?: string;
+  /** true once an admin approved an application carrying `nationalId`: names and id are then locked. */
+  @Prop() identityVerified?: boolean;
   @Prop({ type: [RoleEntrySchema], default: [] }) roles: RoleEntry[];
   @Prop({ type: String }) activeRole?: Role;
   /** Set by a super admin: the user cannot sign in, refresh or use an access token. */
@@ -33,6 +40,8 @@ UserSchema.index(
   { 'roles.coachCode': 1 },
   { unique: true, partialFilterExpression: { 'roles.coachCode': { $type: 'string' } } },
 );
+
+UserSchema.index({ nationalId: 1 }, { unique: true, partialFilterExpression: { nationalId: { $type: 'string' } } });
 
 export interface MeDto {
   id: string;
