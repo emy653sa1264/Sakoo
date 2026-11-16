@@ -74,6 +74,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/coach/programs', label: 'برنامهٔ تمرینی', icon: ClipboardList },
     { to: '/coach/progress', label: 'گزارش پیشرفت', icon: TrendingUp },
     { to: '/coach/finance', label: 'گزارش مالی', icon: Receipt },
+    { to: '/coach/messages', label: 'پیام‌ها', icon: MessageSquare, badgeKey: 'unreadMessages' },
     wallet('/coach'),
     ...platform('/coach'),
   ],
@@ -196,6 +197,25 @@ export const MOBILE_TABS: Record<Role, TabItem[]> = {
     more,
   ],
 };
+
+/** Titles of role pages that are not nav items (mobile top bar). */
+export const PAGE_TITLES: Record<string, string> = {
+  '/parent/link': 'افزودن فرزند',
+  '/parent/attendance': 'حضور و غیاب',
+  '/student/link-parent': 'اتصال والدین',
+  '/student/attendance': 'حضور و غیاب',
+  '/coach/invites': 'دعوت باشگاه‌ها',
+};
+
+/** Mobile top bar title: an extra page's own title, else the deepest matching nav item (home items match exactly). */
+export function pageTitle(role: Role, pathname: string): string | undefined {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  if (PAGE_TITLES[path]) return PAGE_TITLES[path];
+  const match = [...NAV[role], ...(NAV_FOOTER[role] ?? [])]
+    .sort((a, b) => b.to.length - a.to.length)
+    .find((i) => path === i.to || (!i.end && path.startsWith(`${i.to}/`)));
+  return match?.label;
+}
 
 /** Public header links (board 02). */
 export const PUBLIC_NAV: { to: string; label: string }[] = [

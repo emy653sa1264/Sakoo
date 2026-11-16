@@ -8,6 +8,7 @@ import { useChildBadges, useChildDashboard, useChildProgram, useChildProgress } 
 import { ParentChildPage, withChild } from '@/features/family/children';
 import { ProgramCard } from '@/features/family/ProgramCard';
 import type { ChildDashboard, ChildSummary } from '@/features/family/types';
+import { TuitionSummaryCard } from '@/features/tuition/TuitionSummaryCard';
 import { BadgeGrid, CoachRow, meetingLabel, MoreLink, Panel, QueryGate } from '@/features/family/ui';
 import { faNum, faPercent, faTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -89,6 +90,8 @@ function ChildOverview({ child }: { child: ChildSummary }) {
               </div>
             </Panel>
 
+            <div className="space-y-4">
+            <TuitionSummaryCard studentId={child.id} payTo={withChild('/parent/payments', child)} />
             <Panel title="مربی">
               {d.coach ? (
                 <CoachRow
@@ -96,7 +99,7 @@ function ChildOverview({ child }: { child: ChildSummary }) {
                   subtitle={`مربی ${first}`}
                   action={
                     <Button asChild variant="outline" size="sm">
-                      <Link to="/parent/messages">
+                      <Link to={d.coach.id ? `/parent/messages?coach=${encodeURIComponent(d.coach.id)}` : '/parent/messages'}>
                         <MessageSquare aria-hidden="true" />
                         پیام
                       </Link>
@@ -107,6 +110,7 @@ function ChildOverview({ child }: { child: ChildSummary }) {
                 <p className="text-sm text-ink-2">مربی هنوز مشخص نشده است.</p>
               )}
             </Panel>
+            </div>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -132,11 +136,15 @@ function ChildOverview({ child }: { child: ChildSummary }) {
 
           {program.data?.length ? (
             program.data.map((p) => <ProgramCard key={p.id} program={p} />)
-          ) : (
+          ) : program.data || program.isError ? (
             <Panel title="برنامهٔ تمرینی">
-              <EmptyState icon={ClipboardList} title="به‌زودی" description={`نمایش برنامهٔ تمرینی ${first} برای والدین به‌زودی فعال می‌شود.`} />
+              <EmptyState
+                icon={ClipboardList}
+                title={program.isError ? 'دریافت برنامه ممکن نشد' : 'برنامه‌ای ثبت نشده'}
+                description={program.isError ? 'کمی بعد دوباره سر بزنید.' : `هنوز برنامهٔ تمرینی برای ${first} تعیین نشده است.`}
+              />
             </Panel>
-          )}
+          ) : null}
         </div>
       )}
     </QueryGate>

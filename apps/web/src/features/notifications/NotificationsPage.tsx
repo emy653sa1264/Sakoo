@@ -5,6 +5,7 @@ import {
   BadgeCheck,
   Banknote,
   Bell,
+  MessageSquare,
   BellOff,
   CalendarPlus,
   CheckCheck,
@@ -51,6 +52,7 @@ const ICONS: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   order_status_changed: { icon: Package, tone: 'bg-primary-50 text-primary' },
   club_invite: { icon: UserPlus, tone: 'bg-primary-50 text-primary' },
   tuition_received: { icon: Banknote, tone: 'bg-success-50 text-success' },
+  message_received: { icon: MessageSquare, tone: 'bg-primary-50 text-primary' },
 };
 
 function Item({ n, onOpen }: { n: NotificationDto; onOpen: (n: NotificationDto) => void }) {

@@ -17,6 +17,8 @@ const childRoutes = () => ({
   'GET /parent/children/s2/progress': () => [],
   'GET /parent/children/s1/badges': () => badges,
   'GET /parent/children/s2/badges': () => ({ earned: [], locked: [], certificates: [] }),
+  'GET /parent/children/s1/program': () => [],
+  'GET /parent/children/s2/program': () => [],
   'GET /parent/children/s1/attendance': () => attendance,
   'GET /parent/children/s2/attendance': () => ({ summary: { present: 0, late: 0, absent: 0, rate: null }, recent: [] }),
 });
@@ -33,8 +35,8 @@ describe('ParentHomePage', () => {
     expect(within(week).getByText('+۱۲٪')).toBeInTheDocument();
     const coach = screen.getByRole('region', { name: 'مربی' });
     expect(within(coach).getByText('علی رضایی')).toBeInTheDocument();
-    expect(within(coach).getByRole('link', { name: /پیام/ })).toHaveAttribute('href', '/parent/messages');
-    expect(await screen.findByRole('region', { name: 'برنامهٔ تمرینی' })).toHaveTextContent('به‌زودی');
+    expect(within(coach).getByRole('link', { name: /پیام/ })).toHaveAttribute('href', '/parent/messages?coach=c1');
+    expect(await screen.findByRole('region', { name: 'برنامهٔ تمرینی' })).toHaveTextContent('برنامه‌ای ثبت نشده');
     expect(screen.getByRole('link', { name: /حضور و غیاب/ })).toHaveAttribute('href', '/parent/attendance?child=s1');
 
     await userEvent.click(screen.getByRole('tab', { name: /آرش/ }));
