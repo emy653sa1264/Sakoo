@@ -6,7 +6,13 @@ import type { Membership } from '@/features/clubs/types';
 import { fakeAuth, me, mockFetch, renderPage } from '@/test/render';
 import { JoinClubPage } from './JoinClubPage';
 
-afterEach(() => vi.unstubAllGlobals());
+const goToGateway = vi.fn();
+vi.mock('@/features/commerce/redirect', () => ({ goToGateway: (u: string) => goToGateway(u) }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  goToGateway.mockReset();
+});
 
 const PATH = { path: '/professional-clubs/180/join', pattern: '/professional-clubs/:slug/join' };
 const disciplines = () => [
@@ -38,7 +44,7 @@ function stubXhrUpload(id = 'v9') {
 }
 
 describe('JoinClubPage', () => {
-  it('collects a name when missing, pays through the mock gateway and moves on to the video', async () => {
+  it('collects a name when missing, then sends the fee to the shared payment gateway', async () => {
     let current: Membership | { status: 'not_registered' } = { status: 'not_registered' };
     const fetch = mockFetch({
       'GET /professional-clubs/180': () => club(),
@@ -49,7 +55,9 @@ describe('JoinClubPage', () => {
         ...(current = membership({ status: 'payment_pending', payment: { amount: 490000, trackId: 'mock-7', status: 'pending' }, video: undefined })),
         amount: 490000,
         trackId: 'mock-7',
-        payUrl: 'http://localhost:5173/mock-pay/mock-7',
+        paymentId: 'pay-7',
+        redirectUrl: '/api/v1/payments/mock-gateway/mock-7',
+        payUrl: '/api/v1/payments/mock-gateway/mock-7',
       }),
       'POST /professional-clubs/180/membership/payment/verify': () => (current = membership({ status: 'video_pending', video: undefined })),
     });
@@ -68,11 +76,11 @@ describe('JoinClubPage', () => {
     expect(await screen.findByText('۴۹۰٬۰۰۰ تومان')).toBeInTheDocument();
     expect(screen.getByText(/پرداخت به معنی تأیید دستاورد نیست/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /پرداخت/ }));
-    await user.click(await screen.findByRole('button', { name: 'پرداخت موفق (آزمایشی)' }));
 
-    const verify = fetch.mock.calls.find(([u]) => String(u).endsWith('/payment/verify'));
-    expect(JSON.parse(String(verify![1]!.body))).toEqual({ trackId: 'mock-7' });
-    expect(await screen.findByRole('heading', { name: 'ویدیوی خود را ارسال کنید' })).toBeInTheDocument();
+    // p13: the gateway callback advances the membership and lands on /payments/result; no client-side verify.
+    await vi.waitFor(() => expect(goToGateway).toHaveBeenCalledWith('/api/v1/payments/mock-gateway/mock-7'));
+    expect(fetch.mock.calls.some(([u]) => String(u).endsWith('/payment/verify'))).toBe(false);
+    expect(screen.queryByRole('button', { name: 'پرداخت موفق (آزمایشی)' })).not.toBeInTheDocument();
   });
 
   it('skips the name fields when the account already has a name', async () => {

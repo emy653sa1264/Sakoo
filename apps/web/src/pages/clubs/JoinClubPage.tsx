@@ -20,6 +20,7 @@ import {
 import { joinStepFor, dayMonth } from '@/features/clubs/steps';
 import { hasMembership, type Membership, type ProClub } from '@/features/clubs/types';
 import { VideoCapture } from '@/features/clubs/VideoCapture';
+import { goToGateway } from '@/features/commerce/redirect';
 import type { StoredFileDto } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { faMoney, faNum } from '@/lib/format';
@@ -122,21 +123,19 @@ function InfoStep({ club, m, onBack }: { club: ProClub; m?: Membership; onBack: 
 function PaymentStep({ club, m, onBack }: { club: ProClub; m: Membership; onBack: () => void }) {
   const set = useSetMembership(club.slug);
   const [params, setParams] = useSearchParams();
-  const [mockTrack, setMockTrack] = useState<string>();
 
   const verify = useMutation({ mutationFn: (trackId: string) => verifyClubPayment(club.slug, trackId), onSuccess: set });
   const start = useMutation({
     mutationFn: () => startClubPayment(club.slug),
-    onSuccess: ({ amount: _a, trackId, payUrl, ...membership }) => {
+    onSuccess: ({ amount: _a, trackId: _t, paymentId: _p, redirectUrl, payUrl, ...membership }) => {
       set(membership);
-      if (!payUrl || !trackId) return; // free club: already video_pending
-      // The dev/test gateway has no page of its own: confirm it right here.
-      if (new URL(payUrl, window.location.origin).pathname.startsWith('/mock-pay/')) setMockTrack(trackId);
-      else window.location.assign(payUrl);
+      const url = redirectUrl ?? payUrl;
+      // Free club: already video_pending. Otherwise the gateway callback advances the membership (p13).
+      if (url) goToGateway(url);
     },
   });
 
-  // Back from a real gateway with ?trackId= → verify once.
+  // Older gateway links returned here with ?trackId= → verify once (still supported by the API).
   const returned = params.get('trackId');
   const verifiedOnce = useRef(false);
   useEffect(() => {
@@ -153,12 +152,10 @@ function PaymentStep({ club, m, onBack }: { club: ProClub; m: Membership; onBack
       title="پرداخت حق عضویت"
       onBack={onBack}
       actions={
-        !mockTrack && (
-          <Button className="w-full" onClick={() => start.mutate()} disabled={busy} aria-busy={busy || undefined}>
-            {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <CreditCard data-icon="inline-start" aria-hidden="true" />}
-            {club.fee ? `پرداخت ${faMoney(club.fee)}` : 'ادامه (رایگان)'}
-          </Button>
-        )
+        <Button className="w-full" onClick={() => start.mutate()} disabled={busy} aria-busy={busy || undefined}>
+          {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <CreditCard data-icon="inline-start" aria-hidden="true" />}
+          {club.fee ? `پرداخت ${faMoney(club.fee)}` : 'ادامه (رایگان)'}
+        </Button>
       }
     >
       <Stepper steps={STEPS} current={1} variant="bar" doneTone="primary" className="mt-2" />
@@ -183,20 +180,6 @@ function PaymentStep({ club, m, onBack }: { club: ProClub; m: Membership; onBack
         پرداخت به معنی تأیید دستاورد نیست؛ گواهی فقط بعد از داوری ویدیوی شما صادر می‌شود.
       </p>
 
-      {mockTrack && (
-        <section aria-label="درگاه پرداخت آزمایشی" className="mt-5 rounded-card border-2 border-dashed border-warning/40 bg-warning-50 p-4">
-          <p className="text-sm font-bold text-ink">درگاه پرداخت آزمایشی</p>
-          <p className="mt-1 text-[13px] leading-6 text-ink-2">در محیط آزمایشی پولی جابه‌جا نمی‌شود. نتیجهٔ پرداخت را انتخاب کنید.</p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Button onClick={() => verify.mutate(mockTrack)} disabled={verify.isPending}>
-              پرداخت موفق (آزمایشی)
-            </Button>
-            <Button variant="outline" onClick={() => setMockTrack(undefined)} disabled={verify.isPending}>
-              انصراف
-            </Button>
-          </div>
-        </section>
-      )}
       {error && <FormAlert className="mt-4">{error.message}</FormAlert>}
     </AuthShell>
   );

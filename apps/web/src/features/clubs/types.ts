@@ -48,8 +48,11 @@ export type MembershipOrNone = Membership | { status: 'not_registered' };
 
 export const hasMembership = (m: MembershipOrNone | undefined): m is Membership => !!m && 'id' in m;
 
-/** `POST …/membership/payment` result. `payUrl`/`trackId` are absent for a free club. */
-export type PaymentStart = Membership & { amount: number; trackId?: string; payUrl?: string };
+/**
+ * `POST …/membership/payment` result. Payment fields are absent for a free club. Since p13 the fee goes through the
+ * shared PaymentsService: `redirectUrl` (= `payUrl`) opens the gateway, whose callback advances the membership.
+ */
+export type PaymentStart = Membership & { amount: number; trackId?: string; paymentId?: string; redirectUrl?: string; payUrl?: string };
 
 /** Admin detail = membership + owner mobile + last video file. */
 export interface MembershipDetail extends Membership {

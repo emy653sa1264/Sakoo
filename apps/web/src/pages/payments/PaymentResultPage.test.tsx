@@ -44,6 +44,24 @@ describe('PaymentResultPage', () => {
     expect(screen.getByRole('link', { name: 'مشاهدهٔ سفارش و پرداخت دوباره' })).toHaveAttribute('href', '/shop/orders/o1');
   });
 
+  it('links a tuition payment back to the payments page and refreshes tuition', async () => {
+    mockFetch({ 'GET /payments/p3': () => payment({ id: 'p3', purpose: 'tuition', refId: 't1' }) });
+    const { client } = at('paymentId=p3&status=paid&purpose=tuition');
+    const spy = vi.spyOn(client, 'invalidateQueries');
+    expect(await screen.findByRole('heading', { level: 1, name: 'پرداخت موفق' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'مشاهدهٔ شهریه‌ها' })).toHaveAttribute('href', '/student/payments');
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['tuition'] });
+  });
+
+  it('sends a paid club fee on to the video step via my clubs', async () => {
+    mockFetch({ 'GET /payments/p4': () => payment({ id: 'p4', purpose: 'club_fee', refId: 'm1' }) });
+    const { client } = at('paymentId=p4&status=paid&purpose=club_fee');
+    const spy = vi.spyOn(client, 'invalidateQueries');
+    expect(await screen.findByRole('heading', { level: 1, name: 'پرداخت موفق' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'ادامهٔ عضویت در کلوب' })).toHaveAttribute('href', '/student/clubs');
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['pro-clubs'] });
+  });
+
   it('explains a missing payment id', () => {
     mockFetch({});
     at('');

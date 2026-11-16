@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { commerceKeys, fetchPayment, type PaymentDto } from '@/features/commerce/api';
 import { useAuth } from '@/lib/auth';
 import { faDate, faMoney, faNum, faTime } from '@/lib/format';
-import { homePathFor, ROLE_BASE } from '@/lib/nav';
+import { homePathFor, NAV, ROLE_BASE } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 
 const PURPOSE: Record<string, string> = {
@@ -49,6 +49,14 @@ function useNextLinks(p: PaymentDto) {
     return p.status === 'paid'
       ? { to: `/shop/orders/${p.refId}`, label: 'پیگیری سفارش' }
       : { to: `/shop/orders/${p.refId}`, label: 'مشاهدهٔ سفارش و پرداخت دوباره' };
+  }
+  if (p.purpose === 'tuition' && roleArea && (home === ROLE_BASE.student || home === ROLE_BASE.parent)) {
+    return { to: `${home}/payments`, label: p.status === 'paid' ? 'مشاهدهٔ شهریه‌ها' : 'بازگشت به شهریه‌ها' };
+  }
+  if (p.purpose === 'club_fee') {
+    const mine = `${home}/clubs`;
+    const to = Object.values(NAV).some((items) => items.some((i) => i.to === mine)) ? mine : '/professional-clubs';
+    return { to, label: p.status === 'paid' ? 'ادامهٔ عضویت در کلوب' : 'بازگشت به کلوب‌ها' };
   }
   if (p.purpose === 'wallet_topup' && wallet) return { to: wallet, label: p.status === 'paid' ? 'رفتن به کیف پول' : 'بازگشت به کیف پول' };
   return { to: user ? home : '/', label: 'بازگشت به پنل' };
@@ -98,6 +106,8 @@ export default function PaymentResultPage() {
     if (!status || status === 'pending') return;
     qc.invalidateQueries({ queryKey: ['wallet'] });
     qc.invalidateQueries({ queryKey: ['shop', 'orders'] });
+    qc.invalidateQueries({ queryKey: ['tuition'] });
+    qc.invalidateQueries({ queryKey: ['pro-clubs'] });
   }, [status, qc]);
 
   let body: ReactNode;

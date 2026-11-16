@@ -32,9 +32,18 @@ describe('student and parent routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'افزودن فرزند' }, { timeout: 5000 })).toBeInTheDocument();
   });
 
-  it('/student/payments stays a placeholder (commerce track)', async () => {
+  it.each([
+    ['/student/payments', 'student'],
+    ['/parent/payments', 'parent'],
+  ] as const)('%s renders the tuition page', async (path, role) => {
+    mockFetch({ 'GET /tuition': () => [], 'GET /parent/children': () => [{ id: 's1', name: 'سارا محمدی' }] });
+    renderAt(path, role);
+    expect(await screen.findByRole('heading', { level: 1, name: 'شهریه و پرداخت‌ها' }, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it('/student/classes stays a placeholder', async () => {
     mockFetch({});
-    renderAt('/student/payments', 'student');
+    renderAt('/student/classes', 'student');
     expect(await screen.findByText('این بخش به‌زودی آماده می‌شود', {}, { timeout: 5000 })).toBeInTheDocument();
   });
 });
