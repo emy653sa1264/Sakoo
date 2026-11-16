@@ -1,0 +1,5 @@
+# Files that run or are parsed on the Linux server must keep LF endings, whatever the checkout platform.
+*.sh text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf
+deploy/** text eol=lf

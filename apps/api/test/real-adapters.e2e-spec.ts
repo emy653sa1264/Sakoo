@@ -108,7 +108,7 @@ describe('env: production must use the real adapters', () => {
     JWT_ACCESS_SECRET: 'a'.repeat(32),
     JWT_REFRESH_SECRET: 'b'.repeat(32),
     SUPER_ADMIN_MOBILE: '09120000000',
-    SUPER_ADMIN_PASSWORD: 'Seko@1234',
+    SUPER_ADMIN_PASSWORD: 'a-long-real-password',
   };
   const real = {
     PAYMENT_DRIVER: 'zibal',
@@ -139,6 +139,16 @@ describe('env: production must use the real adapters', () => {
 
   it('treats empty optional values as unset (compose templates)', () => {
     expect(parseEnv({ ...base, NODE_ENV: 'development', KAVENEGAR_SENDER: '', ZIBAL_MERCHANT: '' }).KAVENEGAR_SENDER).toBeUndefined();
+  });
+
+  it('rejects the example secrets and the seed admin password in production', () => {
+    const ok = { ...base, ...real, WEB_ORIGIN: 'https://seko.ir' };
+    expect(() => parseEnv({ ...ok, JWT_ACCESS_SECRET: 'change-me-access-secret-at-least-32-chars' })).toThrow(/JWT_ACCESS_SECRET/);
+    expect(() => parseEnv({ ...ok, JWT_REFRESH_SECRET: ok.JWT_ACCESS_SECRET })).toThrow(/JWT_REFRESH_SECRET/);
+    expect(() => parseEnv({ ...ok, SUPER_ADMIN_PASSWORD: 'Seko@1234' })).toThrow(/SUPER_ADMIN_PASSWORD/);
+    expect(() => parseEnv({ ...ok, SUPER_ADMIN_PASSWORD: 'short-pass1' })).toThrow(/SUPER_ADMIN_PASSWORD/);
+    // Development keeps working with the example values.
+    expect(parseEnv({ ...ok, NODE_ENV: 'development', SUPER_ADMIN_PASSWORD: 'Seko@1234', JWT_ACCESS_SECRET: 'change-me-access-secret-at-least-32-chars' }).NODE_ENV).toBe('development');
   });
 
   it('accepts production with real drivers configured', () => {

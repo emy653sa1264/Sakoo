@@ -47,6 +47,16 @@ const EnvSchema = z
       if (!origin || origin.protocol !== 'https:' || ['localhost', '127.0.0.1'].includes(origin.hostname)) {
         ctx.addIssue({ code: 'custom', path: ['WEB_ORIGIN'], message: 'must be the public https origin in production' });
       }
+      // The .env.example values are public: anyone could mint tokens or sign in as the super admin.
+      for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const) {
+        if (e[key].startsWith('change-me')) ctx.addIssue({ code: 'custom', path: [key], message: 'replace the example secret in production' });
+      }
+      if (e.JWT_ACCESS_SECRET === e.JWT_REFRESH_SECRET) {
+        ctx.addIssue({ code: 'custom', path: ['JWT_REFRESH_SECRET'], message: 'must differ from JWT_ACCESS_SECRET' });
+      }
+      if (e.SUPER_ADMIN_PASSWORD === 'Seko@1234' || e.SUPER_ADMIN_PASSWORD.length < 12) {
+        ctx.addIssue({ code: 'custom', path: ['SUPER_ADMIN_PASSWORD'], message: 'use a unique password of 12+ characters in production' });
+      }
     }
     if (e.PAYMENT_DRIVER === 'zibal') need('ZIBAL_MERCHANT', 'required when PAYMENT_DRIVER=zibal');
     if (e.SMS_DRIVER === 'kavenegar') {
