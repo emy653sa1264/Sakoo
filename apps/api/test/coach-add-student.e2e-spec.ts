@@ -88,5 +88,8 @@ describe('coach adds own students (POST /coach/students)', () => {
   it(`limits a coach to ${COACH_ADD_STUDENT_DAILY_LIMIT} additions a day (no SMS flooding)`, async () => {
     await t.redis.set(`coach-add-student:${coach.id}`, String(COACH_ADD_STUDENT_DAILY_LIMIT), 'EX', 3600);
     expect((await add(body()).expect(429)).body.code).toBe('TOO_MANY_REQUESTS');
+    // Lookups of existing numbers count too, so the endpoint is not an unlimited «does this number have an account?» check.
+    await makeParent(t, '09121600051');
+    expect((await add(body({ mobile: '09121600051' })).expect(429)).body.code).toBe('TOO_MANY_REQUESTS');
   });
 });

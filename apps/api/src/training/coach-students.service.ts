@@ -14,8 +14,11 @@ import { SmsQueue } from '../sms/sms.queue.js';
 import { env } from '../config/env.js';
 import { RosterService } from './roster.service.js';
 
-/** Students a coach may add per day: each one sends an SMS, so this caps what a coach account can send. */
-export const COACH_ADD_STUDENT_DAILY_LIMIT = 30;
+/**
+ * «افزودن هنرجو» attempts per coach per day, successful or not. It caps the SMS a coach account can send, and because
+ * refusals say whether a number has an account, it also keeps the endpoint from being an unlimited existence check.
+ */
+export const COACH_ADD_STUDENT_DAILY_LIMIT = 50;
 
 /**
  * A coach adds one of their own students by creating a NEW, password-less account linked to them and approved at once
@@ -38,12 +41,11 @@ export class CoachStudentsService {
     if (input.mobile === coach.mobile) {
       throw new AppException('CANNOT_ADD_SELF', 'نمی‌توانید شمارهٔ خودتان را به‌عنوان هنرجو ثبت کنید.', 409);
     }
-    const existing = await this.users.findByMobile(input.mobile);
-    if (existing) throw await this.existingAccount(coach._id, existing._id);
-    // Counted only for requests that would create a student (and send an SMS).
     if (await rateLimitWait(this.redis, `coach-add-student:${coach._id}`, COACH_ADD_STUDENT_DAILY_LIMIT, 86_400)) {
       throw tooManyRequests();
     }
+    const existing = await this.users.findByMobile(input.mobile);
+    if (existing) throw await this.existingAccount(coach._id, existing._id);
     let user;
     try {
       user = await this.users.create({ mobile: input.mobile, firstName: input.firstName, lastName: input.lastName });
