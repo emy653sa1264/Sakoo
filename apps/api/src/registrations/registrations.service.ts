@@ -36,6 +36,18 @@ export function itemKeysFor(data: Record<string, unknown>): ApplicationItemKey[]
   return keys;
 }
 
+/** Comparable snapshot of the data an item covers: its file id, or every non-file field for `personal`. */
+export function itemFingerprint(key: ApplicationItemKey, data: Record<string, unknown>): string {
+  const field = ItemFileField[key];
+  if (field) return String(data[field] ?? '');
+  const fileFields = new Set(Object.values(ItemFileField));
+  const personal = Object.keys(data)
+    .filter((k) => !fileFields.has(k))
+    .sort()
+    .map((k) => [k, data[k]]);
+  return JSON.stringify(personal);
+}
+
 export function fileIdsOf(data: Record<string, unknown>): string[] {
   return Object.values(ItemFileField)
     .map((f) => data[f as string])
@@ -105,12 +117,16 @@ export class RegistrationsService {
     const { role, ...data } = parsed.data;
     const extra = await this.validateData(user, parsed.data);
     const keys = itemKeysFor(data);
-    app.data = { ...data, ...extra };
-    app.searchName = normalizePersianText(`${data.firstName} ${data.lastName}`);
+    const before = app.data as Record<string, unknown>;
+    const after = { ...data, ...extra } as Record<string, unknown>;
     app.items = keys.map((key) => {
       const prev = app.items.find((i) => i.key === key);
-      return { key, status: prev?.status === 'ok' ? 'ok' : 'pending' } as ApplicationItem;
+      // An item keeps its approval only if the data behind it is unchanged.
+      const keep = prev?.status === 'ok' && itemFingerprint(key, before) === itemFingerprint(key, after);
+      return { key, status: keep ? 'ok' : 'pending' } as ApplicationItem;
     });
+    app.data = after as ApplicationDocument['data'];
+    app.searchName = normalizePersianText(`${data.firstName} ${data.lastName}`);
     app.status = 'pending';
     app.adminMessage = undefined;
     app.submittedAt = new Date();
