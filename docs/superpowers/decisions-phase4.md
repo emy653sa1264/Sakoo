@@ -125,3 +125,34 @@ p17-hardening:
   - The «پرداخت دوباره» label for failed or expired club fees has a unit test but no screenshot.
   - Still open from phase 3: the own avatar in the sidebar user card, and an invoice model. (The reminder endpoint now exists through p14.)
 - All tracks: `apps/web/scripts/shot.mjs` ignores `--token`.
+
+## Whole-branch review (p5 review pass)
+
+Fresh review of `git diff main...p5-integration`: authz on every new endpoint, suspension, admin PII, money paths, trust proxy, message XSS, digit parsing, web-to-API route wiring; then a visual spot check (Vite 5399, API 3199, `seko_dev_review5`, Redis db 4).
+
+**Fixed (Important):**
+- A gateway callback that raced the expiry job lost a verified payment. The callback flips pending to paid only if the status is still the one it read. If the expiry job marked the payment `expired` while the gateway was verifying, the write missed: the payer's money was confirmed but the payment stayed `expired`, never fulfilled, and reconciliation (which only looks at `paid`) never saw it. The flip now matches any undecided status (`pending` or `expired`). Test: `payment-races.e2e-spec.ts` › "a callback whose payment expires while the gateway is verifying still records the money (review p5)". RED: `expected 'expired' to be 'paid'`; GREEN after the fix.
+
+**Checked and found sound:**
+- Every new controller has role checks and tests for wrong role and wrong owner: admin users, reports and settings (`super_admin`), coach finance and reminders (own classes only), parent and coach messages (linked parent and that child's coach only), and the parent child program (`assertChild`).
+- Suspension blocks password login, OTP login and refresh (all go through `issue()`) and existing access tokens (`JwtGuard`).
+- Admin user responses use a whitelist projection with no password hash or OTP fields.
+- Reminders write only `tuition_reminders`. `POST /wallet/tuition` is gone.
+- Reconciliation is idempotent: there is a conditional `fulfilledAt` and the handlers are idempotent.
+- `TRUST_PROXY` defaults to off.
+- Message bodies render as React text, with no `dangerouslySetInnerHTML` anywhere.
+- New numeric inputs go through `parseFaNumber` or `toAsciiDigits`.
+- Every new web API function matches a controller route.
+
+**Deferred minors:**
+- A suspended user who is already signed in sees 403 error states on every page until a reload. On reload the refresh fails and they land on login, which shows the message. The web does not treat `ACCOUNT_SUSPENDED` as a session end.
+- Coach finance amounts use the Latin «,» thousands separator, for example «۳۲,۸۰۰,۰۰۰», where other screens use «٬».
+- Bidi glitch in the finance overdue-card foot: «مهلت پرداخت: ۱۰ام هر ماه» renders with «ام» before the number.
+- The admin report's «شهریهٔ پرداخت‌شده» is 0 on seed data, while the coach finance page shows 3.69M. The report counts `tuition_payments`, finance counts `tuition_income` ledger entries, and the seed writes only ledger entries. The two are consistent for real payments, but the report is empty in the demo.
+- `activeUsers` counts users whose *latest* login falls in the range, so past ranges undercount (related to the p16 gap).
+- Settings registration toggles: it is unclear whether a knob on the left means on in RTL. This needs a check against board 01.
+- `shot.mjs` still ignores `--token`. The review used a scratch script that signs in through the Vite proxy.
+
+**Rulings:**
+- Ruling: a gateway answer may flip `expired` to `paid` even when the callback started while the payment was `pending` — the gateway, not our timer, is the authority on money, and `expired` only means we stopped waiting — cost if wrong: an order the expiry job already cancelled gets a late paid payment, and its existing late-payment handling (refund or advance) runs, as it already did for callbacks arriving after expiry.
+- Ruling: the web's handling of `ACCOUNT_SUSPENDED` on a live session is graded Minor — the server already refuses every request, so this is UX only — cost if wrong: a few confused suspended users until they reload.
