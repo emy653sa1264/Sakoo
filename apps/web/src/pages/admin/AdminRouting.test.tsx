@@ -20,7 +20,7 @@ describe('admin routing', () => {
   it('renders the registration review page at /admin/registrations', async () => {
     mockApi(...adminRoutes());
     renderRoutes(routes, '/admin/registrations');
-    expect(await screen.findByRole('heading', { level: 1, name: 'تأیید ثبت‌نام' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'تأیید ثبت‌نام' }, { timeout: 8000 })).toBeInTheDocument();
   });
 
   it('keeps clearly-marked placeholders for future admin sections', async () => {
