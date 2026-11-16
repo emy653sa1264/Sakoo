@@ -7,17 +7,19 @@ import { useAuth } from '@/lib/auth';
 import { homePathFor, NAV, NAV_FOOTER, ROLE_BASE } from '@/lib/nav';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { LandingPage } from '@/pages/public/LandingPage';
+import { ADMIN_PAGES } from '@/pages/admin/pages';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { FullPageLoader, RedirectIfAuthed, RequireAuth, RequireRole } from './guards';
 
 // Admin code is split into its own chunk so regular users never download it.
-const AdminLayout = lazy(() => import('@/layouts/AdminLayout'));
+const AdminShell = lazy(() => import('@/pages/admin/AdminShell'));
 
 /**
  * Real pages per role area, keyed by path relative to the role base ('' = home).
  * Add an entry here to replace a placeholder; nav items without an entry render <PlaceholderPage/>.
  */
 export const ROLE_PAGES: Partial<Record<Role, Record<string, RouteObject['element']>>> = {};
+ROLE_PAGES.super_admin = ADMIN_PAGES;
 
 /** Child routes for a role area: every NAV item under the base gets a route (real page or placeholder). */
 function roleChildren(role: Role): RouteObject[] {
@@ -113,7 +115,7 @@ export const routes: RouteObject[] = [
           {
             element: (
               <Suspense fallback={<FullPageLoader />}>
-                <AdminLayout />
+                <AdminShell />
               </Suspense>
             ),
             children: roleChildren('super_admin'),
