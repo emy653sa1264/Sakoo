@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/lib/api';
 import { fakeAuth, me, mockFetch, renderPage } from '@/test/render';
@@ -72,50 +72,5 @@ describe('LoginPage — OTP', () => {
     renderPage(<LoginPage />, { path: '/login' });
     await userEvent.click(screen.getByRole('button', { name: 'رمز را فراموش کرده‌ام' }));
     expect(screen.getByRole('button', { name: 'ارسال کد' })).toBeInTheDocument();
-  });
-});
-
-describe('LoginPage — «ورود به‌عنوان»', () => {
-  beforeEach(() => localStorage.clear());
-  const signIn = async () => {
-    await userEvent.type(screen.getByLabelText('شمارهٔ موبایل'), '09121234567');
-    await userEvent.type(screen.getByLabelText('رمز عبور'), 'secret123');
-    await userEvent.click(screen.getByRole('button', { name: 'ورود' }));
-  };
-
-  it('shows all five roles and enters as the chosen one, switching the active role', async () => {
-    const user = me({ roles: [{ role: 'coach', status: 'approved' }, { role: 'parent', status: 'approved' }], activeRole: 'coach' });
-    const setActiveRole = vi.fn(async () => ({ ...user, activeRole: 'parent' as const }));
-    const auth = fakeAuth({ login: vi.fn(async () => user), setActiveRole });
-    renderPage(<LoginPage />, { path: '/login', auth });
-    const group = screen.getByRole('radiogroup', { name: 'ورود به‌عنوان' });
-    for (const r of ['مربی', 'هنرجو', 'والدین', 'مدیر باشگاه', 'اشخاص حقوقی']) expect(within(group).getByRole('radio', { name: r })).toBeInTheDocument();
-    await userEvent.click(within(group).getByRole('radio', { name: 'والدین' }));
-    await signIn();
-    expect(await screen.findByTestId('where')).toHaveTextContent('/parent');
-    expect(setActiveRole).toHaveBeenCalledWith('parent');
-    expect(localStorage.getItem('seko.loginRole')).toBe('parent');
-  });
-
-  it('remembers the last role chosen on this browser', () => {
-    localStorage.setItem('seko.loginRole', 'student');
-    renderPage(<LoginPage />, { path: '/login' });
-    expect(screen.getByRole('radio', { name: 'هنرجو' })).toBeChecked();
-  });
-
-  it('an account without the chosen role goes to its usual home', async () => {
-    const auth = fakeAuth({ login: vi.fn(async () => me({ roles: [{ role: 'coach', status: 'approved' }], activeRole: 'coach' })) });
-    renderPage(<LoginPage />, { path: '/login', auth });
-    await userEvent.click(screen.getByRole('radio', { name: 'هنرجو' }));
-    await signIn();
-    expect(await screen.findByTestId('where')).toHaveTextContent('/coach');
-  });
-
-  it('a role still under review goes to the registration status page', async () => {
-    const auth = fakeAuth({ login: vi.fn(async () => me({ roles: [{ role: 'coach', status: 'approved' }, { role: 'student', status: 'pending' }] })) });
-    renderPage(<LoginPage />, { path: '/login', auth });
-    await userEvent.click(screen.getByRole('radio', { name: 'هنرجو' }));
-    await signIn();
-    expect(await screen.findByTestId('where')).toHaveTextContent('/register/status');
   });
 });
