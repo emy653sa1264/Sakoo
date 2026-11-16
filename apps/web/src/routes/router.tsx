@@ -5,7 +5,6 @@ import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { useAuth } from '@/lib/auth';
 import { homePathFor, NAV, NAV_FOOTER, ROLE_BASE } from '@/lib/nav';
-import { DesignSystemPage } from '@/pages/DesignSystemPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { FullPageLoader, RedirectIfAuthed, RequireAuth, RequireRole } from './guards';
@@ -51,7 +50,11 @@ function HomeRedirect() {
 const publicPage = (path: string, title: string): RouteObject => ({ path, element: <PlaceholderPage title={title} inPublic /> });
 
 export const routes: RouteObject[] = [
-  { path: '/design', element: <DesignSystemPage /> },
+  {
+    path: '/design',
+    lazy: async () => ({ Component: (await import('@/pages/DesignSystemPage')).DesignSystemPage }),
+    HydrateFallback: FullPageLoader,
+  },
   {
     element: <PublicLayout />,
     children: [

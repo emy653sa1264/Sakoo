@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { InstallHint } from '@/components/common/InstallHint';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { displayName, useAuth } from '@/lib/auth';
 import { faNum } from '@/lib/format';
@@ -175,7 +176,10 @@ export function DashboardLayout({ role, badges, children }: DashboardLayoutProps
       </header>
 
       <main className="pb-24 lg:ms-[264px] lg:pb-0">
-        <div className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6 lg:px-9 lg:py-8">{children ?? <Outlet />}</div>
+        <div className="mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-6 lg:px-9 lg:py-8">
+          <InstallHint className="mb-4 lg:hidden" />
+          {children ?? <Outlet />}
+        </div>
       </main>
 
       <BottomTabs role={role} badges={badges} onMore={() => setMoreOpen(true)} />
