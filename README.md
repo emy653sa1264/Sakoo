@@ -1,17 +1,28 @@
 # SEKO (سِکو)
 
-Sports management & achievement platform — installable PWA (no app stores).
+Persian (RTL) sports-management and achievement platform, delivered as an installable PWA (no app stores).
+Coaches, students, parents, club managers, legal entities and a super admin share one account system; one person
+can hold several roles and switch between them.
 
-- Design spec: `docs/superpowers/specs/2026-11-16-seko-platform-design.md`
-- UX/UI reference: `UXUI Images/`
+- Product spec: `UXUI Images/Jp.txt` and boards `UXUI Images/01–07` (+ `SEKO-design-boards.pdf`)
+- Design doc: `docs/superpowers/specs/2026-11-16-seko-platform-design.md`
+- Decisions and rulings: `docs/superpowers/decisions-phase2.md`, `-phase3.md`, `-phase4.md`
+- Handoff (state of the project, open items): [`HANDOFF.md`](HANDOFF.md)
+- Deployment: [`DEPLOY.md`](DEPLOY.md)
 
-## Structure
+## Stack and structure
 
 ```
-apps/api         NestJS 12 (ESM) + MongoDB + Redis — REST API under /api/v1
-packages/shared  zod schemas, enums, Persian normalization (used by api and web)
-docker-compose.yml  MongoDB 8 + Redis 7 (bound to 127.0.0.1)
+apps/api          NestJS 12 (ESM) + MongoDB 8 (Mongoose 9) + Redis 7 — REST API under /api/v1
+apps/web          React 19 + Vite 8 + Tailwind 4 + shadcn/ui + TanStack Query — the PWA (Vazirmatn, RTL)
+packages/shared   zod schemas, enums, Persian text/digit normalisation (used by api and web)
+deploy/           production Docker Compose (Caddy + api + mongo + redis), backup/restore/smoke scripts
+Dockerfile        images: --target api, --target web
+docker-compose.yml  local MongoDB + Redis (bound to 127.0.0.1)
 ```
+
+Payments go through **Zibal** and SMS through **Kavenegar**, each behind an adapter chosen by env
+(`PAYMENT_DRIVER=mock|zibal`, `SMS_DRIVER=mock|kavenegar`). Development uses the mocks; production refuses them.
 
 ## Run locally
 
@@ -20,37 +31,59 @@ Prerequisites: Node 24+, pnpm 11+, Docker Desktop (running).
 ```bash
 docker compose up -d                      # MongoDB + Redis
 pnpm install
-cp .env.example apps/api/.env             # dev defaults
+cp .env.example apps/api/.env             # dev defaults (mock payment + mock SMS)
 pnpm --filter @seko/shared build
-pnpm --filter api seed                    # builds api and loads sample data (idempotent)
+pnpm --filter api seed                    # builds the api and loads demo data (idempotent; refuses real drivers)
 pnpm --filter api dev                     # API on http://localhost:3000/api/v1
+pnpm --filter web dev                     # PWA on http://localhost:5173 (proxies /api to :3000)
 ```
 
-Sample accounts (password `Seko@1234`, dev only):
+**Demo accounts** (password `Seko@1234`, development only):
 
 | Mobile | Who |
 |---|---|
-| 09120000000 | Super Admin |
-| 09120000001 | Coach علی رضایی (coach code 4218) |
-| 09120000011–15 | Students of coach 4218 |
+| 09120000000 | Super admin (`/admin`) |
+| 09120000001 | Coach علی رضایی — coach code 4218 |
+| 09120000002 | Coach مریم کاظمی — coach code 7356 (second coach of سارا; has invited امیرعلی) |
+| 09120000011–15 | Students of coach 4218 (09120000011 سارا also studies with coach 7356) |
+| 09120000016 | Parent رضا محمدی (father of سارا) |
 | 09120000021–25 | Pending applications (club manager, legal entity, coach, parent, student) |
+| 09120000026 | Club manager حمید آرین |
+| 09120000027 | Legal entity هیئت تکواندو استان فارس |
 
-**SMS codes in development:** the mock SMS provider prints each code in the API log and stores it in
-Redis under `dev:last-otp:<mobile>`. Real Kavenegar integration replaces `MockSmsProvider`
-(`apps/api/src/sms/sms.provider.ts`); Zibal payments arrive in a later phase behind the same adapter pattern.
+**Codes and payments in development:** the mock SMS provider logs each code and stores it in Redis under
+`dev:last-otp:<mobile>`; the mock gateway shows an in-app «pay / cancel» page. Screenshots: use the private
+headless helper `node apps/web/scripts/shot.mjs <url> <out.png> [w] [h] [--full] [--login=<mobile>:<password>]`.
+
+## Main features
+
+- **Accounts and roles:** sign up with mobile + SMS code; choose a role first (board 03), then only that role's
+  form and documents; admin review with per-document corrections. **One person = one account = one national ID**:
+  the ID binds to the account on approval, identity is entered once and then locked in every role form. Login asks
+  «ورود به‌عنوان»; every panel has a role switcher with «افزودن نقش».
+- **Coaches:** classes, attendance, training programs, skill progress (180° arc), badges, finance and payment
+  reminders, messages with parents; add new students directly, invite existing students (they accept or decline).
+- **Students / parents:** several coaches per student, classes, programs, progress, tuition payment; parents link
+  children with a code and message each coach.
+- **Professional clubs:** paid membership, in-browser skill video (15–60 s, ≥720p), review, certificates with QR
+  and public verification (`/verify-certificate`); the admin creates and edits clubs.
+- **Wallet:** Zibal top-up, tuition / shop / club fees from the balance, Sheba withdrawals approved by the admin.
+- **Shop and blog**, admin reports, users, settings; content pages (terms, privacy, FAQ, about).
+- Applicants can suggest their own sport («رشتهٔ من در فهرست نیست»); it is published when their application is approved.
 
 ## Tests
 
 ```bash
-pnpm test                                 # all packages
-pnpm --filter api test                    # typecheck + e2e tests (needs docker services)
-pnpm --filter @seko/shared test
+pnpm test                                     # all packages
+TEST_MONGO_DB=seko_test TEST_REDIS_DB=15 pnpm --filter api test   # typecheck + e2e (needs docker services)
+pnpm --filter web test                        # typecheck + vitest
+pnpm --filter web build                       # includes the 500 kB per-chunk bundle budget
 ```
 
-API tests use database `seko_test` and Redis DB 15, wiped between tests.
+API tests wipe their database and Redis DB between tests; pick unused `TEST_MONGO_DB` / `TEST_REDIS_DB` values
+when running several suites at once.
 
-## Production notes
+## Production
 
-- Set strong `JWT_*` secrets and `SUPER_ADMIN_PASSWORD`; never ship `.env.example` values.
-- Enable authentication on MongoDB and Redis (`MONGO_INITDB_ROOT_*`, `requirepass`) and put credentials in `MONGO_URI` / `REDIS_URL`.
-- `MockSmsProvider` refuses to run when `NODE_ENV=production`.
+See [`DEPLOY.md`](DEPLOY.md). The API refuses to start in production with mock drivers, the Zibal sandbox
+merchant, a non-https `WEB_ORIGIN`, the example JWT secrets or a weak admin password.
