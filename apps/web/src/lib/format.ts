@@ -3,7 +3,9 @@
  * dates are Jalali in Asia/Tehran.
  */
 
-const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+import { toAsciiDigits } from '@seko/shared';
+
+const FA_DIGITS ='۰۱۲۳۴۵۶۷۸۹';
 const TZ = 'Asia/Tehran';
 
 /** Latin / Arabic-Indic digits → Persian; `.` between digits → `٫`; `-` before a digit → `−`. */
@@ -14,6 +16,15 @@ export function faNum(v: number | string): string {
     .replace(/(^|[^\w])-(?=\d)/g, '$1−')
     .replace(/[0-9]/g, (d) => FA_DIGITS[+d])
     .replace(/[٠-٩]/g, (d) => FA_DIGITS[d.charCodeAt(0) - 0x0660]);
+}
+
+/**
+ * A number typed by the user: Persian, Arabic-Indic or Latin digits, thousands separators (`٬ , space`) and a
+ * decimal mark (`٫` or `.`). NaN for empty or anything else. Every numeric input parses through this.
+ */
+export function parseFaNumber(input: string): number {
+  const s = toAsciiDigits(input).replace(/[٬,\s]/g, '').replace('٫', '.');
+  return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
 }
 
 function group(n: number): string {

@@ -42,6 +42,7 @@ describe('ClassFormPage', () => {
     await userEvent.selectOptions(screen.getByLabelText('رشتهٔ ورزشی'), 'wushu');
     await userEvent.click(screen.getByRole('button', { name: 'شنبه' }));
     await userEvent.click(screen.getByRole('button', { name: 'دوشنبه' }));
+    expect(screen.getByLabelText('ظرفیت')).toHaveValue('۲۰');
     await userEvent.clear(screen.getByLabelText('ظرفیت'));
     await userEvent.type(screen.getByLabelText('ظرفیت'), '۱۶');
     await userEvent.type(screen.getByLabelText('شهریهٔ ماهانه (تومان)'), '1500000');
@@ -76,7 +77,8 @@ describe('ClassFormPage', () => {
     });
     renderPage(<ClassFormPage />, { path: '/coach/classes/c1/edit', pattern: '/coach/classes/:id/edit', auth });
     const cap = await screen.findByLabelText('ظرفیت');
-    await waitFor(() => expect(cap).toHaveValue('24'));
+    await waitFor(() => expect(cap).toHaveValue('۲۴'));
+    expect(screen.getByLabelText('شهریهٔ ماهانه (تومان)')).toHaveValue('۱۸۰۰۰۰۰');
     await userEvent.clear(cap);
     await userEvent.type(cap, '30');
     await userEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }));

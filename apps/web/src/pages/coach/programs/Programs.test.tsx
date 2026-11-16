@@ -101,4 +101,14 @@ describe('ProgramDetailPage', () => {
     expect(items[3]).toEqual({ week: 5, title: 'کشش پروانه' });
     expect(items[0]).toEqual({ week: 5, title: 'گرم‌کردن پویا', durationMin: 10 });
   });
+
+  it('reads the minutes typed with Arabic-Indic digits', async () => {
+    const fetch = mockFetch(routes());
+    renderPage(<ProgramDetailPage />, { path: '/coach/programs/p1', pattern: '/coach/programs/:id', auth });
+    await userEvent.type(await screen.findByLabelText('تمرین جدید'), 'کشش پروانه');
+    await userEvent.type(screen.getByPlaceholderText('دقیقه'), '١٥');
+    await userEvent.click(screen.getByRole('button', { name: 'افزودن تمرین' }));
+    await waitFor(() => expect(bodyOf(fetch, 'PATCH', '/coach/programs/p1')).toBeDefined());
+    expect(bodyOf(fetch, 'PATCH', '/coach/programs/p1').items[3]).toEqual({ week: 5, title: 'کشش پروانه', durationMin: 15 });
+  });
 });
