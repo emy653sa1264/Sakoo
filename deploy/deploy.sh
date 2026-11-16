@@ -5,12 +5,8 @@
 #   deploy/deploy.sh --list     releases deployed on this server, newest last
 set -euo pipefail
 cd "$(dirname "$0")"
-ENV_FILE=${ENV_FILE:-./.env.prod}
-set -a
-# shellcheck disable=SC1090
-. "$ENV_FILE"
-set +a
-compose() { docker compose -f docker-compose.prod.yml --env-file "$ENV_FILE" "$@"; }
+# shellcheck source=deploy/lib.sh
+. ./lib.sh
 
 if [ "${1:-}" = --list ]; then cat releases.log 2>/dev/null || echo "no releases yet"; exit 0; fi
 

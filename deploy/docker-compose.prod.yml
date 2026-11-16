@@ -87,7 +87,8 @@ services:
     <<: *restart
     image: ${REDIS_IMAGE:-redis:7-alpine}
     # Redis holds sessions, OTPs and rate limits: persist them so a restart doesn't sign everyone out.
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?}"]
+    # The password reaches redis-server as config on stdin, so it never shows in the process list.
+    command: ["sh", "-c", "printf 'requirepass %s\\n' \"$$REDISCLI_AUTH\" | exec redis-server - --appendonly yes"]
     environment:
       REDISCLI_AUTH: ${REDIS_PASSWORD:?}
     volumes:

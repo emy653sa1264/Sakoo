@@ -91,7 +91,7 @@ deploy/deploy.sh <previous-tag>      # e.g. deploy/deploy.sh 79bf032 — no rebu
 15 3 * * * /opt/seko/deploy/backup.sh >> /opt/seko/deploy/backups/backup.log 2>&1
 ```
 
-**Copy the backups off the server** to another host or to object storage. A backup on the same disk does not survive the loss of that disk.
+Backup files are readable by their owner only. **Copy the backups off the server** to another host or to object storage, and encrypt them on the way (for example with `age` or `gpg`): they contain every user's personal data. A backup on the same disk does not survive the loss of that disk.
 
 To restore, run the script below. It asks for confirmation, then replaces the database and the uploaded files and restarts the API:
 
