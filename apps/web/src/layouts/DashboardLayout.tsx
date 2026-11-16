@@ -1,5 +1,5 @@
 import { RoleLabels, type Role } from '@seko/shared';
-import { Bell, Check, LogOut, Settings } from 'lucide-react';
+import { Check, LogOut, Settings } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Logo } from '@/components/brand/Logo';
@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { InstallHint } from '@/components/common/InstallHint';
+import { NotificationBell } from '@/features/notifications/NotificationBell';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { displayName, useAuth } from '@/lib/auth';
 import { faNum } from '@/lib/format';
@@ -153,9 +154,12 @@ export function DashboardLayout({ role, badges, children }: DashboardLayoutProps
     <div className="min-h-dvh bg-surface">
       {/* desktop sidebar */}
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-[264px] flex-col border-e border-line bg-white px-4 pt-7 pb-4 lg:flex">
-        <Link to={ROLE_BASE[role]} className="mb-7 px-3">
-          <Logo size="sm" />
-        </Link>
+        <div className="mb-7 flex items-center justify-between ps-3">
+          <Link to={ROLE_BASE[role]}>
+            <Logo size="sm" />
+          </Link>
+          <NotificationBell role={role} className="size-10" />
+        </div>
         <nav aria-label="منوی اصلی" className="-mx-1 flex-1 overflow-y-auto px-1">
           <NavList items={items} badges={badges} />
         </nav>
@@ -170,9 +174,7 @@ export function DashboardLayout({ role, badges, children }: DashboardLayoutProps
           <Logo size="sm" markOnly />
         </Link>
         <span className="truncate text-base font-bold text-ink">{title ?? RoleLabels[role]}</span>
-        <button type="button" className="relative grid size-11 place-items-center rounded-full text-ink-2" aria-label="اعلان‌ها">
-          <Bell className="size-5" aria-hidden="true" />
-        </button>
+        <NotificationBell role={role} className="rounded-full" />
       </header>
 
       <main className="pb-24 lg:ms-[264px] lg:pb-0">

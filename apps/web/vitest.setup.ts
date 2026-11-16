@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
 afterEach(() => cleanup());
+
+// Lazy route chunks are transformed on first import; under a loaded machine that exceeds the 1s default.
+configure({ asyncUtilTimeout: 4000 });
 
 // jsdom gaps used by radix / cmdk / layouts
 if (!window.matchMedia) {

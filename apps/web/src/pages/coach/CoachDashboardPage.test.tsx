@@ -1,0 +1,65 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { fakeAuth, me, mockFetch, renderPage } from '@/test/render';
+import { dashboardFixture, sessionFixture, TODAY } from '@/features/coach/fixtures';
+import CoachDashboardPage from './CoachDashboardPage';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const auth = fakeAuth({ user: me({ firstName: 'علی', roles: [{ role: 'coach', status: 'approved', coachCode: '4218' }] }) });
+
+function setup(over = {}, invites: unknown[] = []) {
+  return mockFetch({
+    'GET /coach/dashboard': () => dashboardFixture(over),
+    'GET /coach/club-invites': () => invites,
+    'GET /notifications/unread-count': () => ({ count: 2 }),
+    'POST /coach/classes/c1/sessions': () => sessionFixture(),
+  });
+}
+
+describe('CoachDashboardPage (board 04)', () => {
+  it('greets the coach and shows the next class, KPIs and honest estimates', async () => {
+    setup();
+    renderPage(<CoachDashboardPage />, { path: '/coach', auth });
+    expect(await screen.findByRole('heading', { level: 1, name: 'سلام علی، روز خوبی داشته باشید' })).toBeInTheDocument();
+    const next = screen.getByRole('region', { name: /کلاس بعدی/ });
+    expect(within(next).getByText('تکواندو نونهالان · گروه آ')).toBeInTheDocument();
+    expect(within(next).getByText('۴۰ دقیقهٔ دیگر', { exact: false })).toBeInTheDocument();
+
+    const kpis = screen.getByRole('region', { name: 'شاخص‌های کلیدی' });
+    expect(within(kpis).getByText('۸۶')).toBeInTheDocument();
+    expect(within(kpis).getByText('۹۲٪')).toBeInTheDocument();
+    expect(within(kpis).getByText('۴۸٫۶')).toBeInTheDocument();
+    expect(within(kpis).getAllByText('تخمینی').length).toBeGreaterThan(0);
+
+    expect(screen.getByRole('region', { name: 'نرخ حضور هفتگی' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'روند درآمد ماهانه' })).toBeInTheDocument();
+    expect(screen.getByText('سارا محمدی')).toBeInTheDocument();
+    expect(screen.getByText('۳ غیبت پشت سر هم')).toBeInTheDocument();
+    expect(screen.getByText('۳ درخواست عضویت')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /برنامهٔ هفتگی ووشو/ })).toHaveAttribute('href', '/coach/programs/p1');
+  });
+
+  it('opens today’s session and goes to attendance taking', async () => {
+    const fetch = setup();
+    renderPage(<CoachDashboardPage />, { path: '/coach', auth });
+    const next = await screen.findByRole('region', { name: /کلاس بعدی/ });
+    await userEvent.click(within(next).getByRole('button', { name: 'ثبت حضور و غیاب' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/coach/attendance/s1'));
+    const call = fetch.mock.calls.find(([u]) => String(u).includes('/coach/classes/c1/sessions'));
+    expect(JSON.parse(String(call![1]!.body))).toEqual({ date: TODAY });
+  });
+
+  it('shows pending club invitations', async () => {
+    setup({}, [{ clubId: 'k1', name: 'باشگاه آرین', disciplines: [] }]);
+    renderPage(<CoachDashboardPage />, { path: '/coach', auth });
+    expect(await screen.findByRole('link', { name: /دعوت باشگاه آرین/ })).toHaveAttribute('href', '/coach/invites');
+  });
+
+  it('shows an empty next-class state for a coach with no classes', async () => {
+    setup({ nextSession: null, today: [], todayClassCount: 0 });
+    renderPage(<CoachDashboardPage />, { path: '/coach', auth });
+    expect(await screen.findByText('کلاسی در هفتهٔ پیش رو ندارید')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /کلاس جدید/ })[0]).toHaveAttribute('href', '/coach/classes/new');
+  });
+});
