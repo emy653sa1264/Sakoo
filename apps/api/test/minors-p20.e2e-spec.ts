@@ -4,7 +4,7 @@ import { createTestApp, TestApp } from './test-app.js';
 import { adminLogin, auth, createUser } from './helpers.js';
 import { makeCoach, makeStudent, makeParent, classBody, eventually } from './training-helpers.js';
 import { SMS_PROVIDER, SmsProvider } from '../src/sms/sms.provider.js';
-import { REMINDER_SMS_CONCURRENCY } from '../src/finance/finance.service.js';
+import { SMS_QUEUE_CONCURRENCY as REMINDER_SMS_CONCURRENCY } from '../src/sms/sms.queue.js';
 
 /** Deferred minors from p17/p18 (docs/superpowers/decisions-phase4.md). */
 describe('p20 deferred minors', () => {
@@ -43,12 +43,15 @@ describe('p20 deferred minors', () => {
     it('while the SMS gateway is down, unknown login numbers also answer 502 (no enumeration through 502)', async () => {
       await createUser(t, '09121112266');
       vi.spyOn(sms(), 'sendOtp').mockRejectedValue(new Error('Kavenegar verify/lookup failed: status 502'));
+      // Login delivery is asynchronous (p22): the failure is recorded in the background.
+      await otp('09121112266', 'login').expect(204);
+      await eventually(async () => expect(await t.redis.exists('sms:down')).toBe(1));
       expect((await otp('09121112266', 'login').expect(502)).body.code).toBe('SMS_UNAVAILABLE');
       expect((await otp('09121112277', 'login').expect(502)).body.code).toBe('SMS_UNAVAILABLE');
-      // Recovery: the next successful send clears the outage flag.
+      // Recovery: a successful send (signup still sends synchronously) clears the outage flag for everyone.
       vi.mocked(sms().sendOtp).mockResolvedValue(undefined);
+      await otp('09121112288', 'signup').expect(204);
       await otp('09121112266', 'login').expect(204);
-      await t.redis.del('otp:cd:09121112277');
       await otp('09121112277', 'login').expect(204);
     });
   });

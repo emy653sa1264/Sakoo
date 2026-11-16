@@ -30,7 +30,8 @@ export class OtpService {
 
   /**
    * Generates and sends a code. `deliver: false` (a login request for a number with no account) applies the same
-   * cooldown, hourly cap and outage answer but sends nothing, so responses never reveal whether an account exists.
+   * cooldown, hourly cap and outage answer but sends nothing. Login delivery is asynchronous (see below); signup
+   * waits for the gateway so it can answer 502 at once.
    */
   async send(mobile: string, purpose: OtpPurpose, opts: { deliver?: boolean } = {}): Promise<void> {
     const cooldown = await this.redis.set(`otp:cd:${mobile}`, '1', 'EX', OTP_COOLDOWN_SECONDS, 'NX');
@@ -43,16 +44,25 @@ export class OtpService {
     if (count > OTP_MAX_PER_HOUR) {
       throw new AppException('OTP_RATE_LIMIT', 'تعداد درخواست کد بیش از حد مجاز است. بعداً تلاش کنید.', 429);
     }
-    if (opts.deliver === false) {
-      if (await this.redis.exists(SMS_DOWN_KEY)) throw await this.liftAndFail(mobile);
-      return;
-    }
+    // Login answers the same way for every number: the outage check comes first, and delivery runs in the
+    // background, so neither the status nor the response time shows whether the number has an account.
+    if (purpose === 'login' && (await this.redis.exists(SMS_DOWN_KEY))) throw await this.liftAndFail(mobile);
+    if (opts.deliver === false) return;
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     await this.redis
       .multi()
       .set(`otp:${purpose}:${mobile}`, code, 'EX', OTP_TTL_SECONDS)
       .del(`otp:att:${purpose}:${mobile}`)
       .exec();
+    if (purpose === 'login') {
+      void this.deliver(mobile, purpose, code).catch(() => undefined); // failures are recorded by deliver()
+      return;
+    }
+    await this.deliver(mobile, purpose, code);
+  }
+
+  /** Sends the code. A timeout counts as sent; a definite failure drops the code, flags the outage and throws 502. */
+  private async deliver(mobile: string, purpose: OtpPurpose, code: string): Promise<void> {
     try {
       await this.sms.sendOtp(mobile, code);
       await this.redis.del(SMS_DOWN_KEY, SMS_TIMEOUTS_KEY);

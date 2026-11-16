@@ -196,3 +196,10 @@ Fresh reviewer: no Critical, five Important, five Minor.
 - Final: fixed Minor — `restore.sh` stops web and api during the restore and clears Redis afterwards (everyone signs in again).
 - Final: minor (deferred): login OTP timing still differs between known numbers (waits for Kavenegar) and unknown ones (answers at once); this predates p20.
 - Final: minor (deferred): reminder SMS still queued in memory when the API restarts are lost (the fees stay marked reminded for 24 h); the concurrency cap of 2 is per request, not global.
+
+## p22 — the last two minors (2026-11-16)
+- Fixed: login OTP no longer reveals accounts through response time — the outage check runs first for every number and delivery runs in the background, so known and unknown numbers answer equally fast; a background definite failure drops the code, lifts the cooldown and sets `sms:down`, so the user's next request (and everyone's) answers 502 — tests "a known number answers without waiting for the SMS gateway" and "a background delivery failure…" RED→GREEN; the p20 outage test now expects the first login to answer 204.
+- Fixed: plain SMS (reminders) go through `SmsQueue`, a Redis outbox (`sms:queue` → `sms:queue:processing`) drained by at most 2 senders per API process; startup moves interrupted sends back into the queue, so a restart loses nothing — tests "is shared by every caller…" and "messages left in flight by a restart are sent…" RED→GREEN.
+- Ruling: signup OTP still waits for the gateway and answers 502 at once — its response never depends on whether an account exists — cost if wrong: none.
+- Ruling: while `sms:down` is set (5 min), login requests answer 502 without trying the gateway; it clears on any successful send (signup still tries) or by expiry — cost if wrong: up to 5 min of 502 for login after the gateway recovers.
+- Ruling: the SMS queue is at-least-once and assumes one API process (as deployed): a crash mid-send may repeat that one message — cost if wrong: a duplicate reminder.

@@ -7,7 +7,7 @@ import { HealthController } from './health/health.controller.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AdminPingController } from './admin/admin-ping.controller.js';
-import { SmsModule } from './sms/sms.provider.js';
+import { SmsModule } from './sms/sms.module.js';
 import { ReferenceModule } from './reference/reference.controller.js';
 import { FilesModule } from './files/files.controller.js';
 import { RegistrationsModule } from './registrations/registrations.module.js';

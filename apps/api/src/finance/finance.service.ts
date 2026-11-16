@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types, isValidObjectId } from 'mongoose';
 import { toPersianDigits } from '@seko/shared';
@@ -9,7 +9,7 @@ import { SettingsService } from '../settings/settings.module.js';
 import { WalletEntry, type WalletEntryDocument, toEntryDto } from '../wallet/wallet.schema.js';
 import { User } from '../users/user.schema.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { SMS_PROVIDER, type SmsProvider } from '../sms/sms.provider.js';
+import { SmsQueue, type SmsJob } from '../sms/sms.queue.js';
 import { AppException } from '../common/errors.js';
 import { addDays, jalaliMonthStart, tehranDate, tehranInstant } from '../training/tehran.js';
 import { REMINDER_INTERVAL_MS, TuitionReminder } from './reminder.schema.js';
@@ -53,14 +53,8 @@ function monthBounds(start: string) {
 }
 
 /** Coach finance report (tuition received, per class, unpaid fees) and payment reminders. */
-/** Reminder SMS in flight at once. */
-export const REMINDER_SMS_CONCURRENCY = 2;
-type SmsJob = { mobile: string; text: string };
-
 @Injectable()
 export class CoachFinanceService {
-  private readonly log = new Logger(CoachFinanceService.name);
-
   constructor(
     @InjectModel(TrainingClass.name) private readonly classes: Model<TrainingClass>,
     @InjectModel(ParentLink.name) private readonly links: Model<ParentLink>,
@@ -70,7 +64,7 @@ export class CoachFinanceService {
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly roster: RosterService,
     private readonly notifications: NotificationsService,
-    @Inject(SMS_PROVIDER) private readonly sms: SmsProvider,
+    private readonly smsQueue: SmsQueue,
     private readonly settings: SettingsService,
   ) {}
 
@@ -216,8 +210,8 @@ export class CoachFinanceService {
     for (const row of claimed) byStudent.set(row.studentId, [...(byStudent.get(row.studentId) ?? []), row]);
     const texts: SmsJob[] = [];
     for (const rows of byStudent.values()) texts.push(...(await this.deliver(rows)));
-    // In the background, a few at a time: «همه» can mean dozens of messages and Kavenegar rate-limits bursts.
-    void this.sendSms(texts);
+    // Durable, rate-limited outbox: «همه» can mean dozens of messages, and a restart must not drop them.
+    await this.smsQueue.enqueue(texts);
     const sent = claimed.length;
     const skipped = targets.length - sent;
     if (!('all' in input) && skipped) {
@@ -240,16 +234,6 @@ export class CoachFinanceService {
       if (isDup(e)) return false;
       throw e;
     }
-  }
-
-  private async sendSms(jobs: SmsJob[]) {
-    const queue = [...jobs];
-    const worker = async () => {
-      for (let job = queue.shift(); job; job = queue.shift()) {
-        await this.sms.sendText(job.mobile, job.text).catch((e) => this.log.error(`reminder SMS failed: ${e}`));
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(REMINDER_SMS_CONCURRENCY, queue.length) }, worker));
   }
 
   /** Notifies the student and linked parents in-app; returns the SMS to send. */
