@@ -11,6 +11,8 @@ export class StoredFile {
   @Prop({ required: true }) size: number;
   @Prop({ required: true }) originalName: string;
   @Prop({ required: true }) key: string;
+  /** Viewable by any signed-in user (e.g. an approved coach's profile photo shown in coach search). */
+  @Prop({ default: false }) public: boolean;
   createdAt: Date;
 }
 export type StoredFileDocument = HydratedDocument<StoredFile>;

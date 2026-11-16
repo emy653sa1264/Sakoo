@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types, isValidObjectId } from 'mongoose';
 import { randomInt } from 'node:crypto';
 import { ApplicantRole, ApplicationItemKey, RegistrationStatus, normalizePersianText, toAsciiDigits } from '@seko/shared';
-import { Application, ApplicationDocument } from './application.schema.js';
+import { Application, ApplicationDocument, ApplicationItem } from './application.schema.js';
 import { RegistrationsService, escapeRegex, fileIdsOf, toApplicationDto } from './registrations.service.js';
 import { User, UserDocument } from '../users/user.schema.js';
 import { UsersService } from '../users/users.service.js';
@@ -113,7 +113,7 @@ export class AdminRegistrationsService {
         { $count: 'n' },
       ]),
       this.applications.aggregate<{ avg: number }>([
-        { $match: { decidedAt: { $gte: weekAgo } } },
+        { $match: { decidedAt: { $gte: weekAgo }, status: { $in: ['approved', 'rejected', 'correction_required'] } } },
         { $group: { _id: null, avg: { $avg: { $subtract: ['$decidedAt', '$submittedAt'] } } } },
       ]),
       this.applications.aggregate<{ _id: ApplicantRole; n: number }>([
@@ -152,48 +152,104 @@ export class AdminRegistrationsService {
   }
 
   async approve(id: string, admin: UserDocument) {
-    const app = await this.findPending(id);
-    const coachCode = app.role === 'coach' ? await this.uniqueCoachCode() : undefined;
-    this.decide(app, 'approved', admin);
-    app.items.forEach((i) => (i.status = 'ok'));
-    await app.save();
-    await this.users.addOrUpdateRole(app.userId, { role: app.role, status: 'approved', applicationId: app._id, coachCode });
+    const before = await this.findPending(id);
+    const items = before.items.map((i) => ({ key: i.key, status: 'ok' as const }));
+    const app = await this.transition(before, 'approved', admin, undefined, items);
+    try {
+      if (app.role === 'coach') {
+        await this.approveCoachRole(app);
+        await this.files.publishPhotos([String((app.data as Record<string, unknown>).photoFileId)]);
+      } else {
+        await this.users.addOrUpdateRole(app.userId, { role: app.role, status: 'approved', applicationId: app._id });
+      }
+    } catch (e) {
+      await this.revert(app, before);
+      throw e;
+    }
     this.registrations.emit(app);
     return toApplicationDto(app);
   }
 
   async reject(id: string, admin: UserDocument, message: string) {
-    const app = await this.findPending(id);
-    this.decide(app, 'rejected', admin, message);
-    await app.save();
-    await this.users.addOrUpdateRole(app.userId, { role: app.role, status: 'rejected', applicationId: app._id });
+    const before = await this.findPending(id);
+    const app = await this.transition(before, 'rejected', admin, message, before.items);
+    await this.writeRoleOrRevert(app, before, 'rejected');
     this.registrations.emit(app);
     return toApplicationDto(app);
   }
 
-  async requestCorrection(id: string, admin: UserDocument, message: string, items: { key: ApplicationItemKey; note?: string }[]) {
-    const app = await this.findPending(id);
-    const flagged = new Map(items.map((i) => [i.key, i.note]));
-    if (![...flagged.keys()].every((k) => app.items.some((i) => i.key === k))) {
+  async requestCorrection(id: string, admin: UserDocument, message: string, flaggedItems: { key: ApplicationItemKey; note?: string }[]) {
+    const before = await this.findPending(id);
+    const flagged = new Map(flaggedItems.map((i) => [i.key, i.note]));
+    if (![...flagged.keys()].every((k) => before.items.some((i) => i.key === k))) {
       throw new AppException('UNKNOWN_ITEM', 'بخش انتخاب‌شده در این درخواست وجود ندارد.', 400);
     }
-    app.items.forEach((i) => {
-      i.status = flagged.has(i.key) ? 'rejected' : 'ok';
-      i.note = flagged.get(i.key);
-    });
-    this.decide(app, 'correction_required', admin, message);
-    await app.save();
-    await this.users.addOrUpdateRole(app.userId, { role: app.role, status: 'correction_required', applicationId: app._id });
+    const items = before.items.map((i) => ({
+      key: i.key,
+      status: flagged.has(i.key) ? ('rejected' as const) : ('ok' as const),
+      ...(flagged.get(i.key) ? { note: flagged.get(i.key) } : {}),
+    }));
+    const app = await this.transition(before, 'correction_required', admin, message, items);
+    await this.writeRoleOrRevert(app, before, 'correction_required');
     this.registrations.emit(app);
     return toApplicationDto(app);
   }
 
-  private decide(app: ApplicationDocument, status: RegistrationStatus, admin: UserDocument, message?: string) {
-    app.status = status;
-    app.adminMessage = message;
-    app.decidedAt = new Date();
-    app.decidedBy = admin._id;
-    app.history.push({ status, at: new Date(), by: admin._id, note: message });
+  /** Atomically moves a still-pending application to `status`; a concurrent decision gets 409. */
+  private async transition(
+    before: ApplicationDocument,
+    status: RegistrationStatus,
+    admin: UserDocument,
+    message: string | undefined,
+    items: ApplicationItem[],
+  ): Promise<ApplicationDocument> {
+    const now = new Date();
+    const app = await this.applications.findOneAndUpdate(
+      { _id: before._id, status: 'pending' },
+      {
+        $set: { status, open: status === 'correction_required', items, adminMessage: message, decidedAt: now, decidedBy: admin._id },
+        $push: { history: { status, at: now, by: admin._id, ...(message ? { note: message } : {}) } },
+      },
+      { new: true },
+    );
+    if (!app) throw notPending();
+    return app;
+  }
+
+  /** Compensates a transition whose follow-up write failed, so the request goes back to the queue. */
+  private async revert(app: ApplicationDocument, before: ApplicationDocument) {
+    await this.applications.updateOne(
+      { _id: app._id, status: app.status },
+      {
+        $set: { status: 'pending', open: true, items: before.items, adminMessage: before.adminMessage },
+        $unset: { decidedAt: 1, decidedBy: 1 },
+        $pop: { history: 1 },
+      },
+    );
+  }
+
+  private async writeRoleOrRevert(app: ApplicationDocument, before: ApplicationDocument, status: RegistrationStatus) {
+    try {
+      await this.users.addOrUpdateRole(app.userId, { role: app.role, status, applicationId: app._id });
+    } catch (e) {
+      await this.revert(app, before);
+      throw e;
+    }
+  }
+
+  /** Writes the approved coach role with a fresh unique 4-digit code, retrying on a code collision. */
+  private async approveCoachRole(app: ApplicationDocument) {
+    for (let i = 0; i < 20; i++) {
+      const coachCode = String(randomInt(1000, 10000));
+      if (await this.userModel.exists({ 'roles.coachCode': coachCode })) continue;
+      try {
+        await this.users.addOrUpdateRole(app.userId, { role: 'coach', status: 'approved', applicationId: app._id, coachCode });
+        return;
+      } catch (e: any) {
+        if (e?.code !== 11000) throw e;
+      }
+    }
+    throw new AppException('INTERNAL_ERROR', 'ساخت کد مربی ممکن نشد. دوباره تلاش کنید.', 500);
   }
 
   private async find(id: string): Promise<ApplicationDocument> {
@@ -204,17 +260,11 @@ export class AdminRegistrationsService {
 
   private async findPending(id: string): Promise<ApplicationDocument> {
     const app = await this.find(id);
-    if (app.status !== 'pending') throw new AppException('NOT_PENDING', 'این درخواست قبلاً بررسی شده است.', 409);
+    if (app.status !== 'pending') throw notPending();
     return app;
   }
-
-  private async uniqueCoachCode(): Promise<string> {
-    for (let i = 0; i < 50; i++) {
-      const code = String(randomInt(1000, 10000));
-      if (!(await this.userModel.exists({ 'roles.coachCode': code }))) return code;
-    }
-    throw new AppException('INTERNAL_ERROR', 'ساخت کد مربی ممکن نشد.', 500);
-  }
 }
+
+const notPending = () => new AppException('NOT_PENDING', 'این درخواست قبلاً بررسی شده است.', 409);
 
 export type { Types };

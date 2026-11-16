@@ -47,14 +47,28 @@ export class UsersService {
     entry: RoleEntry,
     extra: Partial<Pick<User, 'firstName' | 'lastName'>> = {},
   ): Promise<UserDocument> {
-    const user = await this.users.findById(userId);
-    if (!user) throw new AppException('USER_NOT_FOUND', 'کاربر یافت نشد.', 404);
-    user.roles = [...user.roles.filter((r) => r.role !== entry.role), entry];
-    if (extra.firstName) user.firstName = extra.firstName;
-    if (extra.lastName) user.lastName = extra.lastName;
-    if (entry.status === 'approved' && !user.activeRole) user.activeRole = entry.role;
-    await user.save();
-    return user;
+    // Atomic updates (no read-modify-save) so concurrent writes never hit a VersionError.
+    const names: Record<string, string> = {};
+    if (extra.firstName) names.firstName = extra.firstName;
+    if (extra.lastName) names.lastName = extra.lastName;
+    const _id = new Types.ObjectId(String(userId));
+    const clean = Object.fromEntries(Object.entries(entry).filter(([, v]) => v !== undefined));
+    const replaced = await this.users.updateOne({ _id, 'roles.role': entry.role }, { $set: { 'roles.$': clean, ...names } });
+    if (!replaced.matchedCount) {
+      const pushed = await this.users.updateOne(
+        { _id, 'roles.role': { $ne: entry.role } },
+        { $push: { roles: clean }, $set: names },
+      );
+      if (!pushed.matchedCount) {
+        // Either the user is gone or a concurrent writer just added the role: retry the replace once.
+        const retry = await this.users.updateOne({ _id, 'roles.role': entry.role }, { $set: { 'roles.$': clean, ...names } });
+        if (!retry.matchedCount) throw new AppException('USER_NOT_FOUND', 'کاربر یافت نشد.', 404);
+      }
+    }
+    if (entry.status === 'approved') {
+      await this.users.updateOne({ _id, activeRole: { $exists: false } }, { $set: { activeRole: entry.role } });
+    }
+    return (await this.users.findById(_id))!;
   }
 
   async setActiveRole(user: UserDocument, role: string): Promise<UserDocument> {

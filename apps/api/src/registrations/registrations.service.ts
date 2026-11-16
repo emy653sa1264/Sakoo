@@ -87,6 +87,7 @@ export class RegistrationsService {
       userId: user._id,
       role,
       status: 'pending',
+      open: true,
       data: { ...data, ...extra },
       searchName: normalizePersianText(`${data.firstName} ${data.lastName}`),
       items: itemKeysFor(data).map((key) => ({ key, status: 'pending' as const })),
@@ -129,6 +130,8 @@ export class RegistrationsService {
     app.searchName = normalizePersianText(`${data.firstName} ${data.lastName}`);
     app.status = 'pending';
     app.adminMessage = undefined;
+    app.decidedAt = undefined;
+    app.decidedBy = undefined;
     app.submittedAt = new Date();
     app.history.push({ status: 'pending', at: new Date(), note: 'ارسال دوباره پس از اصلاح' });
     await app.save();
@@ -202,6 +205,9 @@ export class RegistrationsService {
       try {
         return await this.applications.create({ ...doc, trackingCode: String(randomInt(10000, 100000)) });
       } catch (e: any) {
+        if (e?.code === 11000 && e?.keyPattern?.userId) {
+          throw new AppException('APPLICATION_EXISTS', 'درخواست شما برای این نقش در حال بررسی است.', 409);
+        }
         if (e?.code !== 11000 || !e?.keyPattern?.trackingCode) throw e;
       }
     }

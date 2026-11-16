@@ -24,6 +24,8 @@ export class Application {
   @Prop({ type: Types.ObjectId, required: true, index: true }) userId: Types.ObjectId;
   @Prop({ required: true, type: String, index: true }) role: ApplicantRole;
   @Prop({ required: true, type: String, index: true }) status: RegistrationStatus;
+  /** true while pending or correction_required (backs the one-open-application unique index). */
+  @Prop({ required: true, default: true }) open: boolean;
   @Prop({ required: true, unique: true }) trackingCode: string;
   /** Validated, normalized RoleApplicationInput (minus `role`). Student data also stores `coachUserId`. */
   @Prop({ type: MSchema.Types.Mixed, required: true }) data: Omit<RoleApplicationInput, 'role'> & Record<string, unknown>;
@@ -39,6 +41,8 @@ export class Application {
 export type ApplicationDocument = HydratedDocument<Application>;
 export const ApplicationSchema = SchemaFactory.createForClass(Application);
 ApplicationSchema.index({ status: 1, submittedAt: 1 });
+/** At most one open (pending / correction_required) application per user and role, enforced by the database. */
+ApplicationSchema.index({ userId: 1, role: 1 }, { unique: true, partialFilterExpression: { open: true } });
 
 export const ApplicationEvents = { StatusChanged: 'registration.status_changed' } as const;
 export interface ApplicationStatusChangedEvent {

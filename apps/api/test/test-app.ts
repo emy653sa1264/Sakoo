@@ -23,6 +23,7 @@ export async function createTestApp(): Promise<TestApp> {
   const app = moduleRef.createNestApplication({ logger: ['error'] });
   configureApp(app);
   await app.init();
+  await Promise.all(app.get<Connection>(getConnectionToken()).modelNames().map((n) => app.get<Connection>(getConnectionToken()).model(n).init()));
   const mongo = app.get<Connection>(getConnectionToken());
   const redis = app.get<Redis>(REDIS);
   const http = () => request(app.getHttpServer());

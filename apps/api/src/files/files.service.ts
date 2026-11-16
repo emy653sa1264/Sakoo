@@ -46,7 +46,7 @@ export class FilesService {
     const file = isValidObjectId(id) ? await this.files.findById(id) : null;
     if (!file) throw new AppException('FILE_NOT_FOUND', 'فایل یافت نشد.', 404);
     const isAdmin = user.roles.some((r) => r.role === 'super_admin' && r.status === 'approved');
-    if (!isAdmin && !file.ownerId.equals(user._id)) {
+    if (!isAdmin && !file.public && !file.ownerId.equals(user._id)) {
       throw new AppException('FORBIDDEN', 'به این فایل دسترسی ندارید.', 403);
     }
     return file;
@@ -54,6 +54,12 @@ export class FilesService {
 
   stream(file: StoredFileDocument) {
     return this.storage.get(file.key);
+  }
+
+  /** Makes photos viewable by signed-in users. Only photo-kind files are ever published. */
+  async publishPhotos(ids: string[]): Promise<void> {
+    const valid = ids.filter(isValidObjectId);
+    if (valid.length) await this.files.updateMany({ _id: { $in: valid }, kind: 'photo' }, { $set: { public: true } });
   }
 
   findMany(ids: string[]): Promise<StoredFileDocument[]> {

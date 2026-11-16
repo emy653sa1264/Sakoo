@@ -121,6 +121,10 @@ async function main() {
   const appModel = app.get<Model<Application>>(getModelToken(Application.name));
   const superAdmin = (await users.findByMobile(env().SUPER_ADMIN_MOBILE)) as UserDocument;
 
+  // Backfill the `open` flag for applications created before it existed.
+  await appModel.updateMany({ open: { $exists: false }, status: { $in: ['pending', 'correction_required'] } }, { $set: { open: true } });
+  await appModel.updateMany({ open: { $exists: false } }, { $set: { open: false } });
+
   let created = 0;
   for (const p of personas) {
     if (await users.findByMobile(p.mobile)) continue;
