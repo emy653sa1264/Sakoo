@@ -99,6 +99,18 @@ describe('FinancePage (/coach/finance)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('۲۴ ساعت گذشته');
   });
 
+  it('shows the first six unpaid fees and expands to all', async () => {
+    const row = financeFixture().unpaid[0];
+    const many = Array.from({ length: 8 }, (_, i) => ({ ...row, studentId: `x${i}`, studentName: `هنرجو ${i}` }));
+    setup({ unpaid: many });
+    renderPage(<FinancePage />, { path: '/coach/finance', auth });
+    const unpaid = await screen.findByRole('region', { name: 'شهریه‌های پرداخت‌نشده' });
+    expect(within(unpaid).getAllByRole('listitem')).toHaveLength(6);
+    expect(within(unpaid).getByText('۸ شهریهٔ معوق از ۸ هنرجو')).toBeInTheDocument();
+    await userEvent.click(within(unpaid).getByRole('button', { name: 'نمایش همه (۸ مورد)' }));
+    expect(within(unpaid).getAllByRole('listitem')).toHaveLength(8);
+  });
+
   it('shows empty states for a coach without classes', async () => {
     setup({ classes: [], unpaid: [], recent: [], summary: { ...financeFixture().summary, received: 0, outstanding: 0, overdueStudents: 0, expected: 0 } });
     renderPage(<FinancePage />, { path: '/coach/finance', auth });

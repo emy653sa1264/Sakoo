@@ -130,6 +130,18 @@ describe('coach finance + payment reminders', () => {
       expect(again.body).toEqual({ sent: 0, skipped: overdueNow });
     });
 
+    it('all at once sends one notification per student, listing every overdue fee', async () => {
+      const svc = t.app.get(CoachFinanceService);
+      const day16 = tehranInstant(addDays(jalaliMonthStart(today()), 15), '12:00');
+      const r = await svc.remind(new Types.ObjectId(coach.id), { all: true }, day16);
+      expect(r).toEqual({ sent: 4, skipped: 0 });
+      const n = (await t.http().get('/api/v1/notifications').set(auth(sara.token)).expect(200)).body.items;
+      const rem = n.filter((x: { type: string }) => x.type === 'tuition_reminder');
+      expect(rem).toHaveLength(1);
+      expect(rem[0].body).toContain('۲ شهریهٔ پرداخت‌نشده');
+      expect(rem[0].data).toMatchObject({ studentId: sara.id, count: 2 });
+    });
+
     it('refuses paid fees, wrong periods and invalid bodies', async () => {
       await payAsSara();
       await remind(coach.token, { classId, studentId: sara.id, period: cur() }).expect(409);

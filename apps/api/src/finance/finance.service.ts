@@ -201,12 +201,13 @@ export class CoachFinanceService {
       targets = [row];
     }
 
-    let sent = 0;
-    for (const row of targets) {
-      if (!(await this.claim(coachId, row, now))) continue;
-      sent++;
-      await this.deliver(row);
-    }
+    const claimed: UnpaidRow[] = [];
+    for (const row of targets) if (await this.claim(coachId, row, now)) claimed.push(row);
+    // One message per student (and their parents), listing every fee reminded now.
+    const byStudent = new Map<string, UnpaidRow[]>();
+    for (const row of claimed) byStudent.set(row.studentId, [...(byStudent.get(row.studentId) ?? []), row]);
+    for (const rows of byStudent.values()) await this.deliver(rows);
+    const sent = claimed.length;
     const skipped = targets.length - sent;
     if (!('all' in input) && skipped) {
       throw new AppException('REMINDER_TOO_SOON', 'برای این شهریه در ۲۴ ساعت گذشته یادآور فرستاده شده است.', 409);
@@ -230,17 +231,22 @@ export class CoachFinanceService {
     }
   }
 
-  private async deliver(row: UnpaidRow) {
+  private async deliver(rows: UnpaidRow[]) {
+    const [row] = rows;
     const studentId = new Types.ObjectId(row.studentId);
     const parentIds = (await this.links.find({ studentId }, { parentId: 1 }).lean()).map((l) => l.parentId);
     const recipients = [studentId, ...parentIds];
-    const text = `شهریهٔ ${row.studentName} برای «${row.classTitle}» — ${faPeriod(row.period)}: ${faToman(row.amount)} تومان هنوز پرداخت نشده است.`;
+    const fee = (r: UnpaidRow) => `«${r.classTitle}» — ${faPeriod(r.period)}`;
+    const text =
+      rows.length === 1
+        ? `شهریهٔ ${row.studentName} برای ${fee(row)}: ${faToman(row.amount)} تومان هنوز پرداخت نشده است.`
+        : `${row.studentName}: ${toPersianDigits(String(rows.length))} شهریهٔ پرداخت‌نشده (${rows.map(fee).join('، ')})؛ جمع ${faToman(rows.reduce((s, r) => s + r.amount, 0))} تومان.`;
     await this.notifications.notifyMany(recipients, {
       type: 'tuition_reminder',
       title: 'یادآور پرداخت شهریه',
       body: text,
       link: '/payments',
-      data: { studentId: row.studentId, classId: row.classId, period: row.period },
+      data: { studentId: row.studentId, classId: row.classId, period: row.period, count: rows.length },
     });
     const mobiles = (await this.users.find({ _id: { $in: recipients } }, { mobile: 1 }).lean()).map((u) => u.mobile);
     const sms = `سکو: ${text} پرداخت از بخش «پرداخت‌ها».`;

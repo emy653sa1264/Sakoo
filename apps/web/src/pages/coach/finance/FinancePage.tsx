@@ -177,8 +177,9 @@ function MonthBars({ months, value, onChange }: { months: FinanceMonth[]; value:
   return (
     <Panel title="روند شهریهٔ دریافتی" subtitle="دوازده ماه اخیر · برای دیدن جزئیات روی ماه بزنید">
       <ul className="flex h-[150px] items-end gap-1 sm:gap-2" aria-label="شهریهٔ دریافتی ماهانه">
-        {months.map((m) => {
+        {months.map((m, i) => {
           const active = m.period === value;
+          const labelled = active || (months.length - 1 - i) % 3 === 0;
           return (
             <li key={m.period} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
               <button
@@ -193,7 +194,10 @@ function MonthBars({ months, value, onChange }: { months: FinanceMonth[]; value:
                   style={{ height: `${Math.max((m.toman / max) * 100, 2)}%` }}
                 />
               </button>
-              <span className={cn('max-w-full truncate text-[10px] sm:text-[11px]', active ? 'font-bold text-ink' : 'text-ink-2')}>
+              <span
+                aria-hidden="true"
+                className={cn('text-[10.5px] whitespace-nowrap sm:text-[11px]', active ? 'font-bold text-ink' : 'text-ink-2', !labelled && 'invisible')}
+              >
                 {m.periodName.split(' ')[0]}
               </span>
             </li>
@@ -260,7 +264,7 @@ function ClassTable({ d }: { d: CoachFinance }) {
                   <Link to={`/coach/classes/${c.classId}`} className="min-w-0 font-bold text-ink">
                     {c.title}
                   </Link>
-                  <span className="shrink-0 text-sm font-extrabold text-ink">{money(c.received)}</span>
+                  <span className="shrink-0 text-sm font-extrabold text-ink">{money(c.received)} تومان</span>
                 </div>
                 <p className="mt-1 text-caption text-ink-2">
                   شهریه {money(c.feeToman)} تومان · {faInt(c.enrolled)} هنرجو
@@ -323,7 +327,11 @@ function UnpaidRow({ r, busy, onRemind }: { r: UnpaidTuition; busy: boolean; onR
   );
 }
 
+const UNPAID_PREVIEW = 6;
+
 function UnpaidList({ d, onRemind, pending }: { d: CoachFinance; onRemind: (b: ReminderBody) => void; pending: string | null }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? d.unpaid : d.unpaid.slice(0, UNPAID_PREVIEW);
   const overdue = d.unpaid.filter((r) => r.status === 'overdue');
   const canBulk = overdue.some((r) => !recentlyReminded(r));
   return (
@@ -331,20 +339,30 @@ function UnpaidList({ d, onRemind, pending }: { d: CoachFinance; onRemind: (b: R
       title="شهریه‌های پرداخت‌نشده"
       subtitle="ماه قبل و ماه جاری"
       id="finance-unpaid"
-      action={
-        overdue.length > 0 ? (
-          <Button size="sm" variant="destructive" disabled={!canBulk || pending === 'all'} aria-busy={pending === 'all' || undefined} onClick={() => onRemind({ all: true })}>
-            <BellRing aria-hidden="true" />
-            ارسال یادآور پرداخت به همه
-          </Button>
-        ) : undefined
-      }
     >
       {d.unpaid.length === 0 ? (
         <EmptyState icon={CircleCheck} title="همهٔ شهریه‌ها پرداخت شده است" description="شهریهٔ پرداخت‌نشده‌ای برای ماه قبل و ماه جاری نیست." />
       ) : (
-        <ul>
-          {d.unpaid.map((r) => {
+        <>
+          {overdue.length > 0 && (
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-danger-50 p-3">
+              <span className="text-[13px] font-semibold text-danger">
+                {faInt(overdue.length)} شهریهٔ معوق از {faInt(new Set(overdue.map((r) => r.studentId)).size)} هنرجو
+              </span>
+              <Button
+                size="sm"
+                className="w-full bg-danger hover:bg-danger/90 sm:w-auto"
+                disabled={!canBulk || pending === 'all'}
+                aria-busy={pending === 'all' || undefined}
+                onClick={() => onRemind({ all: true })}
+              >
+                <BellRing aria-hidden="true" />
+                ارسال یادآور پرداخت به همه
+              </Button>
+            </div>
+          )}
+          <ul>
+          {shown.map((r) => {
             const key = `${r.classId}:${r.studentId}:${r.period}`;
             return (
               <UnpaidRow
@@ -356,6 +374,12 @@ function UnpaidList({ d, onRemind, pending }: { d: CoachFinance; onRemind: (b: R
             );
           })}
         </ul>
+        {d.unpaid.length > UNPAID_PREVIEW && (
+          <Button variant="ghost" size="sm" className="mt-2 w-full" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+            {all ? 'نمایش کمتر' : `نمایش همه (${faInt(d.unpaid.length)} مورد)`}
+          </Button>
+        )}
+        </>
       )}
     </Panel>
   );
