@@ -49,6 +49,30 @@ describe('p25 security review', () => {
     });
   });
 
+  describe('push review', () => {
+    it('a coach typing a national id held by another account gets a refusal with no phone number in it', async () => {
+      const coach = await makeCoach(t, '09121700001', '4218');
+      const holder = await newUser(t, '09121700070');
+      const app = await t.http().post('/api/v1/registrations').set(auth(holder)).send(await coachInput(t, holder, { nationalId: nationalIdFor('09121700070') })).expect(201);
+      const admin = (await adminLogin(t)).token;
+      await t.http().post(`/api/v1/admin/registrations/${app.body.id}/approve`).set(auth(admin)).expect(200);
+      const r = await addStudent(coach.token, { firstName: 'نیما', lastName: 'احمدی', mobile: '09121700071', nationalId: nationalIdFor('09121700070') }).expect(409);
+      expect(r.body.code).toBe('NATIONAL_ID_IN_USE');
+      expect(r.body.message).not.toMatch(/[0-9۰-۹]/);
+    });
+
+    it('a coach gets at most 3 tries a day per existing number (no guessing a national id against one mobile)', async () => {
+      const coach = await makeCoach(t, '09121700001', '4218');
+      const other = await makeCoach(t, '09121700002', '5218', 'مهدی', 'کریمی');
+      await makeStudent(t, '09121700011', other.id);
+      const guess = (n: number) => addStudent(coach.token, { firstName: 'سارا', lastName: 'رضوی', mobile: '09121700011', nationalId: nationalIdFor(`0912170009${n}`) });
+      for (let i = 0; i < 3; i++) expect((await guess(i).expect(409)).body.code).toBe('HAS_ACCOUNT');
+      expect((await guess(3).expect(429)).body.code).toBe('TOO_MANY_REQUESTS');
+      // Even the right id is refused once the tries are used up.
+      expect((await addStudent(coach.token, { firstName: 'سارا', lastName: 'رضوی', mobile: '09121700011', nationalId: nationalIdFor('09121700011') }).expect(429)).body.code).toBe('TOO_MANY_REQUESTS');
+    });
+  });
+
   describe('unverified (coach-typed) national ids', () => {
     it('do not block the real owner, and a document-checked approval takes the id over', async () => {
       const coach = await makeCoach(t, '09121700001', '4218');

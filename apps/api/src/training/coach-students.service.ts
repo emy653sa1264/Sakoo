@@ -35,6 +35,16 @@ const alreadyInvited = () =>
 export const declinedKey = (coachId: unknown, studentId: unknown) => `coach-invite-declined:${coachId}:${studentId}`;
 export const DECLINE_COOLDOWN_SECONDS = 30 * 86_400;
 
+/** Invitation tries one coach may make per existing number per day. */
+export const INVITE_TRIES_PER_TARGET = 3;
+
+const idHeldForCoach = () =>
+  new AppException(
+    'NATIONAL_ID_IN_USE',
+    'این کد ملی متعلق به حساب دیگری در سِکو است؛ از هنرجو بخواهید با همان حساب از «ثبت‌نام» با کد مربی شما درخواست دهد.',
+    409,
+  );
+
 @Injectable()
 export class CoachStudentsService {
   constructor(
@@ -55,10 +65,17 @@ export class CoachStudentsService {
       throw tooManyRequests();
     }
     const existing = await this.users.findByMobile(input.mobile);
-    if (existing) return this.inviteExisting(coach._id, existing as typeof existing & { nationalId?: string }, input);
+    if (existing) {
+      // Each try answers whether this national id belongs to this number: cap tries per (coach, number) so an id
+      // cannot be guessed against one mobile.
+      if (await rateLimitWait(this.redis, `coach-invite-try:${coach._id}:${existing._id}`, INVITE_TRIES_PER_TARGET, 86_400)) {
+        throw tooManyRequests();
+      }
+      return this.inviteExisting(coach._id, existing as typeof existing & { nationalId?: string }, input);
+    }
     // One person = one account: a national id bound to another account is refused (after the rate limit above).
-    const held = await this.users.nationalIdHeldElsewhere(input.nationalId);
-    if (held) throw held;
+    // The coach is not that person, so the refusal never names the holder's (masked) number.
+    if (await this.users.nationalIdHeldElsewhere(input.nationalId)) throw idHeldForCoach();
     let user;
     try {
       user = await this.users.create({
@@ -70,6 +87,7 @@ export class CoachStudentsService {
       });
     } catch (e) {
       // Someone created this number in the meantime (another coach, or the person signing up): the unique mobile wins.
+      if (e instanceof AppException && e.code === 'NATIONAL_ID_IN_USE') throw idHeldForCoach(); // lost a race on the id
       if (e instanceof AppException && e.code === 'MOBILE_TAKEN') {
         const now = await this.users.findByMobile(input.mobile);
         if (now) throw await this.existingAccount(coach._id, now._id);

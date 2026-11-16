@@ -129,12 +129,12 @@ describe('national id ↔ account (identity)', () => {
     const add = (token: string, over: Record<string, unknown> = {}) =>
       t.http().post('/api/v1/coach/students').set(auth(token)).send({ firstName: 'نیما', lastName: 'احمدی', mobile: '09121600011', nationalId: NID[4], ...over });
 
-    it('a bound id → 409 NATIONAL_ID_IN_USE with the masked mobile, no account created', async () => {
+    it('a bound id → 409 NATIONAL_ID_IN_USE with no phone number (the coach is not the owner), no account created', async () => {
       const coach = await makeCoach(t, '09121600001', '4218');
       await boundCoach('09121704567');
       const r = await add(coach.token, { nationalId: NID[0] }).expect(409);
       expect(r.body.code).toBe('NATIONAL_ID_IN_USE');
-      expect(r.body.message).toContain('۰۹۱۲•••۵۶۷');
+      expect(r.body.message).not.toMatch(/[0-9۰-۹]/);
       expect(await userDoc('09121600011')).toBeNull();
     });
 
