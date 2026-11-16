@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import { Redis } from 'ioredis';
 import { REDIS } from '../common/redis.module.js';
-import { SMS_PROVIDER, SmsProvider } from '../sms/sms.provider.js';
+import { SMS_PROVIDER, SmsProvider, SmsRecipientError } from '../sms/sms.provider.js';
 import { AppException } from '../common/errors.js';
 
 export type OtpPurpose = 'signup' | 'login';
@@ -17,6 +17,9 @@ const SMS_DOWN_SECONDS = 300;
 /** Timeouts in a row (within SMS_DOWN_SECONDS) that count as an outage: an unreachable gateway only ever times out. */
 const SMS_TIMEOUTS_KEY = 'sms:timeouts';
 const SMS_TIMEOUTS_FOR_OUTAGE = 3;
+/** Numbers with a gateway-level failure in the last SMS_DOWN_SECONDS; this many distinct ones make an outage. */
+const SMS_FAILURES_KEY = 'sms:failures';
+const SMS_FAILURES_FOR_OUTAGE = 2;
 
 const isTimeout = (e: unknown) => ['TimeoutError', 'AbortError'].includes((e as { name?: string } | null)?.name ?? '');
 
@@ -65,7 +68,7 @@ export class OtpService {
   private async deliver(mobile: string, purpose: OtpPurpose, code: string): Promise<void> {
     try {
       await this.sms.sendOtp(mobile, code);
-      await this.redis.del(SMS_DOWN_KEY, SMS_TIMEOUTS_KEY);
+      await this.redis.del(SMS_DOWN_KEY, SMS_TIMEOUTS_KEY, SMS_FAILURES_KEY);
     } catch (e) {
       const masked = `${mobile.slice(0, 4)}***`;
       if (isTimeout(e)) {
@@ -79,9 +82,27 @@ export class OtpService {
         }
         return;
       }
-      // A definite failure: the user never received this code, so drop it and let them retry; the hourly counter stays.
+      // A definite failure: the user never received this code, so drop it; the hourly counter stays.
+      await this.redis.del(`otp:${purpose}:${mobile}`);
+      if (e instanceof SmsRecipientError) {
+        // About this number only: never an outage for everyone else.
+        this.log.warn(`OTP SMS to ${masked} refused for this recipient: ${e.message}`);
+        if (purpose === 'login') return; // background: keep the cooldown, like an unknown number
+        await this.redis.del(`otp:cd:${mobile}`);
+        throw new AppException('SMS_RECIPIENT_REJECTED', 'ارسال پیامک به این شماره ممکن نشد. شماره را بررسی کنید.', 422);
+      }
       this.log.error(`OTP SMS to ${masked} failed: ${String(e)}`);
-      await this.redis.multi().del(`otp:${purpose}:${mobile}`).set(SMS_DOWN_KEY, '1', 'EX', SMS_DOWN_SECONDS).exec();
+      // One gateway-level failure could still be about that number; failures for distinct numbers are an outage.
+      const [, , [, failing]] = (await this.redis
+        .multi()
+        .sadd(SMS_FAILURES_KEY, mobile)
+        .expire(SMS_FAILURES_KEY, SMS_DOWN_SECONDS)
+        .scard(SMS_FAILURES_KEY)
+        .exec()) as [unknown, unknown, [null, number]];
+      if (failing >= SMS_FAILURES_FOR_OUTAGE) await this.redis.set(SMS_DOWN_KEY, '1', 'EX', SMS_DOWN_SECONDS);
+      // Login delivery runs in the background: keep the cooldown, so a known number answers a retry exactly like an
+      // unknown one (429 now, then 502 while the outage lasts). Signup tells the user at once and lets them retry.
+      if (purpose === 'login') return;
       throw await this.liftAndFail(mobile);
     }
   }

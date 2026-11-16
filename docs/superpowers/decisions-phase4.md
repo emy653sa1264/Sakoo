@@ -203,3 +203,8 @@ Fresh reviewer: no Critical, five Important, five Minor.
 - Ruling: signup OTP still waits for the gateway and answers 502 at once — its response never depends on whether an account exists — cost if wrong: none.
 - Ruling: while `sms:down` is set (5 min), login requests answer 502 without trying the gateway; it clears on any successful send (signup still tries) or by expiry — cost if wrong: up to 5 min of 502 for login after the gateway recovers.
 - Ruling: the SMS queue is at-least-once and assumes one API process (as deployed): a crash mid-send may repeat that one message — cost if wrong: a duplicate reminder.
+
+## p22b — security review of p22 (2026-11-16)
+- Fixed: a background login delivery failure lifted the cooldown only for registered numbers, so an immediate retry answered 502 for them and 429 for unknown numbers. The background path now keeps the cooldown — test "after a background login failure, known and unknown numbers both keep the cooldown" RED→GREEN.
+- Fixed: one failed send (even to a number anyone can type) set `sms:down` and blocked OTP login for everyone for 5 min. Kavenegar status 411 (invalid receptor) is now `SmsRecipientError` (signup answers 422 SMS_RECIPIENT_REJECTED, never an outage), and gateway-level failures need two distinct numbers within 5 min (`sms:failures`) — tests "a failure caused by one number…", "one gateway failure is not an outage…", "Kavenegar status 411…" RED→GREEN.
+- Ruling: only 411 is treated as recipient-specific; other Kavenegar statuses (credit, key, template, 5xx) are gateway-level — cost if wrong: another per-number status counts toward an outage and needs adding to RECIPIENT_STATUSES.

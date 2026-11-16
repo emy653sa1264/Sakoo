@@ -35,14 +35,19 @@ describe('p22 deferred minors', () => {
       await eventually(async () => expect(sent).toBe(true));
     });
 
-    it('a background delivery failure drops the code, lifts the cooldown and flags the outage for everyone', async () => {
+    it('a background delivery failure drops the code but keeps the cooldown (a retry answers like an unknown number)', async () => {
       await createUser(t, '09121114402');
-      vi.spyOn(sms(), 'sendOtp').mockRejectedValue(new Error('Kavenegar verify/lookup failed: status 502'));
+      let failed = false;
+      vi.spyOn(sms(), 'sendOtp').mockImplementation(async () => {
+        failed = true;
+        throw new Error('Kavenegar verify/lookup failed: status 502');
+      });
       await otp('09121114402', 'login').expect(204);
-      await eventually(async () => expect(await t.redis.exists('sms:down')).toBe(1));
-      expect(await t.redis.exists('otp:login:09121114402', 'otp:cd:09121114402')).toBe(0);
-      expect((await otp('09121114402', 'login').expect(502)).body.code).toBe('SMS_UNAVAILABLE');
-      expect((await otp('09121114499', 'login').expect(502)).body.code).toBe('SMS_UNAVAILABLE');
+      await eventually(async () => expect(failed).toBe(true));
+      await eventually(async () => expect(await t.redis.exists('otp:login:09121114402')).toBe(0));
+      expect(await t.redis.exists('otp:cd:09121114402')).toBe(1);
+      expect(await t.redis.exists('sms:down')).toBe(0); // one number is not an outage (p22b)
+      expect((await otp('09121114402', 'login').expect(429)).body.code).toBe('OTP_COOLDOWN');
     });
   });
 

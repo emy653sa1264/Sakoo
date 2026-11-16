@@ -11,6 +11,14 @@ export interface SmsProvider {
 }
 export const SMS_PROVIDER = Symbol('SMS_PROVIDER');
 
+/**
+ * The gateway refused this one recipient (e.g. an invalid or blocked number). Not an outage: anyone can type a bad
+ * number, so it must never block other users.
+ */
+export class SmsRecipientError extends Error {
+  override readonly name = 'SmsRecipientError';
+}
+
 @Injectable()
 export class MockSmsProvider implements SmsProvider {
   private readonly log = new Logger('MockSms');

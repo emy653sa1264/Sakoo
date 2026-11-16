@@ -43,9 +43,9 @@ describe('p20 deferred minors', () => {
     it('while the SMS gateway is down, unknown login numbers also answer 502 (no enumeration through 502)', async () => {
       await createUser(t, '09121112266');
       vi.spyOn(sms(), 'sendOtp').mockRejectedValue(new Error('Kavenegar verify/lookup failed: status 502'));
-      // Login delivery is asynchronous (p22): the failure is recorded in the background.
-      await otp('09121112266', 'login').expect(204);
-      await eventually(async () => expect(await t.redis.exists('sms:down')).toBe(1));
+      // Gateway failures for two different numbers make an outage (p22b).
+      await otp('09121112281', 'signup').expect(502);
+      await otp('09121112282', 'signup').expect(502);
       expect((await otp('09121112266', 'login').expect(502)).body.code).toBe('SMS_UNAVAILABLE');
       expect((await otp('09121112277', 'login').expect(502)).body.code).toBe('SMS_UNAVAILABLE');
       // Recovery: a successful send (signup still sends synchronously) clears the outage flag for everyone.

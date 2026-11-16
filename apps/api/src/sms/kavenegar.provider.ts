@@ -1,4 +1,4 @@
-import type { SmsProvider } from './sms.provider.js';
+import { SmsRecipientError, type SmsProvider } from './sms.provider.js';
 
 export interface KavenegarConfig {
   apiKey: string;
@@ -11,6 +11,8 @@ export interface KavenegarConfig {
 }
 
 const TIMEOUT_MS = 10_000;
+/** Kavenegar statuses about the recipient, not the gateway: 411 = invalid receptor. */
+const RECIPIENT_STATUSES = new Set([411]);
 
 /** Real Kavenegar adapter (https://kavenegar.com/rest.html). The API key is part of the URL, so it never appears in errors. */
 export class KavenegarSmsProvider implements SmsProvider {
@@ -35,7 +37,10 @@ export class KavenegarSmsProvider implements SmsProvider {
     } catch {
       /* non-JSON body: keep the HTTP status */
     }
-    if (!res.ok || status !== 200) throw new Error(`Kavenegar ${method} failed: status ${status} ${message}`.trim());
+    if (!res.ok || status !== 200) {
+      const msg = `Kavenegar ${method} failed: status ${status} ${message}`.trim();
+      throw RECIPIENT_STATUSES.has(status) ? new SmsRecipientError(msg) : new Error(msg);
+    }
   }
 
   sendOtp(mobile: string, code: string): Promise<void> {
