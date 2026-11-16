@@ -52,6 +52,23 @@ describe('/admin/settings', () => {
     expect(await screen.findByText('تنظیمات ذخیره شد.')).toBeInTheDocument();
   });
 
+  it('explains that the tuition due day is applied (p5 integration)', async () => {
+    api();
+    render();
+    await screen.findByLabelText('روز سررسید شهریه');
+    expect(screen.getByText('روز ماه شمسی (۱ تا ۲۹)؛ شهریهٔ پرداخت‌نشده پس از این روز معوق می‌شود.')).toBeInTheDocument();
+  });
+
+  it('reads a decimal fee typed with «/» like the shared number parser', async () => {
+    const fn = api();
+    render();
+    const fee = await screen.findByLabelText('کارمزد پلتفرم (درصد)');
+    await userEvent.clear(fee);
+    await userEvent.type(fee, '۲/۵');
+    await userEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }));
+    await waitFor(() => expect(calls(fn, 'PATCH')[0]?.body).toMatchObject({ platformFeePercent: 2.5 }));
+  });
+
   it('shows validation errors and does not save', async () => {
     const fn = api();
     render();

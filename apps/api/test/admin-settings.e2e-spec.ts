@@ -33,7 +33,7 @@ describe('admin settings', () => {
     expect(d.body).toMatchObject({
       platformFeePercent: 0,
       withdrawalMin: 50_000,
-      tuitionDueDay: 5,
+      tuitionDueDay: 10,
       supportPhone: '',
       registrationOpen: { coach: true, student: true, parent: true, club_manager: true, legal_entity: true },
     });

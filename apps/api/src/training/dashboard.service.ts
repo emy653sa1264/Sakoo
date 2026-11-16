@@ -10,7 +10,8 @@ import { SessionsService } from './sessions.service.js';
 import { nextMeeting } from './family.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { WalletEntry } from '../wallet/wallet.schema.js';
-import { TUITION_DUE_DAY, TuitionPayment, periodOf } from '../tuition/tuition.schema.js';
+import { TuitionPayment, periodOf } from '../tuition/tuition.schema.js';
+import { SettingsService } from '../settings/settings.module.js';
 import { JALALI_MONTHS, addDays, jalali, jalaliMonthStart, tehranDate, tehranInstant, weekStart } from './tehran.js';
 
 /** Weekly attendance goal shown on board 04 («بالای هدف ۸۵٪»). */
@@ -33,6 +34,7 @@ export class CoachDashboardService {
     private readonly roster: RosterService,
     private readonly sessionsService: SessionsService,
     private readonly notifications: NotificationsService,
+    private readonly settings: SettingsService,
   ) {}
 
   async build(coach: { _id: Types.ObjectId; firstName?: string }, now = new Date()) {
@@ -201,14 +203,15 @@ export class CoachDashboardService {
   }
 
   /**
-   * Unpaid monthly fees: the fee for Jalali month M is due on day TUITION_DUE_DAY of M and overdue after it.
+   * Unpaid monthly fees: the fee for Jalali month M is due on the admin's `tuitionDueDay` (default TUITION_DUE_DAY) of M and overdue after it.
    * Checks the previous and the current month, for students enrolled now in active classes that existed by the due date.
    */
   private async overdue(coachId: Types.ObjectId, classes: { _id: Types.ObjectId; feeToman: number; studentIds: Types.ObjectId[]; createdAt: Date }[], today: string) {
+    const { tuitionDueDay } = await this.settings.get();
     const periods = [1, 0]
       .map((back) => {
         const start = jalaliMonthStart(today, back);
-        const due = addDays(start, TUITION_DUE_DAY - 1);
+        const due = addDays(start, tuitionDueDay - 1);
         return { period: periodOf(start), due, dueEnd: tehranInstant(addDays(due, 1), '00:00') };
       })
       .filter((p) => today > p.due);

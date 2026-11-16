@@ -6,7 +6,7 @@ import { faMoney, faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { fetchTuition, tuitionKeys, type TuitionRow } from './api';
 
-/** Fees for month M are due on day 10 (API `TUITION_DUE_DAY`). */
+/** Fallback when the API row has no `dueDay` (the API default, `TUITION_DUE_DAY`). */
 const DUE_DAY = 10;
 const monthOf = (r: TuitionRow) => r.periodName.split(' ')[0];
 
@@ -16,7 +16,13 @@ export function tuitionSummary(rows: TuitionRow[]) {
   if (unpaid.length) {
     const period = unpaid[0].period;
     const same = unpaid.filter((r) => r.period === period);
-    return { paid: false as const, month: monthOf(same[0]), amount: same.reduce((s, r) => s + r.amount, 0), overdue: !same[0].current };
+    return {
+      paid: false as const,
+      month: monthOf(same[0]),
+      amount: same.reduce((s, r) => s + r.amount, 0),
+      overdue: !same[0].current,
+      dueDay: same[0].dueDay ?? DUE_DAY,
+    };
   }
   const current = rows.find((r) => r.current) ?? rows[0];
   return current ? { paid: true as const, month: monthOf(current) } : null;
@@ -47,7 +53,7 @@ export function TuitionSummaryCard({ studentId, payTo }: { studentId: string; pa
             <p className="text-caption font-normal text-ink-2">شهریهٔ {s.month}</p>
             <p className="text-[20px] leading-tight font-black text-ink">{faMoney(s.amount)}</p>
             <p className={cn('mt-0.5 text-caption', s.overdue ? 'text-danger' : 'text-warning')}>
-              {s.overdue ? 'معوق · ' : ''}سررسید: {faNum(DUE_DAY)} {s.month}
+              {s.overdue ? 'معوق · ' : ''}سررسید: {faNum(s.dueDay)} {s.month}
             </p>
           </div>
           <Button asChild className="shrink-0">

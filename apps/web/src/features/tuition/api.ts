@@ -14,6 +14,8 @@ export interface TuitionRow {
   status: 'paid' | 'unpaid';
   method?: 'wallet' | 'gateway';
   paidAt?: string;
+  /** Day of the Jalali month the fee is due (admin setting); older APIs omit it. */
+  dueDay?: number;
 }
 
 export type TuitionPayResult =

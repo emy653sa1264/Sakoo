@@ -48,6 +48,13 @@ describe('ParentHomePage (p15)', () => {
     expect(within(card).getByRole('link', { name: 'پرداخت' })).toHaveAttribute('href', '/parent/payments?child=s1');
   });
 
+  it('shows the due day the API reports (admin setting, p5 integration)', async () => {
+    mockFetch(home([fee({ dueDay: 5 })]));
+    renderPage(<ParentHomePage />, { path: '/parent' });
+    const card = await screen.findByRole('region', { name: 'شهریه' });
+    expect(card).toHaveTextContent('سررسید: ۵ آذر');
+  });
+
   it('marks an unpaid previous month as overdue and sums its classes', async () => {
     mockFetch(
       home([

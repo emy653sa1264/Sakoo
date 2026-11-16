@@ -11,6 +11,7 @@ import type { UserDocument } from '../users/user.schema.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { toPersianDigits } from '@seko/shared';
 import { AppException } from '../common/errors.js';
+import { SettingsService } from '../settings/settings.module.js';
 import { addDays, jalaliMonthStart, tehranDate } from '../training/tehran.js';
 
 export type PayWith = 'wallet' | 'gateway';
@@ -31,6 +32,7 @@ export class TuitionService {
     private readonly payments: PaymentsService,
     private readonly roster: RosterService,
     private readonly notifications: NotificationsService,
+    private readonly settings: SettingsService,
   ) {}
 
   private async notifyCoach(doc: TuitionPaymentDocument, amount: number) {
@@ -183,6 +185,7 @@ export class TuitionService {
     const docs = await this.tuition.find({ studentId: sid, classId: { $in: classes.map((c) => c._id) }, period: { $in: periods } });
     const byKey = new Map(docs.map((d) => [`${d.classId}:${d.period}`, d]));
     const coaches = await this.roster.people(classes.map((c) => c.coachId), 'coach');
+    const { tuitionDueDay } = await this.settings.get();
     return classes.flatMap((c) =>
       periods.map((period) => {
         const d = byKey.get(`${c._id}:${period}`);
@@ -198,6 +201,7 @@ export class TuitionService {
           current: period === periods[1],
           amount: paid ? d.amount : c.feeToman,
           status: paid ? ('paid' as const) : ('unpaid' as const),
+          dueDay: tuitionDueDay,
           ...(paid ? { method: d.method, paidAt: d.paidAt } : {}),
         };
       }),

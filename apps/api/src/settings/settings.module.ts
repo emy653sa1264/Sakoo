@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { ApplicantRoles, type ApplicantRole, WALLET_LIMITS, toAsciiDigits } from '@seko/shared';
 import { Roles } from '../auth/roles.decorator.js';
 import { parse } from '../common/zod.js';
+import { TUITION_DUE_DAY } from '../tuition/tuition.schema.js';
 
 /** Platform-wide values the super admin can change (one document, key `platform`). */
 @Schema({ collection: 'settings', timestamps: true, minimize: false })
@@ -22,7 +23,7 @@ export interface PlatformSettings {
   platformFeePercent: number;
   /** Enforced on new withdrawal requests; never below the hard floor in WALLET_LIMITS. */
   withdrawalMin: number;
-  /** Stored only (tuition has no due date yet). */
+  /** Day of the Jalali month tuition is due; drives overdue status (finance, dashboard, /tuition). */
   tuitionDueDay: number;
   /** Enforced on `POST /registrations` per applicant role. */
   registrationOpen: Record<ApplicantRole, boolean>;
@@ -33,7 +34,7 @@ export interface PlatformSettings {
 export const DEFAULT_SETTINGS: PlatformSettings = {
   platformFeePercent: 0,
   withdrawalMin: WALLET_LIMITS.minWithdrawal,
-  tuitionDueDay: 5,
+  tuitionDueDay: TUITION_DUE_DAY,
   registrationOpen: Object.fromEntries(APPLICANT_ROLES.map((r) => [r, true])) as Record<ApplicantRole, boolean>,
   supportPhone: '',
 };

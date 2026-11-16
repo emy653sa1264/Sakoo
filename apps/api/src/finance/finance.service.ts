@@ -4,7 +4,8 @@ import { type Model, Types, isValidObjectId } from 'mongoose';
 import { toPersianDigits } from '@seko/shared';
 import { ParentLink, TrainingClass } from '../training/training.schemas.js';
 import { RosterService } from '../training/roster.service.js';
-import { TUITION_DUE_DAY, TuitionPayment, periodName, periodOf } from '../tuition/tuition.schema.js';
+import { TuitionPayment, periodName, periodOf } from '../tuition/tuition.schema.js';
+import { SettingsService } from '../settings/settings.module.js';
 import { WalletEntry, type WalletEntryDocument, toEntryDto } from '../wallet/wallet.schema.js';
 import { User } from '../users/user.schema.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -66,6 +67,7 @@ export class CoachFinanceService {
     private readonly roster: RosterService,
     private readonly notifications: NotificationsService,
     @Inject(SMS_PROVIDER) private readonly sms: SmsProvider,
+    private readonly settings: SettingsService,
   ) {}
 
   async overview(coachId: Types.ObjectId, period?: string, now = new Date()) {
@@ -105,7 +107,8 @@ export class CoachFinanceService {
       };
     });
 
-    const unpaid = await this.unpaid(coachId, classes, today);
+    const { tuitionDueDay } = await this.settings.get();
+    const unpaid = await this.unpaid(coachId, classes, today, tuitionDueDay);
     return {
       months: monthTotals,
       summary: {
@@ -116,7 +119,7 @@ export class CoachFinanceService {
         expected: inMonth.reduce((s, c) => s + c.feeToman * c.studentIds.length, 0),
         outstanding: unpaid.reduce((s, r) => s + r.amount, 0),
         overdueStudents: new Set(unpaid.filter((r) => r.status === 'overdue').map((r) => r.studentId)).size,
-        dueDay: TUITION_DUE_DAY,
+        dueDay: tuitionDueDay,
       },
       classes: classRows,
       unpaid,
@@ -133,13 +136,14 @@ export class CoachFinanceService {
 
   /**
    * Unpaid fees of the previous and the current Jalali month for students enrolled now (same rule as the
-   * dashboard's overdueTuition): due on day TUITION_DUE_DAY, overdue after it; a class created after a month's
+   * dashboard's overdueTuition): due on the admin's `tuitionDueDay` (default TUITION_DUE_DAY), overdue after it; a class created after a month's
    * due date owes nothing for that month.
    */
-  private async unpaid(coachId: Types.ObjectId, classes: ClassLite[], today: string): Promise<UnpaidRow[]> {
+  private async unpaid(coachId: Types.ObjectId, classes: ClassLite[], today: string, dueDay?: number): Promise<UnpaidRow[]> {
+    dueDay ??= (await this.settings.get()).tuitionDueDay;
     const periods = [1, 0].map((back) => {
       const start = jalaliMonthStart(today, back);
-      const due = addDays(start, TUITION_DUE_DAY - 1);
+      const due = addDays(start, dueDay - 1);
       return { period: periodOf(start), due, dueEnd: tehranInstant(addDays(due, 1), '00:00') };
     });
     if (!classes.length) return [];

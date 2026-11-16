@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ROLE_LABEL, ROLE_ORDER } from '@/features/admin/labels';
 import { fetchSettings, platformKeys, saveSettings, type PlatformSettings } from '@/features/admin/platform-api';
 import { MoneyInput } from '@/features/commerce/MoneyInput';
-import { faDate, faNum, faTime } from '@/lib/format';
+import { faDate, faNum, faTime, parseFaNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /** Same limits as the API (`apps/api/src/settings/settings.module.ts`). */
@@ -34,11 +34,10 @@ interface Form {
   open: Record<ApplicantRole, boolean>;
 }
 
-/** Persian/Arabic digits and decimal separators → a JS number (NaN when not a number, undefined when empty). */
+/** The shared `parseFaNumber` (p17), also taking «/» and «،» as the decimal separator; undefined when empty. */
 function toNumber(s: string): number | undefined {
-  const t = toAsciiDigits(s).replace(/[٫/،,]/g, '.').trim();
-  if (!t) return undefined;
-  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : Number.NaN;
+  const t = s.trim();
+  return t ? parseFaNumber(t.replace(/[/،,]/g, '٫')) : undefined;
 }
 const digitsOnly = (s: string) => toAsciiDigits(s).replace(/[\s-]/g, '');
 
@@ -160,7 +159,7 @@ export default function SettingsPage() {
               <Field label="حداقل مبلغ برداشت" hint="درخواست‌های برداشت کمتر از این مبلغ پذیرفته نمی‌شوند." error={errors.withdrawalMin}>
                 {(p) => <MoneyInput {...p} value={form.withdrawalMin} onChange={(v) => patch({ withdrawalMin: v })} />}
               </Field>
-              <Field label="روز سررسید شهریه" hint="روز ماه شمسی (۱ تا ۲۹)؛ فعلاً فقط ذخیره می‌شود." error={errors.tuitionDueDay}>
+              <Field label="روز سررسید شهریه" hint="روز ماه شمسی (۱ تا ۲۹)؛ شهریهٔ پرداخت‌نشده پس از این روز معوق می‌شود." error={errors.tuitionDueDay}>
                 {(p) => (
                   <Input {...p} inputMode="numeric" dir="ltr" className="h-12 text-end" value={form.day} onChange={(e) => patch({ day: e.target.value })} />
                 )}
