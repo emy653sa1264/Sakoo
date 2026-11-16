@@ -26,8 +26,8 @@ export class OtpService {
       throw new AppException('OTP_COOLDOWN', 'برای ارسال دوباره کد، یک دقیقه صبر کنید.', 429);
     }
     const hourKey = `otp:hr:${mobile}`;
-    const count = await this.redis.incr(hourKey);
-    if (count === 1) await this.redis.expire(hourKey, 3600);
+    // One MULTI: the counter can never exist without a TTL (EXPIRE NX also heals a counter orphaned earlier).
+    const [[, count]] = (await this.redis.multi().incr(hourKey).expire(hourKey, 3600, 'NX').exec()) as [[null, number], unknown];
     if (count > OTP_MAX_PER_HOUR) {
       throw new AppException('OTP_RATE_LIMIT', 'تعداد درخواست کد بیش از حد مجاز است. بعداً تلاش کنید.', 429);
     }
