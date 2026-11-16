@@ -216,6 +216,17 @@ describe('shop', () => {
       expect((await t.http().post(`/api/v1/shop/orders/${id}/pay`).set(auth(user)).send({ payWith: 'wallet' }).expect(409)).body.code).toBe('ORDER_NOT_PAYABLE');
     });
 
+    it('paying one pending order from the wallet in parallel debits once and refunds nothing', async () => {
+      const a = await createProduct();
+      const res = await order([{ productId: a.id, qty: 1 }], 'gateway').expect(201);
+      await fund(2_000_000);
+      const results = await Promise.all([1, 2, 3].map(() =>
+        t.http().post(`/api/v1/shop/orders/${res.body.order.id}/pay`).set(auth(user)).send({ payWith: 'wallet' })));
+      expect(results.filter((r) => r.status === 200).length).toBeGreaterThanOrEqual(1);
+      expect(await balance()).toBe(750_000);
+      expect(await t.mongo.collection('wallet_entries').countDocuments({ kind: 'shop_refund' })).toBe(0);
+    });
+
     it('money arriving for an order cancelled meanwhile is refunded to the wallet', async () => {
       const a = await createProduct();
       const res = await order([{ productId: a.id, qty: 1 }], 'gateway').expect(201);

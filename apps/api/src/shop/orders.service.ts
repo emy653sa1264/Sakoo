@@ -121,12 +121,16 @@ export class OrdersService {
       ref: { type: 'order', id: order.id },
     });
     const paid = await this.transition(order._id, 'pending_payment', 'paid', user._id, { paidAt: new Date(), payWith: 'wallet' });
-    if (!paid) {
-      // Paid by the gateway or cancelled in the meantime: give the wallet money back.
-      await this.refund(order, `order:${order.id}:revert`, user._id);
+    if (paid) return paid;
+    const current = (await this.orders.findById(order._id))!;
+    // A wallet-paid order (paidAt, no paymentId) consumed this very debit (same idempotency key): a parallel request won.
+    if (current.paidAt && !current.paymentId) {
+      if (current.status === 'paid') return current;
       throw notPayable();
     }
-    return paid;
+    // Paid by the gateway or cancelled while unpaid in the meantime: give the wallet money back.
+    await this.refund(order, `order:${order.id}:revert`, user._id);
+    throw notPayable();
   }
 
   /** Payment handler for purpose `shop_order` (idempotent). */
