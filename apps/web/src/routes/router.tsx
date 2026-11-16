@@ -10,6 +10,7 @@ import { LandingPage } from '@/pages/public/LandingPage';
 import { ADMIN_PAGES } from '@/pages/admin/pages';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { FullPageLoader, RedirectIfAuthed, RequireAuth, RequireRole } from './guards';
+import { commercePublicRoutes, commerceStandaloneRoutes, walletRolePage } from './commerce';
 
 // Admin code is split into its own chunk so regular users never download it.
 const AdminShell = lazy(() => import('@/pages/admin/AdminShell'));
@@ -43,6 +44,7 @@ function roleChildren(role: Role): RouteObject[] {
 }
 
 const DASHBOARD_ROLES = ['coach', 'student', 'parent', 'club_manager', 'legal_entity'] as const;
+for (const r of DASHBOARD_ROLES) ROLE_PAGES[r] = { ...walletRolePage(), ...ROLE_PAGES[r] };
 
 /** `/app` → the signed-in user's home area. */
 function HomeRedirect() {
@@ -63,8 +65,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/', element: <LandingPage /> },
       publicPage('/professional-clubs', 'کلوب حرفه‌ای‌ها'),
-      publicPage('/shop', 'فروشگاه'),
-      publicPage('/blog', 'بلاگ'),
+      ...commercePublicRoutes,
       publicPage('/terms', 'قوانین سایت'),
       publicPage('/privacy', 'حریم خصوصی'),
       publicPage('/faq', 'سؤالات متداول'),
@@ -97,6 +98,7 @@ export const routes: RouteObject[] = [
       },
     ],
   },
+  ...commerceStandaloneRoutes,
   {
     element: <RequireAuth />,
     children: [

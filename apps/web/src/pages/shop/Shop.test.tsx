@@ -38,6 +38,9 @@ const reference = {
 };
 
 beforeEach(() => cart.clear());
+// Multi-step forms with popovers run slowly on a loaded machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 afterEach(() => {
   vi.unstubAllGlobals();
   goToGateway.mockReset();

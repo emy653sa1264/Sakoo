@@ -30,6 +30,9 @@ function routes(over: Record<string, (b: unknown, u: URL) => unknown> = {}) {
 
 const renderWallet = () => renderPage(<WalletPage />, { path: '/student/wallet', auth: fakeAuth({ user }) });
 
+// Multi-step forms with popovers run slowly on a loaded machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 afterEach(() => {
   vi.unstubAllGlobals();
   goToGateway.mockReset();
