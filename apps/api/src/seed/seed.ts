@@ -15,6 +15,7 @@ import { RegistrationsService } from '../registrations/registrations.service.js'
 import { AdminRegistrationsService } from '../registrations/admin-registrations.service.js';
 import { Application } from '../registrations/application.schema.js';
 import { env } from '../config/env.js';
+import { seedCommerce } from './seed-commerce.js';
 
 try {
   process.loadEnvFile();
@@ -148,6 +149,8 @@ async function main() {
   );
 
   console.log(`seed: ${created} personas created, ${pending.length} pending applications`);
+  await seedCommerce(app);
+  console.log('seed: wallet, shop and blog data ready');
   await app.close();
 }
 
