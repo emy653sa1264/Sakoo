@@ -164,7 +164,7 @@ export function RegistrationStatusPage() {
   const canAddRole = !!user && ROLE_ORDER.some((r) => !blockedRoles(user).has(r));
 
   return (
-    <AuthShell title="وضعیت ثبت‌نام" onBack={() => navigate('/')}>
+    <AuthShell title="وضعیت ثبت‌نام" tone="white" onBack={() => navigate('/')}>
       <div className="space-y-4 pt-2">
         {isLoading ? (
           <Skeleton className="h-96 rounded-card" />
@@ -195,7 +195,7 @@ export function RegistrationStatusPage() {
         )}
 
         {apps.some((a) => a.status === 'pending' || a.status === 'correction_required') && (
-          <p className="flex items-start gap-2 rounded-card bg-surface p-4 text-[13px] leading-6 text-ink-2">
+          <p className="flex items-start gap-2 rounded-card border border-line bg-surface p-4 text-[13px] leading-6 text-ink-2">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             تا زمان تأیید، می‌توانید پروفایل و فروشگاه را ببینید؛ امکانات نقش پس از تأیید باز می‌شود.
           </p>
