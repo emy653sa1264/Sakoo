@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+import { getModelToken } from '@nestjs/mongoose';
 import { createTestApp, TestApp } from './test-app.js';
 import { adminLogin, auth, createUser } from './helpers.js';
 import { makeCoach, makeStudent, makeParent, classBody, eventually } from './training-helpers.js';
@@ -49,6 +50,21 @@ describe('p20 deferred minors', () => {
       await otp('09121112266', 'login').expect(204);
       await t.redis.del('otp:cd:09121112277');
       await otp('09121112277', 'login').expect(204);
+    });
+  });
+
+  describe('review p21', () => {
+    it('repeated gateway timeouts count as an outage: unknown login numbers then answer 502 too', async () => {
+      vi.spyOn(sms(), 'sendOtp').mockRejectedValue(timeout());
+      for (const m of ['09121113301', '09121113302', '09121113303']) await otp(m, 'signup').expect(204);
+      expect((await otp('09121113399', 'login').expect(502)).body.code).toBe('SMS_UNAVAILABLE');
+    });
+
+    it('a failing login-day write never blocks sign-in', async () => {
+      await createUser(t, '09121113311');
+      const days = t.app.get(getModelToken('LoginDay'));
+      vi.spyOn(days, 'updateOne').mockRejectedValueOnce(new Error('disk full'));
+      await t.http().post('/api/v1/auth/login').send({ mobile: '09121113311', password: 'Pass@1234' }).expect(200);
     });
   });
 

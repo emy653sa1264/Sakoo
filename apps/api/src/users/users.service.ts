@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types } from 'mongoose';
 import { hash, verify } from '@node-rs/argon2';
@@ -10,6 +10,7 @@ import { tehranDate } from '../training/tehran.js';
 
 @Injectable()
 export class UsersService {
+  private readonly log = new Logger('Users');
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(LoginDay.name) private readonly loginDays: Model<LoginDay>,
@@ -43,8 +44,9 @@ export class UsersService {
     const now = new Date();
     await Promise.all([
       this.users.updateOne({ _id: id }, { $set: { lastLoginAt: now } }),
+      // Analytics only: never let it fail a sign-in. 11000 = two sign-ins at once, the other one recorded the day.
       this.loginDays.updateOne({ userId: id, day: tehranDate(now) }, { $setOnInsert: { userId: id, day: tehranDate(now) } }, { upsert: true }).catch((e: { code?: number }) => {
-        if (e.code !== 11000) throw e; // two sign-ins in the same instant: the other one recorded the day
+        if (e.code !== 11000) this.log.error(`login day not recorded: ${String(e)}`);
       }),
     ]);
   }

@@ -1,10 +1,16 @@
 # shellcheck shell=bash
 # Shared by deploy.sh, backup.sh and restore.sh (sourced, not run). Expects the caller to have cd'd into deploy/.
 ENV_FILE=${ENV_FILE:-./.env.prod}
-set -a
-# shellcheck disable=SC1090
-. "$ENV_FILE"
-set +a
+[ -r "$ENV_FILE" ] || { echo "missing $ENV_FILE (copy .env.prod.example)" >&2; exit 1; }
+
+# Reads one key from the env file without running it through the shell, so `$`, `!` or spaces in other values
+# (passwords) are never expanded here; docker compose parses the file itself.
+env_value() {
+  local v
+  v=$(grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2-)
+  v=${v%\"}; v=${v#\"}; v=${v%\'}; v=${v#\'}
+  printf '%s' "$v"
+}
 
 compose() { docker compose -f docker-compose.prod.yml --env-file "$ENV_FILE" "$@"; }
 

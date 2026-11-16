@@ -14,3 +14,4 @@ coverage/
 deploy/.env.prod
 deploy/backups/
 desktop.ini
+deploy/backup.log

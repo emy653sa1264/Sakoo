@@ -183,3 +183,16 @@ Fresh review of `git diff main...p5-integration`: authz on every new endpoint, s
 - Fixed: «کاربران فعال» counts distinct users with a sign-in day (new `login_days`, one row per user per Tehran day, written on password/OTP/refresh sign-in) in the range, so later sign-ins no longer hide earlier activity — tests "active users counts everyone who signed in during the range…" and "signing in records the day" RED→GREEN.
 - Ruling: no backfill of `login_days` from `lastLoginAt` — nothing is deployed yet, so there is no history to lose — cost if wrong: an existing install undercounts ranges before the upgrade.
 - Ruling: the settings switch stays as built (off = knob on the right, on = knob on the left in brand blue) — board 01 has no switch, but its progress bar fills right→left, and mirrored switches are the RTL platform convention — cost if wrong: a CSS flip of `start-1`/`start-6`.
+
+## p21 — independent review of 79bf032..main (2026-11-16)
+Fresh reviewer: no Critical, five Important, five Minor.
+- Final: fixed Important — Caddy set cache headers on the request path, so an old `/assets/*.js` got the shell back marked immutable for a year and deep links had no Cache-Control. `/assets/*` is now its own block (immutable, no SPA fallback → 404), everything else is `no-cache` — new smoke checks "shell and deep links revalidate", "hashed assets are long-lived", "a missing asset is 404" (13/13 on the local prod stack).
+- Final: fixed Important — `restore.sh deploy/backups/<ts>` (as documented) resolved the path after `cd deploy/` and failed; the path is now resolved first — verified from the repo root.
+- Final: fixed Important — the documented cron line logged into `deploy/backups/`, which doesn't exist on a fresh server, so cron never ran the backup; the log is now `deploy/backup.log` (gitignored).
+- Final: fixed Important — the scripts sourced `.env.prod` with bash and the exported values overrode compose's own parsing, so a password with `$`/`!`/spaces was mangled. The scripts now read only `WEB_ORIGIN` with grep; values containing `$` must be single-quoted (documented) — verified with `'smoke$admin pass!'`.
+- Final: fixed Important — a gateway that only ever times out (blackholed network) looked healthy forever; 3 timeouts in a row within 5 min now set `sms:down` and log an error — test "repeated gateway timeouts count as an outage" RED→GREEN.
+- Final: fixed Minor — a failing `login_days` write no longer fails sign-in (logged instead) — test "a failing login-day write never blocks sign-in" RED→GREEN.
+- Final: fixed Minor — `deploy.sh` stops when the API never becomes healthy and lists a release only after its smoke test passes.
+- Final: fixed Minor — `restore.sh` stops web and api during the restore and clears Redis afterwards (everyone signs in again).
+- Final: minor (deferred): login OTP timing still differs between known numbers (waits for Kavenegar) and unknown ones (answers at once); this predates p20.
+- Final: minor (deferred): reminder SMS still queued in memory when the API restarts are lost (the fees stay marked reminded for 24 h); the concurrency cap of 2 is per request, not global.

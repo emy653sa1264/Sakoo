@@ -23,12 +23,18 @@ else
 fi
 
 echo "waiting for the API to report healthy…"
+healthy=
 for _ in $(seq 1 30); do
-  [ "$(docker inspect -f '{{.State.Health.Status}}' "$(compose ps -q api)")" = healthy ] && break
+  [ "$(docker inspect -f '{{.State.Health.Status}}' "$(compose ps -q api)")" = healthy ] && { healthy=1; break; }
   sleep 3
 done
-echo "$(date -u +%FT%TZ) $SEKO_TAG" >> releases.log
-if ./smoke.sh "${SMOKE_URL:-$WEB_ORIGIN}"; then
+if [ -z "$healthy" ]; then
+  echo "the API did not become healthy: check 'logs api', then roll back with deploy/deploy.sh <previous tag>" >&2
+  exit 1
+fi
+if ./smoke.sh "${SMOKE_URL:-$(env_value WEB_ORIGIN)}"; then
+  # Only releases that passed the smoke test are listed, so --list always names good rollback targets.
+  echo "$(date -u +%FT%TZ) $SEKO_TAG" >> releases.log
   echo "release $SEKO_TAG is live"
 else
   echo "smoke test failed: roll back with deploy/deploy.sh <previous tag>" >&2

@@ -30,6 +30,7 @@ Docker Hub refuses Iranian IP addresses. Set the mirror lines in `deploy/.env.pr
 git clone <repo> /opt/seko && cd /opt/seko
 cp deploy/.env.prod.example deploy/.env.prod && chmod 600 deploy/.env.prod
 # Fill every value in deploy/.env.prod. Generate secrets with:  openssl rand -hex 32
+# A value containing $ must be wrapped in single quotes, or docker compose expands it.
 deploy/deploy.sh
 ```
 
@@ -88,12 +89,12 @@ deploy/deploy.sh <previous-tag>      # e.g. deploy/deploy.sh 79bf032 — no rebu
 `deploy/backup.sh` writes `deploy/backups/<timestamp>/`. That folder contains `mongo.archive.gz`, a `mongodump` of the `seko` database, and `uploads.tar.gz`. The script keeps 14 days of backups; set `KEEP_DAYS` to change that.
 
 ```cron
-15 3 * * * /opt/seko/deploy/backup.sh >> /opt/seko/deploy/backups/backup.log 2>&1
+15 3 * * * /opt/seko/deploy/backup.sh >> /opt/seko/deploy/backup.log 2>&1
 ```
 
 Backup files are readable by their owner only. **Copy the backups off the server** to another host or to object storage, and encrypt them on the way (for example with `age` or `gpg`): they contain every user's personal data. A backup on the same disk does not survive the loss of that disk.
 
-To restore, run the script below. It asks for confirmation, then replaces the database and the uploaded files and restarts the API:
+To restore, run the script below. It asks for confirmation, stops the site, replaces the database and the uploaded files, signs everyone out (clears Redis) and starts the site again:
 
 ```bash
 deploy/restore.sh deploy/backups/<timestamp>

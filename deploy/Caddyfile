@@ -23,18 +23,19 @@
 		}
 	}
 
+	# Vite content-hashes everything under /assets: cache it for a year. No SPA fallback here, so an asset from an
+	# older release is a 404, never index.html cached as JavaScript.
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Everything else (the shell, deep links, sw.js, manifest, icons) revalidates on every load, or clients never see
+	# a deploy. Unknown paths render the app shell (deep links like /coach/finance).
 	handle {
 		root * /srv
-
-		# The service worker, its loader, the manifest and the shell must revalidate, or clients never see a deploy.
-		@revalidate path / /index.html /sw.js /registerSW.js /manifest.webmanifest /workbox-*.js
-		header @revalidate Cache-Control "no-cache"
-
-		# Vite content-hashes everything under /assets.
-		@hashed path /assets/*
-		header @hashed Cache-Control "public, max-age=31536000, immutable"
-
-		# SPA: unknown paths render the app shell (deep links like /coach/finance).
+		header Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
 	}

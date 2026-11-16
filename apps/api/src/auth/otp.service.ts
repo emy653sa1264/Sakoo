@@ -14,6 +14,9 @@ export const OTP_MAX_ATTEMPTS = 5;
 /** Set after a definite SMS failure, cleared by the next success; while set, undeliverable requests answer 502 too. */
 const SMS_DOWN_KEY = 'sms:down';
 const SMS_DOWN_SECONDS = 300;
+/** Timeouts in a row (within SMS_DOWN_SECONDS) that count as an outage: an unreachable gateway only ever times out. */
+const SMS_TIMEOUTS_KEY = 'sms:timeouts';
+const SMS_TIMEOUTS_FOR_OUTAGE = 3;
 
 const isTimeout = (e: unknown) => ['TimeoutError', 'AbortError'].includes((e as { name?: string } | null)?.name ?? '');
 
@@ -52,12 +55,18 @@ export class OtpService {
       .exec();
     try {
       await this.sms.sendOtp(mobile, code);
-      await this.redis.del(SMS_DOWN_KEY);
+      await this.redis.del(SMS_DOWN_KEY, SMS_TIMEOUTS_KEY);
     } catch (e) {
       const masked = `${mobile.slice(0, 4)}***`;
       if (isTimeout(e)) {
         // The gateway may have accepted the SMS before the timeout: keep the code and the cooldown, as if it went out.
-        this.log.warn(`OTP SMS to ${masked} timed out; treating it as sent`);
+        const [[, timeouts]] = (await this.redis.multi().incr(SMS_TIMEOUTS_KEY).expire(SMS_TIMEOUTS_KEY, SMS_DOWN_SECONDS).exec()) as [[null, number], unknown];
+        if (timeouts >= SMS_TIMEOUTS_FOR_OUTAGE) {
+          await this.redis.set(SMS_DOWN_KEY, '1', 'EX', SMS_DOWN_SECONDS);
+          this.log.error(`OTP SMS to ${masked} timed out (${timeouts} in a row): the SMS gateway looks unreachable`);
+        } else {
+          this.log.warn(`OTP SMS to ${masked} timed out; treating it as sent`);
+        }
         return;
       }
       // A definite failure: the user never received this code, so drop it and let them retry; the hourly counter stays.

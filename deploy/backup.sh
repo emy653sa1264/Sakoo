@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Nightly backup: MongoDB dump + uploaded files, kept for KEEP_DAYS (default 14).
-# Cron (as the deploy user):  15 3 * * * /opt/seko/deploy/backup.sh >> /opt/seko/deploy/backups/backup.log 2>&1
+# Cron (as the deploy user):  15 3 * * * /opt/seko/deploy/backup.sh >> /opt/seko/deploy/backup.log 2>&1
 # Copy deploy/backups off the server too, encrypted (age/gpg): a backup on the same disk is not a backup.
 set -euo pipefail
 # Backups hold every user's personal data: readable by the owner only.
