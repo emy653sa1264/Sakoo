@@ -131,7 +131,7 @@ export default function UsersPage() {
                     {u.roles.length ? u.roles.map(roleText).join('، ') : 'بدون نقش'}
                   </span>
                   <span className="order-4 hidden text-ink-2 md:order-none md:block">{faDate(u.createdAt)}</span>
-                  <span className="order-4 text-caption text-ink-2 md:order-none md:text-sm">
+                  <span className={cn('order-4 text-caption text-ink-2 md:order-none md:block md:text-sm', !u.lastLoginAt && 'hidden')}>
                     <span className="md:hidden">· ورود </span>
                     {u.lastLoginAt ? faRelative(u.lastLoginAt) : '—'}
                   </span>

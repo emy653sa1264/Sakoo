@@ -1,7 +1,7 @@
 import { toAsciiDigits, type ApplicantRole } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Loader2, Settings2, UserPlus, Wallet } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { z } from 'zod';
 import { Field, FormAlert } from '@/components/auth/fields';
 import { Button } from '@/components/ui/button';
@@ -89,13 +89,11 @@ function Switch({ label, checked, onChange }: { label: string; checked: boolean;
 export default function SettingsPage() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: platformKeys.settings(), queryFn: fetchSettings });
-  const [form, setForm] = useState<Form | null>(null);
+  const [edited, setForm] = useState<Form | null>(null);
+  // Untouched form = the saved settings (derived, no effect).
+  const form = edited ?? (q.data ? fromSettings(q.data) : null);
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    if (q.data && !form) setForm(fromSettings(q.data));
-  }, [q.data, form]);
 
   const m = useMutation({
     mutationFn: saveSettings,
@@ -108,7 +106,7 @@ export default function SettingsPage() {
 
   const patch = (p: Partial<Form>) => {
     setSaved(false);
-    setForm((f) => (f ? { ...f, ...p } : f));
+    if (form) setForm({ ...form, ...p });
   };
 
   const submit = (e: React.FormEvent) => {

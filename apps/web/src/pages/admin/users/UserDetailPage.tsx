@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ROLE_LABEL, ROW_STATUS_LABEL } from '@/features/admin/labels';
 import { fetchUser, platformKeys, setUserSuspended } from '@/features/admin/platform-api';
 import { OrderStatusLabels, type OrderStatus } from '@seko/shared';
+import { groupDigits } from '@/features/commerce/money';
 import { faDate, faMoney, faNum, faRelative, faTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { ConfirmDialog, errText } from '../commerce/parts';
@@ -19,7 +20,7 @@ import { AccountBadge, roleText } from './parts';
 
 function Card({ title, icon: Icon, children, className }: { title: string; icon: typeof Wallet; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={cn('rounded-card border border-line/70 bg-white p-5 shadow-card', className)}>
+    <section aria-label={title} className={cn('min-w-0 rounded-card border border-line/70 bg-white p-5 shadow-card', className)}>
       <h2 className="mb-3 flex items-center gap-2 text-base font-extrabold text-ink">
         <Icon className="size-4.5 text-primary" aria-hidden="true" />
         {title}
@@ -139,7 +140,7 @@ export default function UserDetailPage() {
                     </div>
                   </div>
                   <span className={cn('shrink-0 text-sm font-extrabold', t.amount >= 0 ? 'text-success' : 'text-ink')}>
-                    {`${t.amount >= 0 ? '+' : '−'}${faMoney(Math.abs(t.amount))}`}
+                    {`\u2066${t.amount >= 0 ? '+' : '−'}${groupDigits(Math.abs(t.amount))}\u2069`}
                   </span>
                 </li>
               ))}
