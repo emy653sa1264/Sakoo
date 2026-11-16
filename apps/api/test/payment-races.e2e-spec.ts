@@ -167,9 +167,9 @@ describe('pending-payment races, reconciliation, club slug, refund kind', () => 
       const realVerify = gateway.verify.bind(gateway);
       const spy = vi.spyOn(gateway, 'verify').mockImplementation(async (trackId: string) => {
         const result = await realVerify(trackId);
-        // The expiry job runs between the callback's read (pending) and its conditional write.
-        await ageAllPayments(31);
-        await t.app.get(PaymentsService).expireStale(new Date(Date.now() - 30 * 60_000));
+        // The expiry job's write lands between the callback's read (pending) and its conditional write. (The job
+        // itself now re-verifies first; this simulates a run whose own verify still saw the payer as unpaid.)
+        await t.mongo.collection('payments').updateMany({ status: 'pending' }, { $set: { status: 'expired' } });
         return result;
       });
       try {

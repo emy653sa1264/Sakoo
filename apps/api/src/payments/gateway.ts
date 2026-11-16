@@ -17,6 +17,11 @@ export interface GatewayVerifyResult {
   /** Toman, as reported by the gateway. */
   amount: number;
   refNumber?: string;
+  /**
+   * Only meaningful when not paid: false means the payer may still be on the gateway page (Zibal "waiting"),
+   * so the payment must stay pending. Omitted or true means the outcome is decided.
+   */
+  final?: boolean;
 }
 export interface PaymentGateway {
   readonly name: string;
@@ -65,6 +70,7 @@ export class MockZibalGateway implements PaymentGateway {
   async verify(trackId: string): Promise<GatewayVerifyResult> {
     const s = await this.session(trackId);
     if (!s) return { paid: false, amount: 0 };
+    if (s.status === 'pending') return { paid: false, amount: 0, final: false };
     return { paid: s.status === 'paid', amount: Math.floor(s.amountRial / 10), refNumber: s.refNumber };
   }
 

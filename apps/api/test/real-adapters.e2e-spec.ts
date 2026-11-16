@@ -50,9 +50,17 @@ describe('ZibalGateway', () => {
     expect(f.calls[1].url).toBe('https://gateway.zibal.ir/v1/inquiry');
   });
 
-  it('verify: unpaid / cancelled results are not paid', async () => {
-    const f = stubFetch([{ result: 202, message: 'not paid' }]);
-    expect(await new ZibalGateway(cfg, f.fn).verify('42')).toEqual({ paid: false, amount: 0 });
+  it('verify: not paid + inquiry still waiting (-1) is not final', async () => {
+    const f = stubFetch([{ result: 202, message: 'not paid' }, { result: 100, status: -1 }]);
+    expect(await new ZibalGateway(cfg, f.fn).verify('42')).toEqual({ paid: false, amount: 0, final: false });
+    expect(f.calls[1].url).toBe('https://gateway.zibal.ir/v1/inquiry');
+  });
+
+  it('verify: not paid + inquiry cancelled (3) or card error (5) is final', async () => {
+    for (const status of [3, 5, 12]) {
+      const f = stubFetch([{ result: 202 }, { result: 100, status }]);
+      expect(await new ZibalGateway(cfg, f.fn).verify('42')).toEqual({ paid: false, amount: 0, final: true });
+    }
   });
 
   it('verify: a network or HTTP error throws (the payment stays pending for a retry)', async () => {
@@ -122,8 +130,19 @@ describe('env: production must use the real adapters', () => {
     expect(() => parseEnv({ ...base, ...real, KAVENEGAR_OTP_TEMPLATE: undefined })).toThrow(/KAVENEGAR_OTP_TEMPLATE/);
   });
 
+  it('rejects the sandbox merchant and a non-https or localhost WEB_ORIGIN in production', () => {
+    const origin = { WEB_ORIGIN: 'https://seko.ir' };
+    expect(() => parseEnv({ ...base, ...real, ...origin, ZIBAL_MERCHANT: 'zibal' })).toThrow(/ZIBAL_MERCHANT/);
+    expect(() => parseEnv({ ...base, ...real })).toThrow(/WEB_ORIGIN/);
+    expect(() => parseEnv({ ...base, ...real, WEB_ORIGIN: 'http://seko.ir' })).toThrow(/WEB_ORIGIN/);
+  });
+
+  it('treats empty optional values as unset (compose templates)', () => {
+    expect(parseEnv({ ...base, NODE_ENV: 'development', KAVENEGAR_SENDER: '', ZIBAL_MERCHANT: '' }).KAVENEGAR_SENDER).toBeUndefined();
+  });
+
   it('accepts production with real drivers configured', () => {
-    expect(parseEnv({ ...base, ...real }).PAYMENT_DRIVER).toBe('zibal');
+    expect(parseEnv({ ...base, ...real, WEB_ORIGIN: 'https://seko.ir' }).PAYMENT_DRIVER).toBe('zibal');
   });
 });
 

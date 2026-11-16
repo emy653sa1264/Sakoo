@@ -62,8 +62,13 @@ export class ZibalGateway implements PaymentGateway {
       const q = await this.post('/v1/inquiry', { trackId: id });
       // Inquiry status 1 = paid and verified, 2 = paid, not yet verified.
       if (q.result === 100 && (q.status === 1 || q.status === 2)) return paid(q);
+      return { paid: false, amount: 0, final: false };
     }
-    return { paid: false, amount: 0 };
+    // Not paid (e.g. 202). The callback URL is public, so only a final gateway state may fail the payment:
+    // inquiry 3 = cancelled by the payer, 4–12 = card/bank errors; -1 = still waiting, -2/unknown = undecided.
+    const q = await this.post('/v1/inquiry', { trackId: id });
+    const final = q.result === 100 && typeof q.status === 'number' && q.status >= 3 && q.status <= 12;
+    return { paid: false, amount: 0, final };
   }
 }
 

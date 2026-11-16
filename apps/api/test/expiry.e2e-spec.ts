@@ -78,7 +78,7 @@ describe('expiry job: stale gateway orders and pending payments', () => {
     expect((await t.http().get('/api/v1/wallet').set(auth(user)).expect(200)).body.balance).toBe(1_000_000);
   });
 
-  it('expires stale wallet top-up payments too; a later callback for an unpaid one marks it failed', async () => {
+  it('expires stale wallet top-up payments too; a later callback for an unpaid one leaves it expired', async () => {
     const top = (await t.http().post('/api/v1/wallet/topup').set(auth(user)).send({ amount: 100_000 }).expect(201)).body;
     await t.mongo.collection('payments').updateOne({ _id: new Types.ObjectId(top.paymentId) }, { $set: { createdAt: new Date(Date.now() - 31 * 60_000) } });
     expect(await t.app.get(ExpiryJob).run()).toEqual({ ordersCancelled: 0, paymentsExpired: 1, paymentsReconciled: 0 });
@@ -86,6 +86,8 @@ describe('expiry job: stale gateway orders and pending payments', () => {
     expect(p.status).toBe('expired');
     const trackId = top.redirectUrl.split('/').pop()!;
     await t.http().get(`/api/v1/payments/zibal/callback?trackId=${trackId}`).expect(302);
-    expect((await t.http().get(`/api/v1/payments/${top.paymentId}`).set(auth(user)).expect(200)).body.status).toBe('failed');
+    // The gateway still waits for the payer (not a final state), so the payment is not failed early (review p18).
+    expect((await t.http().get(`/api/v1/payments/${top.paymentId}`).set(auth(user)).expect(200)).body.status).toBe('expired');
+    expect((await t.http().get('/api/v1/wallet').set(auth(user)).expect(200)).body.balance).toBe(0);
   });
 });

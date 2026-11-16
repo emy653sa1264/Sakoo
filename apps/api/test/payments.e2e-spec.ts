@@ -73,7 +73,8 @@ describe('payments (wallet top-up through the mock Zibal gateway)', () => {
     const { redirectUrl } = await topup(50_000);
     const trackId = trackIdOf(redirectUrl);
     const res = await t.http().get(`/api/v1/payments/zibal/callback?trackId=${trackId}&success=1&status=2`).expect(302);
-    expect(res.headers.location).toContain('status=failed');
+    // Not paid and the gateway still waits for the payer (review p18): never shown as paid, nothing credited.
+    expect(res.headers.location).toContain('status=pending');
     expect(await balance()).toBe(0);
   });
 
@@ -123,5 +124,33 @@ describe('payments (wallet top-up through the mock Zibal gateway)', () => {
     const mine = await t.http().get('/api/v1/payments').set(auth(user)).expect(200);
     expect(mine.body.items.map((p: { id: string }) => p.id)).toEqual([paymentId]);
     expect((await t.http().get('/api/v1/payments').set(auth(other)).expect(200)).body.items).toEqual([]);
+  });
+
+  it('review p18: a callback for a payment the user has not finished leaves it pending (no early fail by trackId)', async () => {
+    const { paymentId, redirectUrl } = await topup(50_000);
+    await t.http().get(`/api/v1/payments/zibal/callback?trackId=${trackIdOf(redirectUrl)}`).expect(302);
+    expect((await t.http().get(`/api/v1/payments/${paymentId}`).set(auth(user)).expect(200)).body.status).toBe('pending');
+    // The user then pays: the real callback still verifies and credits.
+    await t.http().get(await payOnGateway(trackIdOf(redirectUrl), true)).expect(302);
+    expect(await balance()).toBe(50_000);
+  });
+
+  it('review p18: the expiry job re-verifies first, so money confirmed at the gateway is never expired', async () => {
+    const { paymentId, redirectUrl } = await topup(70_000);
+    await payOnGateway(trackIdOf(redirectUrl), true); // paid at the gateway, but our callback never ran
+    await t.mongo.collection('payments').updateMany({}, { $set: { createdAt: new Date(Date.now() - 31 * 60_000) } });
+    const { ExpiryJob } = await import('../src/shop/expiry.job.js');
+    await t.app.get(ExpiryJob).run();
+    expect((await t.http().get(`/api/v1/payments/${paymentId}`).set(auth(user)).expect(200)).body.status).toBe('paid');
+    expect(await balance()).toBe(70_000);
+  });
+
+  it('review p18: the expiry job leaves a payment pending when the gateway cannot be reached', async () => {
+    const { paymentId } = await topup(30_000);
+    await t.mongo.collection('payments').updateMany({}, { $set: { createdAt: new Date(Date.now() - 31 * 60_000) } });
+    vi.spyOn(t.app.get<PaymentGateway>(PAYMENT_GATEWAY), 'verify').mockRejectedValue(new Error('timeout'));
+    const { ExpiryJob } = await import('../src/shop/expiry.job.js');
+    await t.app.get(ExpiryJob).run();
+    expect((await t.http().get(`/api/v1/payments/${paymentId}`).set(auth(user)).expect(200)).body.status).toBe('pending');
   });
 });

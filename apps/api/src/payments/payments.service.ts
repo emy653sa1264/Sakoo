@@ -78,6 +78,9 @@ export class PaymentsService {
         this.log.warn(`verify failed for ${trackId}: ${String(e)}`);
         return payment; // stays pending; the next callback (or a reconciliation job) retries
       }
+      // Not paid and not decided yet (payer still on the gateway page): stay pending. Without this, anyone could
+      // hit the public callback with another user's trackId and fail their in-flight payment.
+      if (!result.paid && result.final === false) return payment;
       const ok = result.paid && result.amount === payment.amount;
       const set = ok
         ? { status: 'paid', paidAt: new Date(), refNumber: result.refNumber }
@@ -132,6 +135,20 @@ export class PaymentsService {
     const stale = await this.payments.find({ status: 'pending', createdAt: { $lt: cutoff } }).limit(500);
     let n = 0;
     for (const p of stale) {
+      // Ask the gateway before giving up: the payer may have paid while our callback was lost (timeout, closed tab).
+      if (p.trackId) {
+        let result;
+        try {
+          result = await this.gateway.verify(p.trackId);
+        } catch (e) {
+          this.log.warn(`expiry: verify failed for ${p.trackId}, retrying next run: ${String(e)}`);
+          continue;
+        }
+        if (result.paid) {
+          await this.handleCallback(p.trackId);
+          continue;
+        }
+      }
       const r = await this.payments.updateOne({ _id: p._id, status: 'pending' }, { $set: { status: 'expired' } });
       if (!r.modifiedCount) continue;
       n++;
