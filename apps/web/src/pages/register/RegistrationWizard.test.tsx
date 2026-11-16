@@ -62,7 +62,7 @@ describe('RegistrationWizard — coach', () => {
     await u.click(screen.getByRole('button', { name: 'ادامه به‌عنوان مربی' }));
 
     // info: validation first
-    expect(await screen.findByText('قدم ۲ از ۴ · اطلاعات')).toBeInTheDocument();
+    expect(await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'قدم ۲ از ۴، اطلاعات')).toBeInTheDocument();
     await u.click(screen.getByRole('button', { name: 'ادامه' }));
     expect(screen.getAllByText('این فیلد الزامی است.')).toHaveLength(3);
     expect(screen.getByText('حداقل یک رشته را انتخاب کنید.')).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe('RegistrationWizard — coach', () => {
     await u.click(screen.getByRole('button', { name: 'ادامه' }));
 
     // docs: gated until required files are uploaded
-    expect(await screen.findByText('قدم ۳ از ۴ · مدارک')).toBeInTheDocument();
+    expect(await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === 'قدم ۳ از ۴، مدارک')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'ادامه پس از اتمام بارگذاری' })).toBeDisabled();
     await u.upload(screen.getByLabelText('عکس ۳×۴'), new File(['p'], 'me.jpg', { type: 'image/jpeg' }));
     await u.upload(screen.getByLabelText('گواهی مربیگری'), new File(['c'], 'cert.pdf', { type: 'application/pdf' }));

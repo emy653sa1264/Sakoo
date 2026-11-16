@@ -15,9 +15,12 @@ describe('Stepper', () => {
     expect(screen.getByText('۲')).toBeInTheDocument();
   });
 
-  it('bar variant shows «قدم ۲ از ۴ · اطلاعات»', () => {
+  it('bar variant shows «قدم ۲ از ۴ | اطلاعات»', () => {
     render(<Stepper steps={steps} current={1} variant="bar" />);
-    expect(screen.getByText('قدم ۲ از ۴ · اطلاعات')).toBeInTheDocument();
+    const caption = screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'قدم ۲ از ۴، اطلاعات');
+    // The separator is a drawn bar, not a «·» that reads as a Persian zero next to the digits.
+    expect(caption.textContent).not.toContain('·');
+    expect(caption.querySelector('[data-separator]')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'step');
   });
 
@@ -27,6 +30,6 @@ describe('Stepper', () => {
     expect(items[0]).toHaveClass('bg-primary');
     expect(items[0]).not.toHaveClass('bg-success');
     expect(items[3]).toHaveClass('bg-line');
-    expect(screen.getByText('قدم ۳ از ۴ · مدارک')).toHaveClass('text-primary');
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'قدم ۳ از ۴، مدارک')).toHaveClass('text-primary');
   });
 });
