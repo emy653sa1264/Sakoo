@@ -148,7 +148,7 @@ function DecisionForm({ m, onDone }: { m: MembershipDetail; onDone: (next: Parti
         </div>
         {(error || review.error) && <FormAlert>{error ?? review.error?.message}</FormAlert>}
       </div>
-      <div className="grid grid-cols-3 gap-2 border-t border-line bg-surface/60 p-4 sm:p-5">
+      <div className="grid grid-cols-[1fr_1.6fr_1fr] gap-2 border-t border-line bg-surface/60 p-4 sm:p-5 [&>button]:px-2">
         <Button variant="outline" onClick={() => decide('approve')} disabled={busy} className="text-success">
           <Check aria-hidden="true" />
           تأیید
@@ -263,8 +263,17 @@ export default function ClubReviewPage() {
           </header>
 
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
-            <div className="min-w-0 space-y-5">
+            <div className="min-w-0">
               <VideoPanel m={m} />
+            </div>
+            <aside className="space-y-5 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-2 xl:row-start-1" aria-label="تصمیم داوری">
+              {m.status === 'under_review' ? (
+                <DecisionForm m={m} onDone={merge} />
+              ) : (
+                <ReviewResult m={m} onIssued={(code) => merge({ status: 'certificate_issued', certificateCode: code })} />
+              )}
+            </aside>
+            <div className="min-w-0 space-y-5">
               {club.data && (
                 <section className="rounded-card border border-line/70 bg-white p-5 shadow-card">
                   <h2 className="text-base font-extrabold text-ink">استاندارد ضبط ویدیو</h2>
@@ -291,13 +300,6 @@ export default function ClubReviewPage() {
                 </ol>
               </section>
             </div>
-            <aside className="space-y-5 xl:sticky xl:top-6" aria-label="تصمیم داوری">
-              {m.status === 'under_review' ? (
-                <DecisionForm m={m} onDone={merge} />
-              ) : (
-                <ReviewResult m={m} onIssued={(code) => merge({ status: 'certificate_issued', certificateCode: code })} />
-              )}
-            </aside>
           </div>
         </>
       )}

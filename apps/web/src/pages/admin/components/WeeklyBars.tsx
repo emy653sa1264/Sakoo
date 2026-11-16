@@ -69,8 +69,8 @@ export function VideoReviewCard({ className }: { className?: string }) {
           className="group relative mt-4 grid aspect-[16/8] place-items-center overflow-hidden rounded-card bg-navy text-white focus-visible:ring-3 focus-visible:ring-primary/50 focus-visible:outline-none"
         >
           <svg viewBox="0 0 400 200" className="absolute inset-0 size-full" aria-hidden="true" preserveAspectRatio="none">
-            <path d="M70 185 A130 130 0 0 1 330 185" fill="none" stroke="white" strokeOpacity="0.25" strokeWidth="1.5" strokeDasharray="6 6" />
-            <line x1="30" y1="185" x2="370" y2="185" stroke="white" strokeOpacity="0.3" />
+            <path d="M80 160 A120 120 0 0 1 320 160" fill="none" stroke="white" strokeOpacity="0.25" strokeWidth="1.5" strokeDasharray="6 6" />
+            <line x1="30" y1="160" x2="370" y2="160" stroke="white" strokeOpacity="0.3" />
           </svg>
           <span className="relative grid size-14 place-items-center rounded-full bg-white/15 transition-colors group-hover:bg-white/25">
             <Play className="size-6 fill-white" aria-hidden="true" />

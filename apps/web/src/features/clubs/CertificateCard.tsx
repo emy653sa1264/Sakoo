@@ -45,7 +45,7 @@ export function CertificateCard({ cert, className }: { cert: Certificate; classN
     >
       <aside className="flex flex-col items-center gap-6 bg-navy p-6 text-white md:items-stretch md:justify-between md:p-7">
         <Logo variant="onDark" size="sm" />
-        <div className="md:-me-20 md:self-end">
+        <div className="md:-me-14 md:self-end">
           <Medal slug={cert.clubSlug} />
         </div>
         <div className="flex items-center gap-4 md:flex-col md:items-end md:gap-3">
@@ -59,7 +59,7 @@ export function CertificateCard({ cert, className }: { cert: Certificate; classN
         </div>
       </aside>
 
-      <div className="relative m-3 overflow-hidden rounded-[18px] border border-saffron/40 p-6 sm:m-4 sm:p-9">
+      <div className="relative m-3 overflow-hidden rounded-[18px] border border-saffron/40 p-6 sm:m-4 sm:p-9 md:ps-16">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-40 -start-24 size-[420px] rounded-full border-[48px] border-saffron-50"

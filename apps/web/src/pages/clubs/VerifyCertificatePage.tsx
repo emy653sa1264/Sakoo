@@ -65,7 +65,7 @@ export function VerifyCertificatePage() {
               maxLength={40}
               aria-invalid={formatError ? true : undefined}
               aria-describedby={formatError ? 'cert-code-msg' : undefined}
-              className="h-12 w-full rounded-control border border-line bg-white ps-11 pe-3.5 text-left text-[15px] font-semibold tracking-wide text-ink uppercase outline-none focus:border-primary focus:ring-3 focus:ring-primary/20"
+              className="h-12 w-full rounded-control border border-line bg-white ps-3.5 pe-11 text-left text-[15px] font-semibold tracking-wide text-ink uppercase outline-none focus:border-primary focus:ring-3 focus:ring-primary/20"
             />
             <QrCode className="pointer-events-none absolute right-3.5 top-1/2 size-5 -translate-y-1/2 text-primary" aria-hidden="true" />
           </div>
