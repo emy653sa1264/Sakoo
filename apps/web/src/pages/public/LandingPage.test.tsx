@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react';
-import { renderPage } from '@/test/render';
+import { mockFetch, renderPage } from '@/test/render';
 import { LandingPage } from './LandingPage';
 
 describe('LandingPage', () => {
@@ -46,5 +46,32 @@ describe('LandingPage', () => {
     const cta = screen.getByRole('region', { name: 'اولین قدم را همین امروز بردارید' });
     expect(within(cta).getByRole('link', { name: 'ثبت‌نام در سکو' })).toHaveAttribute('href', '/register');
     expect(within(cta).getByRole('link', { name: 'ورود' })).toHaveAttribute('href', '/login');
+  });
+
+  it('shows live products and posts with public images once the shop and blog have content', async () => {
+    mockFetch({
+      'GET /shop/products': () => ({
+        items: [{ id: 'p1', title: 'دستکش بوکس حرفه‌ای', slug: 'gloves', description: '', price: 950000, category: 'تجهیزات', imageFileIds: ['img1'], inStock: true }],
+        total: 1,
+        page: 1,
+        limit: 4,
+        categories: [],
+      }),
+      'GET /blog/posts': () => ({
+        items: [{ id: 'b1', title: 'تغذیه پیش از مسابقه', slug: 'nutrition', excerpt: '', coverFileId: 'cov1', category: 'سلامت', tags: [], publishedAt: '2026-11-10T08:00:00.000Z' }],
+        total: 1,
+        page: 1,
+        limit: 3,
+        categories: [],
+      }),
+    });
+    renderPage(<LandingPage />);
+    const shop = screen.getByRole('region', { name: 'فروشگاه سِکو' });
+    expect(await within(shop).findByText('دستکش بوکس حرفه‌ای')).toBeInTheDocument();
+    expect(within(shop).getByRole('img', { name: 'دستکش بوکس حرفه‌ای' })).toHaveAttribute('src', '/api/v1/public/files/img1');
+    expect(within(shop).getByRole('link', { name: 'افزودن دستکش بوکس حرفه‌ای به سبد' })).toHaveAttribute('href', '/shop/gloves');
+    const blog = screen.getByRole('region', { name: 'تازه‌های بلاگ' });
+    expect(await within(blog).findByRole('link', { name: /تغذیه پیش از مسابقه/ })).toHaveAttribute('href', '/blog/nutrition');
+    expect(within(blog).getByRole('img', { name: 'تغذیه پیش از مسابقه' })).toHaveAttribute('src', '/api/v1/public/files/cov1');
   });
 });

@@ -1,16 +1,20 @@
 import type { ApplicantRole } from '@seko/shared';
 import { Award, Building2, Clock3, ClipboardList, Heart, Network, Plus, ShieldCheck, Star, TrendingUp, User, type LucideIcon } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { LogoMark } from '@/components/brand/Logo';
 import { SkillArc } from '@/components/brand/SkillArc';
 import { Button } from '@/components/ui/button';
-import { faInt, faMoney, faNum } from '@/lib/format';
+import type { Page, PostSummaryDto, ProductDto } from '@/features/commerce/api';
+import { StoredImage } from '@/features/commerce/ui';
+import { api } from '@/lib/api';
+import { faDate, faInt, faMoney, faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /*
- * Board 02. Stats, clubs, products and posts are preview content until the clubs, shop and blog
- * modules ship (no public endpoints for them yet).
+ * Board 02. Stats and clubs are preview content. Products and posts come from the public shop and blog
+ * endpoints (images via /public/files); the preview cards below show while they load or when empty.
  */
 
 const WRAP = 'mx-auto w-full max-w-[1200px] px-4 sm:px-6';
@@ -432,7 +436,38 @@ function Clubs() {
   );
 }
 
+const useLatest = <T,>(key: string, path: string, limit: number) =>
+  useQuery({
+    queryKey: ['landing', key],
+    queryFn: () => api<Page<T>>(path, { query: { limit } }),
+    retry: false,
+    staleTime: 60_000,
+  }).data?.items ?? [];
+
+function LiveProduct({ p }: { p: ProductDto }) {
+  return (
+    <li>
+      <StoredImage fileId={p.imageFileIds[0]} seed={p.title} alt={p.title} className="aspect-[1.6] rounded-[20px]">
+        <span className={cn('absolute top-3 end-3 rounded-pill px-2 py-0.5 text-[11px] font-bold', p.inStock ? 'bg-success-50 text-success' : 'bg-danger-50 text-danger')}>
+          {p.inStock ? 'موجود' : 'ناموجود'}
+        </span>
+      </StoredImage>
+      <h3 className="mt-3 text-sm font-bold text-ink">{p.title}</h3>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <span className="text-sm font-extrabold text-ink sm:text-base">{faMoney(p.price)}</span>
+        <Button asChild variant="outline" size="sm" className="h-9 px-3">
+          <Link to={`/shop/${encodeURIComponent(p.slug)}`} aria-label={`افزودن ${p.title} به سبد`}>
+            <Plus data-icon="inline-start" aria-hidden="true" />
+            سبد
+          </Link>
+        </Button>
+      </div>
+    </li>
+  );
+}
+
 function Shop() {
+  const live = useLatest<ProductDto>('products', '/shop/products', 4);
   return (
     <section aria-labelledby="shop-title" className="pb-16 sm:pb-24">
       <div className={WRAP}>
@@ -443,7 +478,9 @@ function Shop() {
           action={<OutlineLink to="/shop">ورود به فروشگاه</OutlineLink>}
         />
         <ul className="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {PRODUCTS.map((p) => (
+          {live.length > 0 && live.map((p) => <LiveProduct key={p.id} p={p} />)}
+          {live.length === 0 &&
+            PRODUCTS.map((p) => (
             <li key={p.name}>
               <div className={cn('relative grid aspect-[1.6] place-items-center rounded-[20px]', p.bg)}>
                 {p.tag && <span className={cn('absolute top-3 end-3 rounded-pill px-2 py-0.5 text-[11px] font-bold', p.tag.tone)}>{p.tag.text}</span>}
@@ -467,7 +504,22 @@ function Shop() {
   );
 }
 
+function LivePost({ p }: { p: PostSummaryDto }) {
+  return (
+    <li>
+      <Link to={`/blog/${encodeURIComponent(p.slug)}`} className="group block">
+        <StoredImage fileId={p.coverFileId} seed={p.title} alt={p.title} className="aspect-[1.75] rounded-[20px]">
+          {p.category && <span className="absolute top-3 end-3 z-10 rounded-pill bg-white px-2.5 py-0.5 text-xs font-bold text-primary">{p.category}</span>}
+        </StoredImage>
+        <h3 className="mt-4 text-[17px] leading-7 font-extrabold text-ink group-hover:text-primary">{p.title}</h3>
+        {p.publishedAt && <p className="mt-2 text-xs text-ink-2">{faDate(p.publishedAt)}</p>}
+      </Link>
+    </li>
+  );
+}
+
 function Blog() {
+  const live = useLatest<PostSummaryDto>('posts', '/blog/posts', 3);
   return (
     <section aria-labelledby="blog-title" className="pb-16 sm:pb-24">
       <div className={WRAP}>
@@ -478,7 +530,9 @@ function Blog() {
           action={<OutlineLink to="/blog">همهٔ مطالب</OutlineLink>}
         />
         <ul className="mt-10 grid gap-6 md:grid-cols-[1.3fr_1fr_1fr]">
-          {POSTS.map((p) => (
+          {live.length > 0 && live.map((p) => <LivePost key={p.id} p={p} />)}
+          {live.length === 0 &&
+            POSTS.map((p) => (
             <li key={p.title}>
               <Link to="/blog" className="group block">
                 <div className={cn('relative grid aspect-[1.75] place-items-center overflow-hidden rounded-[20px]', p.bg)}>
