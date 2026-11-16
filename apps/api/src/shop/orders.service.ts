@@ -177,7 +177,15 @@ export class OrdersService {
   }
 
   /** from → cancelled; refunds a paid order to the wallet and puts the stock back (each at most once). */
-  private async cancel(order: OrderDocument, from: OrderStatus, by: Types.ObjectId) {
+  /** Cancels (and restocks) orders still waiting for payment since before `cutoff`. Returns how many. */
+  async cancelStale(cutoff: Date): Promise<number> {
+    const stale = await this.orders.find({ status: 'pending_payment', createdAt: { $lt: cutoff } }).limit(500);
+    let n = 0;
+    for (const o of stale) if (await this.cancel(o, 'pending_payment')) n++;
+    return n;
+  }
+
+  private async cancel(order: OrderDocument, from: OrderStatus, by?: Types.ObjectId) {
     const cancelled = await this.transition(order._id, from, 'cancelled', by);
     if (!cancelled) return null;
     if (from !== 'pending_payment') await this.refund(cancelled, `order-refund:${order.id}`, cancelled.userId);

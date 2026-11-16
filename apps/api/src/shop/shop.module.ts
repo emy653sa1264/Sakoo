@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { Order, OrderSchema, Product, ProductSchema } from './shop.schema.js';
 import { ProductsService } from './products.service.js';
 import { OrdersService } from './orders.service.js';
+import { ExpiryJob } from './expiry.job.js';
 import { AdminShopController, ShopCatalogueController, ShopOrdersController } from './shop.controller.js';
 import { WalletModule } from '../wallet/wallet.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
@@ -21,7 +22,7 @@ import { UsersModule } from '../users/users.module.js';
     FilesModule,
     UsersModule,
   ],
-  providers: [ProductsService, OrdersService],
+  providers: [ProductsService, OrdersService, ExpiryJob],
   controllers: [ShopCatalogueController, ShopOrdersController, AdminShopController],
   exports: [ProductsService],
 })

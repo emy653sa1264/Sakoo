@@ -58,7 +58,7 @@ export class PaymentsService {
   async handleCallback(trackId: string): Promise<PaymentDocument> {
     let payment = await this.payments.findOne({ trackId });
     if (!payment) throw notFound();
-    if (payment.status === 'pending') {
+    if (payment.status === 'pending' || payment.status === 'expired') {
       let result;
       try {
         result = await this.gateway.verify(trackId);
@@ -70,7 +70,7 @@ export class PaymentsService {
       const set = ok
         ? { status: 'paid', paidAt: new Date(), refNumber: result.refNumber }
         : { status: 'failed', failedAt: new Date() };
-      await this.payments.updateOne({ _id: payment._id, status: 'pending' }, { $set: set });
+      await this.payments.updateOne({ _id: payment._id, status: payment.status }, { $set: set });
       payment = (await this.payments.findById(payment._id))!;
     }
     if (payment.status === 'paid' && !payment.fulfilledAt) {
@@ -107,6 +107,12 @@ export class PaymentsService {
       this.payments.countDocuments({ userId }),
     ]);
     return { items, total, page, limit };
+  }
+
+  /** Marks gateway payments still pending since before `cutoff` as expired. Returns how many. */
+  async expireStale(cutoff: Date): Promise<number> {
+    const r = await this.payments.updateMany({ status: 'pending', createdAt: { $lt: cutoff } }, { $set: { status: 'expired' } });
+    return r.modifiedCount;
   }
 
   /** Paid payment for a purpose+ref, if any (lets a purpose module check before taking money twice). */
