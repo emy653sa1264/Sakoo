@@ -17,6 +17,9 @@ export interface ProClub {
   published: boolean;
 }
 
+/** Admin list/create/update DTO: `prefixLocked` = the club issued certificates, so its prefix can no longer change. */
+export type AdminProClub = ProClub & { prefixLocked: boolean };
+
 export interface ReviewScores {
   angle?: number;
   stability?: number;

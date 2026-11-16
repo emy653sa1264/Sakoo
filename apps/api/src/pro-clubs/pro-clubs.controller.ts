@@ -97,19 +97,22 @@ export class AdminProClubsController {
     private readonly certificates: CertificatesService,
   ) {}
 
+  /** Admin DTO adds `prefixLocked`: the club issued certificates, so its certificate prefix is fixed. */
   @Get('professional-clubs')
   async list() {
-    return (await this.clubs.listAll()).map(toProClubDto);
+    const [clubs, locked] = await Promise.all([this.clubs.listAll(), this.clubs.prefixLockedIds()]);
+    return clubs.map((c) => ({ ...toProClubDto(c), prefixLocked: locked.has(c.id as string) }));
   }
 
   @Post('professional-clubs')
   async create(@Body() body: unknown) {
-    return toProClubDto(await this.clubs.create(parse(ProClubInput, body)));
+    return { ...toProClubDto(await this.clubs.create(parse(ProClubInput, body))), prefixLocked: false };
   }
 
   @Patch('professional-clubs/:id')
   async update(@Param('id') id: string, @Body() body: unknown) {
-    return toProClubDto(await this.clubs.update(id, parse(ProClubPatch, body)));
+    const club = await this.clubs.update(id, parse(ProClubPatch, body));
+    return { ...toProClubDto(club), prefixLocked: (await this.clubs.prefixLockedIds()).has(club.id as string) };
   }
 
   @Get('club-memberships')

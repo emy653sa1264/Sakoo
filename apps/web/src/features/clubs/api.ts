@@ -1,7 +1,8 @@
-import type { ClubStatus } from '@seko/shared';
+import type { ClubStatus, ProClubInput } from '@seko/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type {
+  AdminProClub,
   Certificate,
   Membership,
   MembershipDetail,
@@ -26,6 +27,8 @@ export const clubKeys = {
   adminList: (status: string, page: number) => ['admin', 'club-memberships', status, page] as const,
   adminDetail: (id: string) => ['admin', 'club-memberships', 'detail', id] as const,
   admin: ['admin', 'club-memberships'] as const,
+  /** Every club, drafts included (management screen). */
+  adminClubs: ['admin', 'pro-clubs'] as const,
 };
 
 /* ---------- public + member ---------- */
@@ -75,3 +78,11 @@ export const issueCertificate = (id: string) => api<Certificate>(`/admin/club-me
 
 export const revokeCertificate = (code: string, reason: string) =>
   api<Certificate>(`/admin/certificates/${enc(code)}/revoke`, { method: 'POST', body: { reason } });
+
+/* ---------- admin: club management ---------- */
+
+export const fetchAdminClubs = () => api<AdminProClub[]>('/admin/professional-clubs');
+export const createClub = (body: ProClubInput) => api<AdminProClub>('/admin/professional-clubs', { method: 'POST', body });
+/** PATCH: send only the changed fields. */
+export const updateClub = (id: string, body: Partial<ProClubInput>) => api<AdminProClub>(`/admin/professional-clubs/${enc(id)}`, { method: 'PATCH', body });
+export const useAdminClubs = () => useQuery({ queryKey: clubKeys.adminClubs, queryFn: fetchAdminClubs });
