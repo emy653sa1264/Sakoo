@@ -182,7 +182,7 @@ function Hero() {
             <br className="hidden sm:block" />
             همه در یک سِکو
           </h1>
-          <p className="mt-6 max-w-xl text-[15px] leading-8 text-white/75 sm:text-base sm:leading-9">
+          <p className="mt-6 max-w-[480px] text-[15px] leading-8 text-white/75 sm:text-base sm:leading-9">
             مربی کلاس‌ها و شاگردانش را مدیریت می‌کند، هنرجو پیشرفتش را درجه به درجه می‌بیند و والدین در جریان می‌مانند.
             دستاوردهای واقعی هم گواهی رسمی و قابل استعلام می‌گیرند.
           </p>
@@ -374,7 +374,11 @@ function Clubs() {
         />
         <div className="mt-10 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
           <article className="relative overflow-hidden rounded-[24px] bg-navy p-6 text-white sm:p-8">
-            <span aria-hidden="true" className="pointer-events-none absolute -bottom-10 -left-4 text-[180px] leading-none font-black text-white/[0.05] sm:text-[220px]">
+            {/* Board 02: a large «۱۸۰°» watermark fills the card's far (left) side. */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-14 -left-6 text-[200px] leading-none font-black text-white/[0.05] sm:text-[300px]"
+            >
               {faNum(180)}°
             </span>
             <div className="relative">
@@ -382,32 +386,31 @@ function Clubs() {
                 <Star className="size-3.5" aria-hidden="true" />
                 اولین کلوب سکو
               </span>
-              <h3 className="mt-4 text-[28px] font-black sm:text-[34px]">کلوب ۱۸۰ درجه‌ای‌ها</h3>
-              <p className="mt-3 max-w-lg text-sm leading-8 text-white/75">
+              <h3 className="mt-4 text-[28px] font-black sm:text-[36px]">کلوب ۱۸۰ درجه‌ای‌ها</h3>
+              <p className="mt-3 max-w-md text-sm leading-8 text-white/75 sm:text-[15px]">
                 برای کسانی که اسپلیت کامل ۱۸۰ درجه را اجرا می‌کنند. ویدیوی خود را ارسال کنید؛ تیم داوری سکو بررسی می‌کند و در صورت
                 تأیید، گواهی رسمی با کد QR صادر می‌شود.
               </p>
-              <div className="mt-6 flex flex-wrap items-end justify-between gap-5">
-                <dl className="flex flex-wrap gap-6">
-                  {[
-                    ['حق عضویت', faMoney(490_000)],
-                    ['زمان بررسی', 'تا ۷ روز کاری'],
-                    ['عضو تأییدشده', `${faNum(427)} نفر`],
-                  ].map(([l, v]) => (
-                    <div key={l} className="flex flex-col-reverse gap-1">
-                      <dt className="text-xs text-white/60">{l}</dt>
-                      <dd className="text-lg font-extrabold">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <div className="flex gap-2">
-                  <Button asChild variant="outline" size="sm" className="h-10 border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white">
-                    <Link to="/professional-clubs">شرایط ضبط ویدیو</Link>
-                  </Button>
-                  <Button asChild size="sm" className="h-10 bg-saffron px-4 text-ink hover:bg-saffron/90">
-                    <Link to="/professional-clubs">عضویت در کلوب</Link>
-                  </Button>
-                </div>
+              {/* Stats (label above value) then the two buttons, both at the start edge — board 02. */}
+              <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-4">
+                {[
+                  ['حق عضویت', faMoney(490_000)],
+                  ['زمان بررسی', 'تا ۷ روز کاری'],
+                  ['عضو تأییدشده', `${faNum(427)} نفر`],
+                ].map(([l, v]) => (
+                  <div key={l} className="flex flex-col gap-1">
+                    <dt className="text-xs text-white/60">{l}</dt>
+                    <dd className="text-lg font-extrabold">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button asChild size="sm" className="h-10 bg-saffron px-4 text-ink hover:bg-saffron/90">
+                  <Link to="/professional-clubs">عضویت در کلوب</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm" className="h-10 border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white">
+                  <Link to="/professional-clubs">شرایط ضبط ویدیو</Link>
+                </Button>
               </div>
             </div>
           </article>

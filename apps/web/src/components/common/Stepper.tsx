@@ -34,7 +34,7 @@ export function Stepper({ steps, current, variant = 'line', doneTone = 'success'
             );
           })}
         </ol>
-        <p className="mt-2 text-caption text-ink-2">
+        <p className={cn('mt-2 text-caption', doneTone === 'primary' ? 'font-bold text-primary' : 'text-ink-2')}>
           {`قدم ${faNum(current + 1)} از ${faNum(steps.length)} · ${steps[current] ?? ''}`}
         </p>
       </div>

@@ -230,18 +230,25 @@ function ControlsCard() {
   return (
     <SectionCard title="دکمه‌ها و فیلدها" description="در هر صفحه فقط یک دکمهٔ اصلی. برچسب‌ها همیشه بالای فیلد، نه داخل آن.">
       <SubLabel>دکمه‌ها</SubLabel>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button>ثبت‌نام در سِکو</Button>
-        <Button variant="outline">ذخیرهٔ پیش‌نویس</Button>
-        <Button variant="ghost">انصراف</Button>
+      {/* Board 01 shows three compact (40px) buttons per row. */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button className="h-10 px-3.5 text-[13px]">ثبت‌نام در سِکو</Button>
+        <Button variant="outline" className="h-10 px-3.5 text-[13px]">
+          ذخیرهٔ پیش‌نویس
+        </Button>
+        <Button variant="ghost" className="h-10 px-2.5 text-[13px]">
+          انصراف
+        </Button>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button disabled>غیرفعال</Button>
-        <Button aria-busy="true" className="bg-[#2A35C4]">
+      <div className="mt-3 flex flex-wrap items-center gap-2.5">
+        <Button disabled className="h-10 px-3.5 text-[13px]">
+          غیرفعال
+        </Button>
+        <Button aria-busy="true" className="h-10 bg-[#2A35C4] px-3.5 text-[13px]">
           <Loader2 className="animate-spin" data-icon="inline-start" aria-hidden="true" />
           در حال ارسال
         </Button>
-        <Button variant="navy" size="sm" className="h-10 px-4">
+        <Button variant="navy" size="sm" className="h-10 px-3.5 text-[13px]">
           <Plus data-icon="inline-start" aria-hidden="true" />
           کلاس جدید
         </Button>

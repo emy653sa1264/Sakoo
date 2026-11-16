@@ -30,6 +30,17 @@ describe('LandingPage', () => {
     expect(within(roles).getByRole('link', { name: /^اشخاص حقوقی/ })).toHaveAttribute('href', '/register?role=legal_entity');
   });
 
+  it('club-180 card follows board 02: label above value, join button first', () => {
+    renderPage(<LandingPage />);
+    const clubs = screen.getByRole('region', { name: 'کلوب حرفه‌ای‌ها' });
+    const term = within(clubs).getByText('حق عضویت');
+    const value = term.nextElementSibling;
+    expect(value?.tagName).toBe('DD');
+    const join = within(clubs).getByRole('link', { name: 'عضویت در کلوب' });
+    const terms = within(clubs).getByRole('link', { name: 'شرایط ضبط ویدیو' });
+    expect(join.compareDocumentPosition(terms) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('has the final call to action with register and login', () => {
     renderPage(<LandingPage />);
     const cta = screen.getByRole('region', { name: 'اولین قدم را همین امروز بردارید' });

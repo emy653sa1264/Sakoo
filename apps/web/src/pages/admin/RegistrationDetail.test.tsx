@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RegistrationDetailPanel } from './components/RegistrationDetail';
 import { adminRoutes, calls, detail, json, mockApi, renderWithProviders, type Route } from './test-utils';
@@ -47,6 +47,17 @@ describe('RegistrationDetailPanel', () => {
     expect(await within(viewer).findByRole('img', { name: 'عکس ۳×۴' })).toHaveAttribute('src', 'blob:mock');
     const fileCalls = calls(fn).filter((c) => c.url.pathname.startsWith('/api/v1/files/'));
     expect(fileCalls.map((c) => c.url.pathname)).toEqual(expect.arrayContaining(['/api/v1/files/f-cert']));
+  });
+
+  it('falls back to a placeholder when an image cannot be decoded (no broken image + alt text)', async () => {
+    open();
+    const photo = await screen.findByRole('img', { name: 'عکس علی رضایی' });
+    fireEvent.error(photo);
+    expect(screen.queryByRole('img', { name: 'عکس علی رضایی' })).not.toBeInTheDocument();
+    const viewer = screen.getByRole('region', { name: 'مدارک' });
+    await userEvent.click(within(viewer).getByRole('button', { name: 'مدرک بعدی' }));
+    fireEvent.error(await within(viewer).findByRole('img', { name: 'عکس ۳×۴' }));
+    expect(within(viewer).getByText('نمایش مدرک ممکن نشد.')).toBeInTheDocument();
   });
 
   it('enables approve only after every checklist item is marked OK', async () => {

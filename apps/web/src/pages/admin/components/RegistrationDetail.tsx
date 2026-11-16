@@ -45,8 +45,16 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function Photo({ fileId, id, name }: { fileId?: string; id: string; name: string }) {
   const { url } = useFileBlob(fileId);
-  if (!url) return <Initials id={id} name={name} className="size-16 rounded-control text-xl" />;
-  return <img src={url} alt={`عکس ${name}`} className="size-16 shrink-0 rounded-control bg-surface object-cover" />;
+  const [broken, setBroken] = useState(false);
+  if (!url || broken) return <Initials id={id} name={name} className="size-16 rounded-control text-xl" />;
+  return (
+    <img
+      src={url}
+      alt={`عکس ${name}`}
+      onError={() => setBroken(true)}
+      className="size-16 shrink-0 overflow-hidden rounded-control bg-surface object-cover"
+    />
+  );
 }
 
 function docsOf(d: RegistrationDetail): ViewerDoc[] {

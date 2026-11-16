@@ -27,5 +27,6 @@ describe('Stepper', () => {
     expect(items[0]).toHaveClass('bg-primary');
     expect(items[0]).not.toHaveClass('bg-success');
     expect(items[3]).toHaveClass('bg-line');
+    expect(screen.getByText('قدم ۳ از ۴ · مدارک')).toHaveClass('text-primary');
   });
 });

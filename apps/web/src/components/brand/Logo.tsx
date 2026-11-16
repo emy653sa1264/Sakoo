@@ -49,12 +49,13 @@ export function Logo({ variant = 'color', size = 'md', markOnly = false, classNa
   const sz = SIZES[size];
   return (
     <span role="img" aria-label="سِکو" className={cn('inline-flex items-center', sz.gap, className)}>
+      {/* Mark first: in RTL it sits at the start (right) of the wordmark, as on every board. */}
+      <LogoMark variant={variant} width={sz.mark} />
       {!markOnly && (
         <span aria-hidden="true" className={cn('font-black leading-none', sz.text, PALETTE[variant].text)}>
           سِکو
         </span>
       )}
-      <LogoMark variant={variant} width={sz.mark} />
     </span>
   );
 }

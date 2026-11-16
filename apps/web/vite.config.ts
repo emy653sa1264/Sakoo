@@ -63,6 +63,22 @@ export default defineConfig({
       '@': r('./src'),
     },
   },
+  build: {
+    // Hard budget enforced by scripts/check-bundle.mjs after every build.
+    chunkSizeWarningLimit: 500,
+    rolldownOptions: {
+      output: {
+        // Long-lived vendor chunks: app deploys don't invalidate them, and no single chunk grows past the budget.
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
+            { name: 'vendor-router', test: /node_modules[\\/](react-router|@tanstack)[\\/]/, priority: 20 },
+            { name: 'vendor-charts', test: /node_modules[\\/](recharts|d3-[^\\/]+|victory-vendor)[\\/]/, priority: 20 },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: { '/api': { target: process.env.VITE_API_TARGET ?? 'http://localhost:3000', changeOrigin: false } },
@@ -73,5 +89,7 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
+    // Multi-step userEvent flows exceed the 5 s default when the machine is busy.
+    testTimeout: 15_000,
   },
 });

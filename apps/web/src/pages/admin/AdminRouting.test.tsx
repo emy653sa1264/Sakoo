@@ -20,7 +20,8 @@ describe('admin routing', () => {
   it('renders the registration review page at /admin/registrations', async () => {
     mockApi(...adminRoutes());
     renderRoutes(routes, '/admin/registrations');
-    expect(await screen.findByRole('heading', { level: 1, name: 'تأیید ثبت‌نام' })).toBeInTheDocument();
+    // The page is a lazy chunk; a cold vitest transform can take longer than the default 1 s.
+    expect(await screen.findByRole('heading', { level: 1, name: 'تأیید ثبت‌نام' }, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('keeps clearly-marked placeholders for future admin sections, including withdrawals', async () => {
@@ -40,6 +41,6 @@ describe('admin routing', () => {
       mobile: '09120000002',
       roles: [{ role: 'coach', status: 'approved' }],
     });
-    await vi.waitFor(() => expect(router.state.location.pathname).not.toBe('/admin/registrations'));
+    await vi.waitFor(() => expect(router.state.location.pathname).not.toBe('/admin/registrations'), { timeout: 5000 });
   });
 });
