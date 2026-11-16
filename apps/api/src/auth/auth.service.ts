@@ -10,6 +10,8 @@ import { env } from '../config/env.js';
 
 export const ACCESS_TTL_SECONDS = 15 * 60;
 export const REFRESH_TTL_SECONDS = 60 * 60 * 24 * 30;
+export const LOGIN_MAX_FAILURES = 10;
+export const LOGIN_LOCK_SECONDS = 15 * 60;
 
 export interface Tokens {
   accessToken: string;
@@ -28,10 +30,18 @@ export class AuthService {
   ) {}
 
   async loginWithPassword(mobile: string, password: string): Promise<Tokens> {
+    const failKey = `login:fail:${mobile}`;
+    if (Number((await this.redis.get(failKey)) ?? 0) >= LOGIN_MAX_FAILURES) {
+      throw new AppException('LOGIN_LOCKED', 'به دلیل تلاش‌های ناموفق، ورود با رمز تا ۱۵ دقیقه بسته است. با رمز یکبار مصرف وارد شوید.', 429);
+    }
     const user = await this.users.findByMobile(mobile);
-    if (!user || !(await this.users.verifyPassword(user, password))) {
+    // Unknown mobiles still pay for one hash verification so timing does not reveal account existence.
+    const ok = user ? await this.users.verifyPassword(user, password) : await this.users.dummyVerify(password);
+    if (!user || !ok) {
+      await this.redis.multi().incr(failKey).expire(failKey, LOGIN_LOCK_SECONDS).exec();
       throw new AppException('INVALID_CREDENTIALS', 'شماره موبایل یا رمز عبور اشتباه است.', 401);
     }
+    await this.redis.del(failKey);
     return this.issue(user);
   }
 

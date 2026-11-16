@@ -1,0 +1,59 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
+import { Redis } from 'ioredis';
+import { REDIS } from '../common/redis.module.js';
+import { SMS_PROVIDER, SmsProvider } from '../sms/sms.provider.js';
+import { AppException } from '../common/errors.js';
+
+export type OtpPurpose = 'signup' | 'login';
+
+export const OTP_TTL_SECONDS = 120;
+export const OTP_COOLDOWN_SECONDS = 60;
+export const OTP_MAX_PER_HOUR = 5;
+export const OTP_MAX_ATTEMPTS = 5;
+
+@Injectable()
+export class OtpService {
+  constructor(
+    @Inject(REDIS) private readonly redis: Redis,
+    @Inject(SMS_PROVIDER) private readonly sms: SmsProvider,
+  ) {}
+
+  /** Generates and sends a code. Callers decide whether to call this (e.g. skip for unknown login mobiles). */
+  async send(mobile: string, purpose: OtpPurpose): Promise<void> {
+    const cooldown = await this.redis.set(`otp:cd:${mobile}`, '1', 'EX', OTP_COOLDOWN_SECONDS, 'NX');
+    if (cooldown !== 'OK') {
+      throw new AppException('OTP_COOLDOWN', 'برای ارسال دوباره کد، یک دقیقه صبر کنید.', 429);
+    }
+    const hourKey = `otp:hr:${mobile}`;
+    const count = await this.redis.incr(hourKey);
+    if (count === 1) await this.redis.expire(hourKey, 3600);
+    if (count > OTP_MAX_PER_HOUR) {
+      throw new AppException('OTP_RATE_LIMIT', 'تعداد درخواست کد بیش از حد مجاز است. بعداً تلاش کنید.', 429);
+    }
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    await this.redis
+      .multi()
+      .set(`otp:${purpose}:${mobile}`, code, 'EX', OTP_TTL_SECONDS)
+      .del(`otp:att:${purpose}:${mobile}`)
+      .exec();
+    await this.sms.sendOtp(mobile, code);
+  }
+
+  /** Burns the code on success. Throws OTP_INVALID / OTP_LOCKED / OTP_EXPIRED. */
+  async verify(mobile: string, purpose: OtpPurpose, code: string): Promise<void> {
+    const key = `otp:${purpose}:${mobile}`;
+    const attKey = `otp:att:${purpose}:${mobile}`;
+    const attempts = Number((await this.redis.get(attKey)) ?? 0);
+    if (attempts >= OTP_MAX_ATTEMPTS) {
+      throw new AppException('OTP_LOCKED', 'تعداد تلاش‌ها بیش از حد بود. کد جدید بگیرید.', 429);
+    }
+    const stored = await this.redis.get(key);
+    if (!stored) throw new AppException('OTP_EXPIRED', 'کد منقضی شده است. کد جدید بگیرید.', 400);
+    if (stored !== code) {
+      await this.redis.multi().incr(attKey).expire(attKey, OTP_TTL_SECONDS).exec();
+      throw new AppException('OTP_INVALID', 'کد واردشده درست نیست.', 400);
+    }
+    await this.redis.del(key, attKey);
+  }
+}

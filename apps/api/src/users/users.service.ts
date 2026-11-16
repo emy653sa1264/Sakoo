@@ -27,6 +27,15 @@ export class UsersService {
     return this.users.create({ mobile, passwordHash, firstName: input.firstName, lastName: input.lastName, roles: [] });
   }
 
+  private dummyHash?: Promise<string>;
+
+  /** Same cost as a real verification; always false. */
+  async dummyVerify(password: string): Promise<false> {
+    this.dummyHash ??= hash('seko-dummy-password-for-timing');
+    await verify(await this.dummyHash, password).catch(() => false);
+    return false;
+  }
+
   async verifyPassword(user: UserDocument, password: string): Promise<boolean> {
     if (!user.passwordHash) return false;
     return verify(user.passwordHash, password).catch(() => false);

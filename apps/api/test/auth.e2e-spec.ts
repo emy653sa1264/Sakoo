@@ -60,6 +60,25 @@ describe('auth', () => {
     await t.http().get('/api/v1/admin/ping').set('Authorization', `Bearer ${admin.token}`).expect(200);
   });
 
+  it('locks password login after 10 failures for a mobile', async () => {
+    await createUser(t, '09124567890');
+    for (let i = 0; i < 10; i++) {
+      await t.http().post('/api/v1/auth/login').send({ mobile: '09124567890', password: 'wrong-pass' }).expect(401);
+    }
+    const res = await t.http().post('/api/v1/auth/login').send({ mobile: '09124567890', password: 'Pass@1234' }).expect(429);
+    expect(res.body.code).toBe('LOGIN_LOCKED');
+  });
+
+  it('a successful login clears the failure counter', async () => {
+    await createUser(t, '09124567890');
+    for (let i = 0; i < 9; i++) {
+      await t.http().post('/api/v1/auth/login').send({ mobile: '09124567890', password: 'wrong-pass' }).expect(401);
+    }
+    await login(t, '09124567890');
+    await t.http().post('/api/v1/auth/login').send({ mobile: '09124567890', password: 'wrong-pass' }).expect(401);
+    await login(t, '09124567890');
+  });
+
   it('active-role only switches to an approved role', async () => {
     await createUser(t, '09124567890');
     const { token } = await login(t, '09124567890');
