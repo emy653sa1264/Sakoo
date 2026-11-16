@@ -17,6 +17,7 @@ import { Application } from '../registrations/application.schema.js';
 import { env } from '../config/env.js';
 import { seedTraining } from './training.seed.js';
 import { seedClubs } from './clubs.seed.js';
+import { seedCommerce } from './seed-commerce.js';
 
 try {
   process.loadEnvFile();
@@ -161,6 +162,8 @@ async function main() {
   console.log(`seed: ${created} personas created, ${pending.length} pending applications`);
   console.log(await seedTraining(app, { coachMobile: '09120000001', parentMobile: '09120000016' }));
   console.log(await seedClubs(app, superAdmin));
+  await seedCommerce(app);
+  console.log('seed: wallet, shop and blog data ready');
   await app.close();
 }
 

@@ -4,3 +4,4 @@ export * from './validators';
 export * from './registration';
 export * from './training';
 export * from './clubs';
+export * from './wallet';

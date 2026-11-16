@@ -1,0 +1,93 @@
+import { z } from 'zod';
+import { toAsciiDigits } from './normalize';
+
+/** Compact upper-case Sheba: `IR` + 24 digits. */
+export function normalizeSheba(input: string): string {
+  return toAsciiDigits(input).replace(/[\s-]/g, '').toUpperCase();
+}
+
+/** Iranian IBAN (Sheba): IR + 24 digits with a valid ISO 13616 mod-97 checksum. */
+export function isValidSheba(input: string): boolean {
+  const s = normalizeSheba(input);
+  if (!/^IR\d{24}$/.test(s)) return false;
+  // Move country code + check digits to the end; letters → numbers (I=18, R=27).
+  const rearranged = s.slice(4) + '1827' + s.slice(2, 4);
+  let rem = 0;
+  for (const ch of rearranged) rem = (rem * 10 + Number(ch)) % 97;
+  return rem === 1;
+}
+
+export const shebaSchema = z
+  .string()
+  .transform(normalizeSheba)
+  .refine(isValidSheba, { message: 'شماره شبا معتبر نیست. شبا با IR شروع می‌شود و ۲۴ رقم دارد.' });
+
+/** Positive whole Toman amount (accepts Persian-digit strings). */
+export const tomanSchema = z
+  .union([z.number(), z.string().transform((v) => Number(toAsciiDigits(v).replace(/[,٬\s]/g, '')))])
+  .pipe(z.number().int('مبلغ باید عدد صحیح (تومان) باشد.').positive('مبلغ باید بیشتر از صفر باشد.').max(1_000_000_000, 'مبلغ بیش از حد مجاز است.'));
+
+/** URL slug: latin/Persian letters and digits joined by single hyphens. */
+export const slugSchema = z
+  .string()
+  .trim()
+  .min(2)
+  .max(120)
+  .regex(/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u, 'نامک فقط شامل حروف، اعداد و خط تیره است.');
+
+export const WalletEntryKind = {
+  Topup: 'topup',
+  TuitionPayment: 'tuition_payment',
+  TuitionIncome: 'tuition_income',
+  ClubFee: 'club_fee',
+  ShopOrder: 'shop_order',
+  ShopRefund: 'shop_refund',
+  Withdrawal: 'withdrawal',
+  WithdrawalRefund: 'withdrawal_refund',
+  Adjustment: 'adjustment',
+} as const;
+export type WalletEntryKind = (typeof WalletEntryKind)[keyof typeof WalletEntryKind];
+
+export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
+  topup: 'شارژ کیف پول',
+  tuition_payment: 'پرداخت شهریه',
+  tuition_income: 'دریافت شهریه',
+  club_fee: 'هزینه عضویت کلوب',
+  shop_order: 'خرید از فروشگاه',
+  shop_refund: 'بازگشت وجه سفارش',
+  withdrawal: 'برداشت از کیف پول',
+  withdrawal_refund: 'بازگشت درخواست برداشت',
+  adjustment: 'اصلاح موجودی',
+};
+
+export const WithdrawalStatus = { Pending: 'pending', Approved: 'approved', Rejected: 'rejected' } as const;
+export type WithdrawalStatus = (typeof WithdrawalStatus)[keyof typeof WithdrawalStatus];
+
+export const PaymentStatus = { Pending: 'pending', Paid: 'paid', Failed: 'failed' } as const;
+export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
+
+/** What a gateway payment is for; each purpose has one handler on the api. */
+export const PaymentPurpose = { WalletTopup: 'wallet_topup', ShopOrder: 'shop_order', Tuition: 'tuition', ClubFee: 'club_fee' } as const;
+export type PaymentPurpose = (typeof PaymentPurpose)[keyof typeof PaymentPurpose];
+
+export const OrderStatus = {
+  PendingPayment: 'pending_payment',
+  Paid: 'paid',
+  Processing: 'processing',
+  Shipped: 'shipped',
+  Delivered: 'delivered',
+  Cancelled: 'cancelled',
+} as const;
+export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];
+
+export const OrderStatusLabels: Record<OrderStatus, string> = {
+  pending_payment: 'در انتظار پرداخت',
+  paid: 'پرداخت شد',
+  processing: 'در حال آماده‌سازی',
+  shipped: 'ارسال شد',
+  delivered: 'تحویل شد',
+  cancelled: 'لغو شد',
+};
+
+/** Wallet limits in Toman. */
+export const WALLET_LIMITS = { minTopup: 10_000, maxTopup: 50_000_000, minWithdrawal: 50_000 } as const;

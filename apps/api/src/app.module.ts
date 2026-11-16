@@ -15,6 +15,9 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { TrainingModule } from './training/training.module.js';
 import { ProClubsModule } from './pro-clubs/pro-clubs.module.js';
 import { SportClubsModule } from './sport-clubs/sport-clubs.module.js';
+import { WalletModule } from './wallet/wallet.module.js';
+import { ShopModule } from './shop/shop.module.js';
+import { BlogModule } from './blog/blog.module.js';
 
 @Module({
   imports: [
@@ -31,6 +34,9 @@ import { SportClubsModule } from './sport-clubs/sport-clubs.module.js';
     AuthModule,
     NotificationsModule,
     TrainingModule,
+    WalletModule,
+    ShopModule,
+    BlogModule,
   ],
   controllers: [HealthController, AdminPingController],
 })
