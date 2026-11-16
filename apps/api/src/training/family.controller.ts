@@ -103,4 +103,9 @@ export class ParentController {
   badges(@CurrentUser() user: UserDocument, @Param('studentId') studentId: string) {
     return this.family.childBadges(user._id, studentId);
   }
+
+  @Get(':studentId/program')
+  program(@CurrentUser() user: UserDocument, @Param('studentId') studentId: string) {
+    return this.family.childPrograms(user._id, studentId);
+  }
 }
