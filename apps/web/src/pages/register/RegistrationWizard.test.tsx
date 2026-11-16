@@ -114,7 +114,6 @@ describe('RegistrationWizard — coach', () => {
     const u = user();
     mockFetch(REFERENCE);
     renderPage(<RegistrationWizard />, { path: '/register?role=coach', pattern: '/register', auth: fakeAuth({ user: me() }) });
-    await u.click(screen.getByRole('button', { name: 'ادامه به‌عنوان مربی' }));
     for (const n of ['تکواندو', 'ووشو', 'کونگ‌فو']) await u.click(await screen.findByRole('button', { name: n }));
     expect(screen.getByRole('button', { name: 'کاراته' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'تکواندو' })).toHaveAttribute('aria-pressed', 'true');
@@ -163,7 +162,6 @@ describe('RegistrationWizard — student', () => {
       ],
     });
     renderPage(<RegistrationWizard />, { path: '/register?role=student', pattern: '/register', auth: fakeAuth({ user: me() }) });
-    await u.click(screen.getByRole('button', { name: 'ادامه به‌عنوان هنرجو' }));
     await fillPerson(u);
     await u.upload(screen.getByLabelText('عکس ۳×۴'), new File(['p'], 'me.jpg', { type: 'image/jpeg' }));
     await u.click(await screen.findByRole('button', { name: 'ادامه' }));

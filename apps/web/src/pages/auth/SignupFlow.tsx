@@ -1,4 +1,5 @@
-import { passwordSchema } from '@seko/shared';
+import { passwordSchema, type ApplicantRole } from '@seko/shared';
+import { ROLE_INFO } from '@/lib/registration';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { AuthShell } from '@/components/auth/AuthShell';
@@ -11,8 +12,11 @@ import { faNum } from '@/lib/format';
 
 const STEPS = ['موبایل', 'تأیید شماره', 'رمز'];
 
-/** Account creation for anonymous visitors on /register: mobile → OTP → password (board 03 «ورود» path). */
-export function SignupFlow() {
+/**
+ * Account creation for anonymous visitors on /register: mobile → OTP → password (board 03 «ورود» path).
+ * `role` is the role picked first; «بازگشت» on the first step returns to the role picker.
+ */
+export function SignupFlow({ role, onChangeRole }: { role?: ApplicantRole; onChangeRole?: () => void } = {}) {
   const { acceptSession } = useAuth();
   const [step, setStep] = useState(0);
   const [mobileText, setMobileText] = useState('');
@@ -75,12 +79,12 @@ export function SignupFlow() {
     }
   }
 
-  const back = step > 0 ? () => (setStep((s) => s - 1), setErrors({}), setServerError(null)) : undefined;
+  const back = step > 0 ? () => (setStep((s) => s - 1), setErrors({}), setServerError(null)) : onChangeRole;
   const cta = ['دریافت کد تأیید', 'تأیید شماره', 'ساخت حساب'][step];
 
   return (
     <AuthShell
-      title="ساخت حساب"
+      title={role ? `ساخت حساب ${ROLE_INFO[role].title}` : 'ساخت حساب'}
       onBack={back}
       actions={
         <Button type="submit" form="signup-form" className="w-full" disabled={busy}>

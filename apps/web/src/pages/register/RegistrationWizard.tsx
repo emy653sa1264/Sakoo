@@ -50,7 +50,9 @@ function initialState(user: Me, roleParam: string | null): { draft: Draft; step:
   if (saved) return { draft: saved.draft, step: Math.min(Math.max(saved.step, 0), stepsFor(saved.draft.role).length - 1) };
   const blocked = blockedRoles(user);
   const wanted = ROLE_ORDER.find((r) => r === roleParam && !blocked.has(r));
-  return { draft: emptyDraft(wanted ?? ROLE_ORDER.find((r) => !blocked.has(r)) ?? 'coach'), step: 0 };
+  // A role chosen before signing up (/register?role=…) skips the role step; «بازگشت» still reaches it.
+  if (wanted) return { draft: emptyDraft(wanted), step: 1 };
+  return { draft: emptyDraft(ROLE_ORDER.find((r) => !blocked.has(r)) ?? 'coach'), step: 0 };
 }
 
 /** Board 03: role selection then the role's 4-step form with progress bar, review and submit. */
@@ -222,9 +224,10 @@ export function RegistrationWizard() {
   );
 }
 
-function RoleStep({ value, blocked, onChange }: { value: ApplicantRole; blocked: Me; onChange: (r: ApplicantRole) => void }) {
-  const status = new Map(blocked.roles.map((r) => [r.role, r.status]));
-  const isBlocked = blockedRoles(blocked);
+/** The five applicant roles (board 03 «انتخاب نقش»). `blocked` = the signed-in user, whose current roles are disabled. */
+export function RoleStep({ value, blocked, onChange }: { value: ApplicantRole; blocked?: Me; onChange: (r: ApplicantRole) => void }) {
+  const status = new Map((blocked?.roles ?? []).map((r) => [r.role, r.status]));
+  const isBlocked = blocked ? blockedRoles(blocked) : new Set<ApplicantRole>();
   return (
     <div>
       <h2 className="text-[22px] font-extrabold text-ink">با چه نقشی وارد می‌شوید؟</h2>
