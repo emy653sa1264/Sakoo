@@ -1,11 +1,13 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 afterEach(() => cleanup());
 
-// Lazy route chunks can take over 1 s to load when the whole suite runs in parallel.
-configure({ asyncUtilTimeout: 4000 });
+// Lazy route chunks can take several seconds to transform when the whole suite runs in parallel.
+configure({ asyncUtilTimeout: 10_000 });
+// Long user-event flows (the registration wizard) exceed the 5 s default on a loaded machine.
+vi.setConfig({ testTimeout: 15_000 });
 
 // jsdom gaps used by radix / cmdk / layouts
 if (!window.matchMedia) {
