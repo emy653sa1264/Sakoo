@@ -24,14 +24,23 @@ describe('admin routing', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'تأیید ثبت‌نام' }, { timeout: 8000 })).toBeInTheDocument();
   });
 
-  it('keeps clearly-marked placeholders for future admin sections', async () => {
+  it('has no placeholder pages left in the admin area', async () => {
     expect(NAV.super_admin.map((i) => i.to)).toEqual(
-      expect.arrayContaining(['/admin/withdrawals', '/admin/clubs', '/admin/shop', '/admin/blog']),
+      expect.arrayContaining(['/admin/withdrawals', '/admin/clubs', '/admin/shop', '/admin/blog', '/admin/users', '/admin/reports']),
     );
     mockApi(...adminRoutes());
     renderRoutes(routes, '/admin/users');
-    expect(await screen.findByRole('heading', { level: 1, name: 'کاربران' })).toBeInTheDocument();
-    expect(screen.getByText('این بخش به‌زودی آماده می‌شود')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'کاربران' }, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.queryByText('این بخش به‌زودی آماده می‌شود')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['/admin/reports', 'گزارش‌ها'],
+    ['/admin/settings', 'تنظیمات'],
+  ])('renders the real page at %s', async (path, title) => {
+    mockApi(...adminRoutes());
+    renderRoutes(routes, path);
+    expect(await screen.findByRole('heading', { level: 1, name: title }, { timeout: 8000 })).toBeInTheDocument();
   });
 
   it.each([

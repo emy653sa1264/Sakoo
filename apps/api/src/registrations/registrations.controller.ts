@@ -5,14 +5,23 @@ import { RegistrationsService, toApplicationDto } from './registrations.service.
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
+import { AppException } from '../common/errors.js';
+import { SettingsService } from '../settings/settings.module.js';
 
 @Controller('registrations')
 export class RegistrationsController {
-  constructor(private readonly registrations: RegistrationsService) {}
+  constructor(
+    private readonly registrations: RegistrationsService,
+    private readonly settings: SettingsService,
+  ) {}
 
   @Post()
   async submit(@CurrentUser() user: UserDocument, @Body() body: unknown) {
-    const app = await this.registrations.submit(user, parse(RoleApplicationInput, body));
+    const input = parse(RoleApplicationInput, body);
+    if (!(await this.settings.get()).registrationOpen[input.role]) {
+      throw new AppException('REGISTRATION_CLOSED', 'ثبت‌نام این نقش در حال حاضر بسته است.', 403);
+    }
+    const app = await this.registrations.submit(user, input);
     return { id: app.id, trackingCode: app.trackingCode, status: app.status };
   }
 

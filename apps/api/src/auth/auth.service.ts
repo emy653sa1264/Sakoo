@@ -19,6 +19,9 @@ export interface Tokens {
   user: MeDto;
 }
 
+export const accountSuspended = () =>
+  new AppException('ACCOUNT_SUSPENDED', 'حساب کاربری شما مسدود شده است. برای پیگیری با پشتیبانی سکو تماس بگیرید.', 403);
+
 const invalidRefresh = () => new AppException('INVALID_REFRESH', 'نشست شما منقضی شده است. دوباره وارد شوید.', 401);
 
 @Injectable()
@@ -47,6 +50,12 @@ export class AuthService {
   }
 
   async issue(user: UserDocument): Promise<Tokens> {
+    // Every sign-in path (password, OTP, refresh) goes through here.
+    if (user.suspended) {
+      await this.revokeAll(user.id);
+      throw accountSuspended();
+    }
+    await this.users.touchLogin(user._id);
     const jti = randomUUID();
     const accessToken = await this.jwt.signAsync(
       { sub: user.id },

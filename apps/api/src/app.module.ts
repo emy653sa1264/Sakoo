@@ -21,12 +21,15 @@ import { BlogModule } from './blog/blog.module.js';
 import { TuitionModule } from './tuition/tuition.module.js';
 import { FinanceModule } from './finance/finance.module.js';
 import { MessagesModule } from './messages/messages.module.js';
+import { AdminModule } from './admin/admin.module.js';
+import { SettingsModule } from './settings/settings.module.js';
 
 @Module({
   imports: [
     MongooseModule.forRootAsync({ useFactory: () => ({ uri: env().MONGO_URI }) }),
     EventEmitterModule.forRoot(),
     RedisModule,
+    SettingsModule,
     SmsModule,
     ReferenceModule,
     FilesModule,
@@ -43,6 +46,7 @@ import { MessagesModule } from './messages/messages.module.js';
     TuitionModule,
     FinanceModule,
     MessagesModule,
+    AdminModule,
   ],
   controllers: [HealthController, AdminPingController],
 })

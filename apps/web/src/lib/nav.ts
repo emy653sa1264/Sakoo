@@ -137,8 +137,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/shop', label: 'فروشگاه', icon: Store },
     { to: '/admin/blog', label: 'بلاگ', icon: BookOpen },
     { to: '/admin/reports', label: 'گزارش‌ها', icon: TrendingUp },
-    // Placeholder (spec §7 wallet/withdrawals) — renders «به‌زودی» until the wallet track ships it.
-    { to: '/admin/withdrawals', label: 'برداشت‌ها', icon: Wallet },
+    { to: '/admin/withdrawals', label: 'برداشت‌ها', icon: Wallet, badgeKey: 'pendingWithdrawals' },
   ],
 };
 

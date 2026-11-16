@@ -192,8 +192,11 @@ export const adminCommerceKeys = {
   posts: (q?: string) => ['admin', 'blog', 'posts', q ?? ''] as const,
 };
 
-export const adminFetchWithdrawals = (status?: WithdrawalStatus) =>
-  api<Page<AdminWithdrawalDto>>('/admin/withdrawals', { query: { status, limit: 100 } });
+/** Rows per page of the admin lists that load more on demand. */
+export const ADMIN_LIST_LIMIT = 50;
+
+export const adminFetchWithdrawals = (status?: WithdrawalStatus, page = 1) =>
+  api<Page<AdminWithdrawalDto>>('/admin/withdrawals', { query: { status, page, limit: ADMIN_LIST_LIMIT } });
 export const adminApproveWithdrawal = (id: string, bankRef?: string) =>
   api<WithdrawalDto>(`/admin/withdrawals/${id}/approve`, { method: 'POST', body: bankRef ? { bankRef } : {} });
 export const adminRejectWithdrawal = (id: string, reason: string) =>
@@ -201,8 +204,10 @@ export const adminRejectWithdrawal = (id: string, reason: string) =>
 
 export const adminFetchWallets = (q?: string, page = 1) =>
   api<Page<AdminWalletRow> & { totalBalance: number }>('/admin/wallets', { query: { q, page, limit: 20 } });
-export const adminFetchUserLedger = (userId: string) =>
-  api<Page<WalletEntryDto> & { user?: UserSummary; balance: number }>(`/admin/wallets/${userId}/transactions`, { query: { limit: 50 } });
+export const adminFetchUserLedger = (userId: string, page = 1) =>
+  api<Page<WalletEntryDto> & { user?: UserSummary; balance: number }>(`/admin/wallets/${userId}/transactions`, {
+    query: { page, limit: ADMIN_LIST_LIMIT },
+  });
 export const adminFetchLedger = (kind?: WalletEntryKind, page = 1) =>
   api<Page<AdminLedgerEntry>>('/admin/wallet-transactions', { query: { kind, page, limit: 30 } });
 
@@ -216,15 +221,15 @@ export interface ProductInput {
   stock: number;
   active: boolean;
 }
-export const adminFetchProducts = (q?: string) =>
-  api<Page<AdminProductDto>>('/admin/shop/products', { query: { q, limit: 100 } });
+export const adminFetchProducts = (q?: string, page = 1) =>
+  api<Page<AdminProductDto>>('/admin/shop/products', { query: { q, page, limit: ADMIN_LIST_LIMIT } });
 export const adminCreateProduct = (body: ProductInput) => api<AdminProductDto>('/admin/shop/products', { method: 'POST', body });
 export const adminUpdateProduct = (id: string, body: Partial<ProductInput>) =>
   api<AdminProductDto>(`/admin/shop/products/${id}`, { method: 'PATCH', body });
 export const adminDeleteProduct = (id: string) => api<void>(`/admin/shop/products/${id}`, { method: 'DELETE' });
 
-export const adminFetchOrders = (status?: OrderStatus) =>
-  api<Page<AdminOrderDto>>('/admin/shop/orders', { query: { status, limit: 100 } });
+export const adminFetchOrders = (status?: OrderStatus, page = 1) =>
+  api<Page<AdminOrderDto>>('/admin/shop/orders', { query: { status, page, limit: ADMIN_LIST_LIMIT } });
 export const adminSetOrderStatus = (id: string, status: OrderStatus) =>
   api<OrderDto>(`/admin/shop/orders/${id}/status`, { method: 'PATCH', body: { status } });
 
@@ -238,7 +243,8 @@ export interface PostInput {
   tags: string[];
   published: boolean;
 }
-export const adminFetchPosts = (q?: string) => api<Page<AdminPostDto>>('/admin/blog/posts', { query: { q, limit: 50 } });
+export const adminFetchPosts = (q?: string, page = 1) =>
+  api<Page<AdminPostDto>>('/admin/blog/posts', { query: { q, page, limit: ADMIN_LIST_LIMIT } });
 export const adminCreatePost = (body: PostInput) => api<AdminPostDto>('/admin/blog/posts', { method: 'POST', body });
 export const adminUpdatePost = (id: string, body: Partial<PostInput>) =>
   api<AdminPostDto>(`/admin/blog/posts/${id}`, { method: 'PATCH', body });
