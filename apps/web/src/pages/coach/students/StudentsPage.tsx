@@ -1,11 +1,14 @@
 import { normalizePersianText } from '@seko/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, Search, UserRoundSearch, Users } from 'lucide-react';
+import { ChevronLeft, Search, UserPlus, UserRoundSearch, Users } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { EmptyState } from '@/components/common/EmptyState';
+import { Button } from '@/components/ui/button';
 import { coachKeys, fetchStudents, type StudentRow } from '@/features/coach/api';
 import { LoadError, Loading, PageHeader, PersonAvatar } from '@/features/coach/ui';
 import { faInt, faPercent } from '@/lib/format';
+import { AddStudentDialog } from './AddStudentDialog';
 import { cn } from '@/lib/utils';
 
 const matches = (s: StudentRow, needle: string) =>
@@ -18,10 +21,21 @@ export default function StudentsPage() {
   const q = useQuery({ queryKey: coachKeys.students(), queryFn: fetchStudents });
   const needle = normalizePersianText(query);
   const rows = (q.data ?? []).filter((s) => matches(s, needle));
+  const [adding, setAdding] = useState(false);
 
   return (
     <div>
-      <PageHeader title="شاگردان" subtitle={q.data ? `${faInt(q.data.length)} شاگرد با کد مربی شما` : undefined} />
+      <PageHeader
+        title="شاگردان"
+        subtitle={q.data ? `${faInt(q.data.length)} شاگرد` : undefined}
+        actions={
+          <Button onClick={() => setAdding(true)}>
+            <UserPlus data-icon="inline-start" aria-hidden="true" />
+            افزودن هنرجو
+          </Button>
+        }
+      />
+      <AddStudentDialog open={adding} onClose={() => setAdding(false)} />
       <div className="relative mb-4 max-w-md">
         <Search className="pointer-events-none absolute start-3.5 top-1/2 size-[18px] -translate-y-1/2 text-ink-2/70" aria-hidden="true" />
         <input
@@ -42,7 +56,7 @@ export default function StudentsPage() {
           icon={Users}
           className="bg-white"
           title="هنوز شاگردی ندارید"
-          description="هنرجوها هنگام ثبت‌نام کد مربی شما را وارد می‌کنند و پس از تأیید سکو اینجا نمایش داده می‌شوند."
+          description="هنرجوهایتان را با «افزودن هنرجو» ثبت کنید، یا هنرجو هنگام ثبت‌نام کد مربی شما را وارد کند و پس از تأیید سکو اینجا نمایش داده شود."
         />
       ) : rows.length === 0 ? (
         <EmptyState icon={UserRoundSearch} className="bg-white" title="شاگردی با این مشخصات پیدا نشد" />

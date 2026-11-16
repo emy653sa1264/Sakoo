@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { nationalIdSchema, digitsSchema } from './validators';
+import { nationalIdSchema, digitsSchema, mobileSchema } from './validators';
 import { normalizePersianText } from './normalize';
 
 const persianText = (max = 80) => z.string().transform(normalizePersianText).pipe(z.string().min(2).max(max));
@@ -74,3 +74,12 @@ export const ItemFileField: Partial<Record<ApplicationItemKey, string>> = {
   appointment: 'appointmentFileId',
   nationalCard: 'nationalCardFileId',
 };
+
+/** A coach registers one of their own students (POST /coach/students): approved at once, linked to that coach. */
+export const CoachAddStudentInput = z.object({
+  firstName: persianText(),
+  lastName: persianText(),
+  mobile: mobileSchema,
+  nationalId: nationalIdSchema,
+});
+export type CoachAddStudentInput = z.infer<typeof CoachAddStudentInput>;

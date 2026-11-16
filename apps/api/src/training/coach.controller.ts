@@ -1,18 +1,22 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { ClassInput, ClassPatch, EnrollInput, StudentPatch } from '@seko/shared';
+import { ClassInput, ClassPatch, CoachAddStudentInput, EnrollInput, StudentPatch } from '@seko/shared';
 import { Roles } from '../auth/roles.decorator.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 import { ClassesService } from './classes.service.js';
+import { CoachStudentsService } from './coach-students.service.js';
 
 const AllQuery = z.object({ all: z.enum(['true', 'false']).optional() });
 
 @Controller('coach')
 @Roles('coach')
 export class CoachClassesController {
-  constructor(private readonly classes: ClassesService) {}
+  constructor(
+    private readonly classes: ClassesService,
+    private readonly coachStudents: CoachStudentsService,
+  ) {}
 
   @Get('classes')
   list(@CurrentUser() user: UserDocument, @Query() query: unknown) {
@@ -54,6 +58,12 @@ export class CoachClassesController {
   @Get('students')
   students(@CurrentUser() user: UserDocument) {
     return this.classes.students(user._id);
+  }
+
+  /** The coach registers one of their own students (approved at once, linked to this coach). */
+  @Post('students')
+  addStudent(@CurrentUser() user: UserDocument, @Body() body: unknown) {
+    return this.coachStudents.add(user, parse(CoachAddStudentInput, body));
   }
 
   @Get('students/:id')

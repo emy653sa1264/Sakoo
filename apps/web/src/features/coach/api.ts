@@ -271,6 +271,9 @@ export const recordAttendance = (id: string, records: { studentId: string; statu
 
 /* ---------- students, progress, badges ---------- */
 export const fetchStudents = () => api<StudentRow[]>('/coach/students');
+/** The coach registers one of their own students (approved at once; the student gets a sign-in SMS). */
+export const addStudent = (body: { firstName: string; lastName: string; mobile: string; nationalId: string }) =>
+  api<{ id: string; name: string; created: boolean }>('/coach/students', { method: 'POST', body });
 export const fetchStudent = (id: string) => api<StudentDetail>(`/coach/students/${e(id)}`);
 export const updateStudent = (id: string, body: { belt?: string; level?: string }) =>
   api<{ id: string; belt?: string; level?: string }>(`/coach/students/${e(id)}`, { method: 'PATCH', body });

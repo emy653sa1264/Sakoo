@@ -23,6 +23,8 @@ import { WalletEntry, WalletEntrySchema } from '../wallet/wallet.schema.js';
 import { TuitionPayment, TuitionPaymentSchema } from '../tuition/tuition.schema.js';
 
 /** Coaching domain: classes, sessions/attendance, programs, progress, badges, student & parent views. */
+import { CoachStudentsService } from './coach-students.service.js';
+
 @Module({
   imports: [
     MongooseModule.forFeature([...TRAINING_MODELS, { name: Application.name, schema: ApplicationSchema },
@@ -33,7 +35,7 @@ import { TuitionPayment, TuitionPaymentSchema } from '../tuition/tuition.schema.
     UsersModule,
     NotificationsModule,
   ],
-  providers: [RosterService, InsightsService, ClassesService, SessionsService, BadgesService, ProgramsService, ProgressService, FamilyService, CoachDashboardService],
+  providers: [CoachStudentsService, RosterService, InsightsService, ClassesService, SessionsService, BadgesService, ProgramsService, ProgressService, FamilyService, CoachDashboardService],
   controllers: [CoachClassesController, CoachSessionsController, TemplatesController, CoachProgramsController, CoachProgressController, StudentController, ParentController, CoachDashboardController],
   exports: [RosterService, InsightsService],
 })
