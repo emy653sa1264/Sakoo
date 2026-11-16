@@ -9,7 +9,12 @@ import { AppException } from '../common/errors.js';
 import { JALALI_MONTHS, addDays, isValidDate, jalali, jalaliMonthStart, tehranDate, tehranInstant } from '../training/tehran.js';
 
 const DateStr = z.string().refine(isValidDate, 'تاریخ معتبر نیست.');
-const RangeQuery = z.object({ from: DateStr.optional(), to: DateStr.optional() });
+const RangeQuery = z.object({
+  from: DateStr.optional(),
+  to: DateStr.optional(),
+  /** Alternative to `from`: this many Jalali months ending with the month of `to`. */
+  months: z.coerce.number().int().min(1).max(24).optional(),
+});
 const MAX_DAYS = 731;
 
 const SERIES_FIELDS = [
@@ -65,7 +70,7 @@ export class AdminReportsController {
     const q = parse(RangeQuery, query);
     const today = tehranDate();
     const to = q.to ?? today;
-    const from = q.from ?? jalaliMonthStart(to, 5);
+    const from = q.from ?? jalaliMonthStart(to, (q.months ?? 6) - 1);
     if (from > to) throw new AppException('VALIDATION_ERROR', 'تاریخ شروع باید پیش از تاریخ پایان باشد.', 400);
     const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
     if (days > MAX_DAYS) throw new AppException('VALIDATION_ERROR', 'بازهٔ گزارش حداکثر ۲۴ ماه است.', 400);

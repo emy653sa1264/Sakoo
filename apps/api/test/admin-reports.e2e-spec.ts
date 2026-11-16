@@ -32,6 +32,14 @@ describe('admin reports', () => {
     await get('?from=2022-01-01&to=2026-11-01').expect(400);
   });
 
+  it('accepts a month count ending at `to`', async () => {
+    const r = await get('?months=3&to=2026-11-21').expect(200);
+    expect(r.body.from).toBe('2026-08-23');
+    expect(r.body.series.map((s: any) => s.key)).toEqual(['1405-06', '1405-07', '1405-08']);
+    await get('?months=0').expect(400);
+    await get('?months=25').expect(400);
+  });
+
   it('defaults to the last six Jalali months', async () => {
     const r = await get().expect(200);
     expect(r.body.series).toHaveLength(6);
