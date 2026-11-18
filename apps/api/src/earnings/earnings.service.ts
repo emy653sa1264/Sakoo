@@ -52,6 +52,14 @@ export class EarningsService {
     return { commissionPercent, commissionAmount, ownerEarning, basis: s.spaces.commissionBasis as string };
   }
 
+  /** The commission for a competition fee paid now: owner override > platform setting (Phase 9; same math and basis as bookings). */
+  async quoteForOwner(ownerId: Types.ObjectId, amount: number) {
+    const [ownerO, s] = await Promise.all([this.overrides.findOne({ scope: 'owner', targetId: ownerId }).lean(), this.settings.get()]);
+    const commissionPercent = resolveCommissionPercent({ owner: ownerO?.percent, platform: s.spaces.commissionPercent });
+    const { commissionAmount, ownerEarning } = computeCommission({ finalPayable: amount, originalPrice: amount, percent: commissionPercent, basis: s.spaces.commissionBasis });
+    return { commissionPercent, commissionAmount, ownerEarning };
+  }
+
   /** Writes the ledger row of a paid booking from the amounts stored on it. Idempotent (unique bookingId). */
   async record(paid: BookingDocument): Promise<void> {
     let { commissionPercent, commissionAmount, ownerEarning } = paid;

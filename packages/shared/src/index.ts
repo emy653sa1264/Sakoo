@@ -13,3 +13,6 @@ export * from './pricing';
 export * from './offer-input';
 export * from './earnings';
 export * from './analytics';
+export * from './competition-engine';
+export * from './competition-bracket';
+export * from './competition';

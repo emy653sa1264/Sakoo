@@ -61,6 +61,12 @@ export const WalletEntryKind = {
   SpaceRefund: 'space_refund',
   /** A space owner's earning (booking minus SEKO commission), credited once the session has ended. */
   SpaceEarning: 'space_earning',
+  /** A competition registration fee paid by an athlete (or parent). */
+  CompetitionFee: 'competition_fee',
+  /** A registration fee returned (cancellation or cancelled competition). */
+  CompetitionRefund: 'competition_refund',
+  /** An organizer's share of the registration fees (minus the SEKO commission), credited after the competition. */
+  CompetitionEarning: 'competition_earning',
 } as const;
 export type WalletEntryKind = (typeof WalletEntryKind)[keyof typeof WalletEntryKind];
 
@@ -82,6 +88,9 @@ export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
   space_booking: 'رزرو فضای تمرینی',
   space_refund: 'بازگشت وجه رزرو فضا',
   space_earning: 'درآمد رزرو فضا',
+  competition_fee: 'هزینه ثبت‌نام مسابقه',
+  competition_refund: 'بازگشت وجه ثبت‌نام مسابقه',
+  competition_earning: 'درآمد برگزاری مسابقه',
 };
 
 export const WithdrawalStatus = { Pending: 'pending', Approved: 'approved', Rejected: 'rejected' } as const;
@@ -92,7 +101,7 @@ export const PaymentStatus = { Pending: 'pending', Paid: 'paid', Failed: 'failed
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
 
 /** What a gateway payment is for; each purpose has one handler on the api. */
-export const PaymentPurpose = { WalletTopup: 'wallet_topup', ShopOrder: 'shop_order', Tuition: 'tuition', ClubFee: 'club_fee', SpaceBooking: 'space_booking' } as const;
+export const PaymentPurpose = { WalletTopup: 'wallet_topup', ShopOrder: 'shop_order', Tuition: 'tuition', ClubFee: 'club_fee', SpaceBooking: 'space_booking', CompetitionRegistration: 'competition_registration' } as const;
 export type PaymentPurpose = (typeof PaymentPurpose)[keyof typeof PaymentPurpose];
 
 export const OrderStatus = {
