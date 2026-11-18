@@ -84,6 +84,7 @@ export const routes: RouteObject[] = [
       ...clubPublicRoutes,
       ...commercePublicRoutes,
       ...spacesPublicRoutes,
+      { path: '/competitions', lazy: async () => ({ Component: (await import('@/pages/competitions/CompetitionsComingSoonPage')).default }), HydrateFallback: FullPageLoader },
       { path: '/terms', lazy: async () => ({ Component: (await import('@/pages/content/TermsPage')).default }), HydrateFallback: FullPageLoader },
       { path: '/privacy', lazy: async () => ({ Component: (await import('@/pages/content/PrivacyPage')).default }), HydrateFallback: FullPageLoader },
       { path: '/faq', lazy: async () => ({ Component: (await import('@/pages/content/FaqPage')).default }), HydrateFallback: FullPageLoader },

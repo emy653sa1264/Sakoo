@@ -15,3 +15,8 @@
 - Approve/reject only from `pending` (409 otherwise); activate only from `inactive`, deactivate only from `published` (409 otherwise).
 - Public search: `q` is regex-escaped and matched case-insensitively against normalized name + club (or owner) name; `day` matches any weekly window on that day; sort newest published first.
 - Owner notified on approve and reject (type `space_status_changed`).
+
+**Phase 7 (competitions placeholder)**
+- `/competitions` is public (inside the public layout); signed-in role menus link to the same page, including admin.
+- The «به‌زودی» pill appears only in the public header (the sidebars have no badge slot); the page's heading is «به‌زودی», with «مسابقات» as a subtitle above the card.
+- `/competitions/*` sub-paths fall through to the not-found page.

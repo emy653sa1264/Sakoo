@@ -87,6 +87,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
                     }
                   >
                     {l.label}
+                    {l.soon ? <span className="ms-1.5 rounded-full bg-saffron-50 px-2 py-0.5 text-[10px] font-bold text-[#9A6A00]">به‌زودی</span> : null}
                   </NavLink>
                 </li>
               ))}
@@ -131,6 +132,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
                     }
                   >
                     {l.label}
+                    {l.soon ? <span className="ms-1.5 rounded-full bg-saffron-50 px-2 py-0.5 text-[10px] font-bold text-[#9A6A00]">به‌زودی</span> : null}
                   </NavLink>
                 </li>
               ))}
