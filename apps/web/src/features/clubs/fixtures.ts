@@ -1,4 +1,4 @@
-import type { Certificate, Membership, MembershipDetail, ProClub, VerifyResult } from './types';
+import type { Certificate, CertificateTemplate, Membership, MembershipDetail, ProClub, VerifyResult } from './types';
 
 /** Board-07 sample data for tests (not imported by app code). */
 export const club = (over: Partial<ProClub> = {}): ProClub => ({
@@ -71,5 +71,23 @@ export const verifyResult = (over: Partial<VerifyResult> = {}): VerifyResult => 
   discipline: 'تکواندو',
   level: 'اسپلیت کامل ۱۸۰ درجه',
   issuedAt: '2026-11-23T08:00:00.000Z',
+  ...over,
+});
+
+export const rupayiTemplate = (over: Partial<CertificateTemplate> = {}): CertificateTemplate => ({
+  id: 't1',
+  clubId: 'c180',
+  disciplineId: 'taekwondo',
+  disciplineName: 'تکواندو',
+  preset: 'modern',
+  primaryColor: '#0F5132',
+  accentColor: '#F59E0B',
+  logoFileId: null,
+  heading: 'گواهی رسمی روپایی',
+  bodyText: '',
+  indicators: [
+    { key: 'juggles', label: 'تعداد روپایی موفق', type: 'number', unit: 'بار', order: 0 },
+    { key: 'camera_angle', label: 'زاویهٔ دوربین', type: 'angle', order: 1 },
+  ],
   ...over,
 });

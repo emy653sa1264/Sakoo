@@ -79,3 +79,90 @@ export function normalizeCertificateCode(raw: string): string | null {
 export function formatCertificateCode(prefix: string, seq: number): string {
   return `${prefix}-${String(seq).padStart(4, '0')}`;
 }
+
+/* ---------- certificate templates (admin) ---------- */
+
+export const CertificatePresets = ['classic', 'royal', 'modern'] as const;
+export type CertificatePreset = (typeof CertificatePresets)[number];
+export const CERTIFICATE_PRESET_LABEL: Record<CertificatePreset, string> = { classic: 'کلاسیک', royal: 'سلطنتی', modern: 'مدرن' };
+
+export const IndicatorTypes = ['number', 'text', 'angle'] as const;
+export type IndicatorType = (typeof IndicatorTypes)[number];
+export const INDICATOR_TYPE_LABEL: Record<IndicatorType, string> = { number: 'عدد', text: 'متن', angle: 'زاویه (درجه)' };
+
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'رنگ را به شکل #1A2B3C وارد کنید.');
+
+/** One measured value shown on the certificate, e.g. «تعداد روپایی موفق». `key` is stable (values are stored under it). */
+export const CertificateIndicator = z.object({
+  key: z.string().regex(/^[a-z][a-z0-9_]{0,29}$/, 'کلید فقط حروف کوچک انگلیسی، عدد و زیرخط.'),
+  label: text(2, 40),
+  type: z.enum(IndicatorTypes),
+  unit: text(1, 12).optional(),
+  order: z.number().int().min(0).max(100),
+});
+export type CertificateIndicator = z.infer<typeof CertificateIndicator>;
+
+const templateFields = {
+  preset: z.enum(CertificatePresets),
+  primaryColor: hexColor,
+  accentColor: hexColor,
+  /** A photo-kind file id; the API publishes it so the public verify page can show it. */
+  logoFileId: id.nullable(),
+  heading: text(2, 60),
+  bodyText: text(0, 300),
+  indicators: z
+    .array(CertificateIndicator)
+    .max(12)
+    .refine((l) => new Set(l.map((i) => i.key)).size === l.length, 'کلید شاخص‌ها نباید تکراری باشد.'),
+};
+export const CertificateTemplateInput = z.object({
+  clubId: id,
+  disciplineId: id,
+  preset: templateFields.preset.default('classic'),
+  primaryColor: templateFields.primaryColor.default('#1E3A8A'),
+  accentColor: templateFields.accentColor.default('#E8A317'),
+  logoFileId: templateFields.logoFileId.default(null),
+  heading: templateFields.heading.default('گواهی رسمی دستاورد'),
+  bodyText: templateFields.bodyText.default(''),
+  indicators: templateFields.indicators.default([]),
+});
+export type CertificateTemplateInput = z.infer<typeof CertificateTemplateInput>;
+export const CertificateTemplatePatch = z.object(templateFields).partial().refine((v) => Object.keys(v).length > 0, 'هیچ تغییری ارسال نشده است.');
+export type CertificateTemplatePatch = z.infer<typeof CertificateTemplatePatch>;
+
+/** Theme snapshotted onto a certificate. */
+export interface CertificateTheme {
+  preset: CertificatePreset;
+  primaryColor: string;
+  accentColor: string;
+  logoFileId?: string;
+  heading: string;
+  bodyText?: string;
+}
+/** Indicator + the value captured at issue time (number for number/angle, string for text). */
+export interface CertificateIndicatorValue {
+  key: string;
+  label: string;
+  type: IndicatorType;
+  unit?: string;
+  value: number | string;
+}
+
+/** Issue body: values keyed by indicator key. All optional; a given value must fit the indicator's type. */
+export const CertificateIssueInput = z.object({
+  indicatorValues: z.record(z.string().max(30), z.union([z.number(), z.string().max(200)])).default({}),
+});
+export type CertificateIssueInput = z.infer<typeof CertificateIssueInput>;
+
+/** Checks `raw` against `ind`; returns the cleaned value or an error message. */
+export function checkIndicatorValue(ind: Pick<CertificateIndicator, 'type' | 'label'>, raw: unknown): { value: number | string } | { error: string } {
+  if (ind.type === 'text') {
+    const s = typeof raw === 'string' ? normalizePersianText(raw) : '';
+    return s.length >= 1 && s.length <= 100 ? { value: s } : { error: `«${ind.label}» را (حداکثر ۱۰۰ نویسه) وارد کنید.` };
+  }
+  const str = toAsciiDigits(String(raw ?? '')).trim();
+  const n = typeof raw === 'number' ? raw : str === '' ? NaN : Number(str);
+  if (!Number.isFinite(n)) return { error: `«${ind.label}» باید عدد باشد.` };
+  if (ind.type === 'angle') return n >= 0 && n <= 360 ? { value: n } : { error: `«${ind.label}» باید بین ۰ تا ۳۶۰ درجه باشد.` };
+  return n >= 0 && n <= 1_000_000 ? { value: n } : { error: `«${ind.label}» باید عددی بین ۰ تا ۱٬۰۰۰٬۰۰۰ باشد.` };
+}

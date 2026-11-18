@@ -1,11 +1,14 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Redis } from 'ioredis';
 import { REDIS } from '../common/redis.module.js';
 import { rateLimitWait, tooManyRequests } from '../common/rate-limit.js';
 import { z } from 'zod';
 import {
+  CertificateIssueInput,
   CertificateRevokeInput,
+  CertificateTemplateInput,
+  CertificateTemplatePatch,
   ClubJoinInput,
   ClubPaymentVerifyInput,
   ClubReviewInput,
@@ -17,6 +20,7 @@ import {
 import { ProClubsService } from './pro-clubs.service.js';
 import { MembershipsService } from './memberships.service.js';
 import { CertificatesService } from './certificates.service.js';
+import { CertificateTemplatesService } from './certificate-templates.service.js';
 import { toProClubDto } from './pro-club.schema.js';
 import { Public } from '../auth/public.decorator.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -132,14 +136,43 @@ export class AdminProClubsController {
   }
 
   @Post('club-memberships/:id/certificate')
-  issue(@Param('id') id: string, @CurrentUser() admin: UserDocument) {
-    return this.certificates.issue(id, admin);
+  issue(@Param('id') id: string, @CurrentUser() admin: UserDocument, @Body() body: unknown) {
+    return this.certificates.issue(id, admin, parse(CertificateIssueInput, body ?? {}));
   }
 
   @Post('certificates/:code/revoke')
   @HttpCode(200)
   revoke(@Param('code') code: string, @Body() body: unknown) {
     return this.certificates.revoke(code, parse(CertificateRevokeInput, body).reason);
+  }
+}
+
+const TemplateQuery = z.object({ clubId: z.string().optional(), disciplineId: z.string().optional() });
+
+/** Default certificate templates per (club × discipline) — super admin only. */
+@Controller('admin/certificate-templates')
+@Roles('super_admin')
+export class AdminCertificateTemplatesController {
+  constructor(private readonly templates: CertificateTemplatesService) {}
+
+  @Get()
+  list(@Query() query: unknown) {
+    return this.templates.list(parse(TemplateQuery, query));
+  }
+
+  @Post()
+  create(@Body() body: unknown, @CurrentUser() admin: UserDocument) {
+    return this.templates.create(parse(CertificateTemplateInput, body), admin);
+  }
+
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() body: unknown, @CurrentUser() admin: UserDocument) {
+    return this.templates.update(id, parse(CertificateTemplatePatch, body), admin);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string, @CurrentUser() admin: UserDocument) {
+    return this.templates.remove(id, admin);
   }
 }
 

@@ -1,4 +1,4 @@
-import type { ClubStatus } from '@seko/shared';
+import type { CertificateIndicatorValue, CertificatePreset, CertificateTheme, ClubStatus, IndicatorType } from '@seko/shared';
 
 /** Mirrors `toProClubDto` (apps/api/src/pro-clubs/pro-club.schema.ts). */
 export interface ProClub {
@@ -83,6 +83,9 @@ export interface Certificate {
   issuedAt: string;
   qrPayload: string;
   revokedAt?: string;
+  /** Template snapshot at issue time; absent on certificates issued before templates existed. */
+  theme?: CertificateTheme;
+  indicators?: CertificateIndicatorValue[];
 }
 
 /** Public `GET /verify/:code` — never contains mobile, national id or user ids. */
@@ -95,4 +98,20 @@ export interface VerifyResult {
   discipline: string;
   level: string;
   issuedAt: string;
+  indicators?: CertificateIndicatorValue[];
+}
+
+/** Mirrors `toTemplateDto` (apps/api/src/pro-clubs/certificate-templates.service.ts). */
+export interface CertificateTemplate {
+  id: string;
+  clubId: string;
+  disciplineId: string;
+  disciplineName: string;
+  preset: CertificatePreset;
+  primaryColor: string;
+  accentColor: string;
+  logoFileId: string | null;
+  heading: string;
+  bodyText: string;
+  indicators: { key: string; label: string; type: IndicatorType; unit?: string; order: number }[];
 }

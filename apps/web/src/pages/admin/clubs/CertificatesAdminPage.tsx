@@ -1,4 +1,4 @@
-import { normalizeCertificateCode } from '@seko/shared';
+import { checkIndicatorValue, normalizeCertificateCode } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, BadgeCheck, Ban, Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -10,22 +10,40 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { clubKeys, fetchAdminMemberships, issueCertificate, revokeCertificate } from '@/features/clubs/api';
-import type { Membership } from '@/features/clubs/types';
+import { clubKeys, fetchAdminMemberships, issueCertificate, revokeCertificate, useTemplates } from '@/features/clubs/api';
+import type { CertificateTemplate, Membership } from '@/features/clubs/types';
 import { faDate } from '@/lib/format';
 import { Initials } from '../components/RegistrationQueue';
 
-function IssueRow({ m }: { m: Membership }) {
+function IssueRow({ m, template }: { m: Membership; template?: CertificateTemplate }) {
   const qc = useQueryClient();
   const [code, setCode] = useState<string>();
+  const [open, setOpen] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [valueError, setValueError] = useState<string>();
+  const indicators = template?.indicators ?? [];
   const issue = useMutation({
-    mutationFn: () => issueCertificate(m.id),
+    mutationFn: (v: Record<string, number | string>) => issueCertificate(m.id, v),
     onSuccess: (c) => {
       setCode(c.code);
       toast.success(`گواهی ${c.code} صادر شد.`);
       void qc.invalidateQueries({ queryKey: clubKeys.admin });
     },
   });
+  /** Fills only what the issuer typed; every value is checked with the same rules as the API. */
+  function submit() {
+    const out: Record<string, number | string> = {};
+    for (const ind of indicators) {
+      const raw = (values[ind.key] ?? '').trim();
+      if (!raw) continue;
+      const r = checkIndicatorValue(ind, raw);
+      if ('error' in r) return setValueError(r.error);
+      out[ind.key] = r.value;
+    }
+    setValueError(undefined);
+    issue.mutate(out);
+  }
+  const start = () => (indicators.length ? setOpen(true) : issue.mutate({}));
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
       <Initials id={m.id} name={m.holderName} />
@@ -42,10 +60,45 @@ function IssueRow({ m }: { m: Membership }) {
           </Link>
         </Button>
       ) : (
-        <Button size="sm" onClick={() => issue.mutate()} disabled={issue.isPending}>
-          {issue.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Award aria-hidden="true" />}
-          صدور گواهی
-        </Button>
+        !open && (
+          <Button size="sm" onClick={start} disabled={issue.isPending}>
+            {issue.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Award aria-hidden="true" />}
+            صدور گواهی
+          </Button>
+        )
+      )}
+      {open && !code && (
+        <form
+          className="w-full space-y-3 rounded-card bg-surface p-4"
+          aria-label={`شاخص‌های گواهی ${m.holderName}`}
+          onSubmit={(e) => (e.preventDefault(), submit())}
+        >
+          <p className="text-[13px] text-ink-2">مقدار شاخص‌ها را وارد کنید (اختیاری)؛ روی گواهی ثبت می‌شود و بعداً تغییر نمی‌کند.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {indicators.map((ind) => (
+              <Field key={ind.key} label={ind.label + (ind.type === 'angle' ? ' (درجه)' : ind.unit ? ` (${ind.unit})` : '')} optional>
+                {(p) => (
+                  <Input
+                    {...p}
+                    inputMode={ind.type === 'text' ? 'text' : 'decimal'}
+                    value={values[ind.key] ?? ''}
+                    onChange={(e) => setValues((v) => ({ ...v, [ind.key]: e.target.value }))}
+                  />
+                )}
+              </Field>
+            ))}
+          </div>
+          {valueError && <FormAlert>{valueError}</FormAlert>}
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={issue.isPending}>
+              {issue.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Award aria-hidden="true" />}
+              صدور گواهی با این مقادیر
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+              انصراف
+            </Button>
+          </div>
+        </form>
       )}
       {issue.error && <FormAlert className="w-full">{issue.error.message}</FormAlert>}
     </li>
@@ -95,6 +148,7 @@ function RevokeForm() {
 
 /** `/admin/certificates` — approved members awaiting a certificate, plus revoke by number. */
 export default function CertificatesAdminPage() {
+  const templates = useTemplates();
   const list = useQuery({ queryKey: clubKeys.adminList('approved', 1), queryFn: () => fetchAdminMemberships('approved', 1, 100) });
   return (
     <div className="space-y-5 lg:space-y-6">
@@ -124,7 +178,7 @@ export default function CertificatesAdminPage() {
           ) : list.data?.items.length ? (
             <ul className="divide-y divide-line">
               {list.data.items.map((m) => (
-                <IssueRow key={m.id} m={m} />
+                <IssueRow key={m.id} m={m} template={templates.data?.find((t) => t.clubId === m.clubId && t.disciplineId === m.disciplineId)} />
               ))}
             </ul>
           ) : (

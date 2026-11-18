@@ -7,6 +7,7 @@ import { Logo } from '@/components/brand/Logo';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { clubKeys, verifyCertificate } from '@/features/clubs/api';
+import { IndicatorList } from '@/features/clubs/Indicators';
 import { ApiError } from '@/lib/api';
 import { faDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -128,6 +129,12 @@ export function VerifyCertificatePage() {
                 </dd>
               </div>
             </dl>
+            {r.indicators?.length ? (
+              <div>
+                <h2 className="mb-2 text-sm font-extrabold text-ink">شاخص‌های ثبت‌شده</h2>
+                <IndicatorList items={r.indicators} className="sm:grid-cols-2" />
+              </div>
+            ) : null}
           </section>
         )}
 

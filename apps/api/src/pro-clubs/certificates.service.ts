@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import type { Model } from 'mongoose';
-import { formatCertificateCode, normalizeCertificateCode } from '@seko/shared';
+import type { Model, Types } from 'mongoose';
+import { checkIndicatorValue, formatCertificateCode, normalizeCertificateCode, type CertificateIndicatorValue, type CertificateIssueInput, type CertificateTheme } from '@seko/shared';
 import { Certificate, CertificateDocument, Counter } from './certificate.schema.js';
 import { ClubEvents } from './membership.schema.js';
 import { MembershipsService, invalidStatus } from './memberships.service.js';
+import { CertificateTemplatesService } from './certificate-templates.service.js';
 import { ReferenceService } from '../reference/reference.service.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { AppException } from '../common/errors.js';
@@ -27,6 +28,8 @@ export const toCertificateDto = (c: CertificateDocument) => ({
   level: c.level,
   issuedAt: c.issuedAt,
   qrPayload: qrPayload(c.code),
+  ...(c.theme ? { theme: c.theme } : {}),
+  ...(c.indicators?.length ? { indicators: c.indicators } : {}),
   ...(c.status === 'revoked' ? { revokedAt: c.revokedAt } : {}),
 });
 
@@ -38,13 +41,15 @@ export class CertificatesService {
     private readonly memberships: MembershipsService,
     private readonly ref: ReferenceService,
     private readonly events: EventEmitter2,
+    private readonly templates: CertificateTemplatesService,
   ) {}
 
-  async issue(membershipId: string, admin: UserDocument) {
+  async issue(membershipId: string, admin: UserDocument, input: CertificateIssueInput = { indicatorValues: {} }) {
     const m = await this.memberships.findById(membershipId);
     if (m.status !== 'approved') throw invalidStatus();
     const club = (await this.memberships.clubsById([m.clubId])).get(String(m.clubId));
     if (!club) throw invalidStatus();
+    const { theme, indicators } = await this.snapshotTemplate(club._id, m.disciplineId, input.indicatorValues);
 
     let cert: CertificateDocument | undefined;
     for (let attempt = 0; !cert && attempt < 5; attempt++) {
@@ -65,6 +70,8 @@ export class CertificatesService {
           level: club.level,
           issuedAt: new Date(),
           issuedBy: admin._id,
+          ...(theme ? { theme } : {}),
+          ...(indicators.length ? { indicators } : {}),
         });
       } catch (e) {
         const err = e as { code?: number; keyPattern?: Record<string, unknown> };
@@ -99,6 +106,7 @@ export class CertificatesService {
       discipline: c.disciplineName,
       level: c.level,
       issuedAt: c.issuedAt,
+      ...(c.indicators?.length ? { indicators: c.indicators } : {}),
     };
   }
 
@@ -120,6 +128,31 @@ export class CertificatesService {
       .exec();
     if (!updated) throw new AppException('CERTIFICATE_REVOKED', 'این گواهی قبلاً باطل شده است.', 409);
     return toCertificateDto(updated);
+  }
+
+  /** Validates the issuer's values against the club+discipline template and freezes theme + indicators for the certificate. */
+  private async snapshotTemplate(clubId: Types.ObjectId, disciplineId: string, values: Record<string, number | string>) {
+    const tpl = await this.templates.forClubDiscipline(clubId, disciplineId);
+    const known = new Set((tpl?.indicators ?? []).map((i) => i.key));
+    const stray = Object.keys(values).find((k) => !known.has(k));
+    if (stray) throw new AppException('VALIDATION_ERROR', `شاخص «${stray}» در قالب این رشته تعریف نشده است.`, 400);
+    if (!tpl) return { theme: undefined, indicators: [] as CertificateIndicatorValue[] };
+    const indicators: CertificateIndicatorValue[] = [];
+    for (const ind of [...tpl.indicators].sort((a, b) => a.order - b.order)) {
+      if (values[ind.key] === undefined || values[ind.key] === '') continue;
+      const r = checkIndicatorValue(ind, values[ind.key]);
+      if ('error' in r) throw new AppException('VALIDATION_ERROR', r.error, 400);
+      indicators.push({ key: ind.key, label: ind.label, type: ind.type, ...(ind.unit ? { unit: ind.unit } : {}), value: r.value });
+    }
+    const theme: CertificateTheme = {
+      preset: tpl.preset,
+      primaryColor: tpl.primaryColor,
+      accentColor: tpl.accentColor,
+      ...(tpl.logoFileId ? { logoFileId: tpl.logoFileId } : {}),
+      heading: tpl.heading,
+      ...(tpl.bodyText ? { bodyText: tpl.bodyText } : {}),
+    };
+    return { theme, indicators };
   }
 
   private async find(raw: string) {

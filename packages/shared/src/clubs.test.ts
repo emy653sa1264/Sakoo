@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeCertificateCode, formatCertificateCode, ClubReviewInput, ProClubInput, ProClubPatch } from './clubs';
+import {
+  normalizeCertificateCode,
+  formatCertificateCode,
+  checkIndicatorValue,
+  CertificateTemplateInput,
+  CertificateTemplatePatch,
+  ClubReviewInput,
+  ProClubInput,
+  ProClubPatch,
+} from './clubs';
 
 describe('certificate codes', () => {
   it('normalizes case, spaces, Persian digits and dash variants', () => {
@@ -42,5 +51,33 @@ describe('ProClubPatch', () => {
   it('create still applies the defaults', () => {
     const r = ProClubInput.parse({ slug: 'x', title: 'کلوب', description: 'توضیح کلوب برای تست', fee: 0, certificatePrefix: 'SK-1', level: 'سطح' });
     expect(r).toMatchObject({ requirements: [], videoStandards: [], reviewDays: 7, published: false });
+  });
+});
+
+describe('certificate templates', () => {
+  const ind = { key: 'juggles', label: 'تعداد روپایی موفق', type: 'number' as const, unit: 'بار', order: 0 };
+  it('create applies theme defaults and accepts indicators', () => {
+    const r = CertificateTemplateInput.parse({ clubId: 'c', disciplineId: 'd', indicators: [ind] });
+    expect(r).toMatchObject({ preset: 'classic', logoFileId: null, bodyText: '', indicators: [ind] });
+  });
+  it('rejects bad colours, duplicate keys, bad keys and too many indicators', () => {
+    const base = { clubId: 'c', disciplineId: 'd' };
+    expect(CertificateTemplateInput.safeParse({ ...base, primaryColor: 'blue' }).success).toBe(false);
+    expect(CertificateTemplateInput.safeParse({ ...base, indicators: [ind, ind] }).success).toBe(false);
+    expect(CertificateTemplateInput.safeParse({ ...base, indicators: [{ ...ind, key: 'Bad-Key' }] }).success).toBe(false);
+    expect(CertificateTemplateInput.safeParse({ ...base, indicators: Array.from({ length: 13 }, (_, i) => ({ ...ind, key: `k${i}` })) }).success).toBe(false);
+  });
+  it('patch needs at least one field and does not apply defaults', () => {
+    expect(CertificateTemplatePatch.safeParse({}).success).toBe(false);
+    expect(CertificateTemplatePatch.parse({ heading: 'عنوان' })).toEqual({ heading: 'عنوان' });
+  });
+  it('checks indicator values per type, accepting Persian digits', () => {
+    expect(checkIndicatorValue({ type: 'number', label: 'ت' }, '۱۲۰')).toEqual({ value: 120 });
+    expect(checkIndicatorValue({ type: 'number', label: 'ت' }, -1)).toHaveProperty('error');
+    expect(checkIndicatorValue({ type: 'number', label: 'ت' }, 'abc')).toHaveProperty('error');
+    expect(checkIndicatorValue({ type: 'angle', label: 'ز' }, 360)).toEqual({ value: 360 });
+    expect(checkIndicatorValue({ type: 'angle', label: 'ز' }, 361)).toHaveProperty('error');
+    expect(checkIndicatorValue({ type: 'text', label: 'م' }, '  خوب  ')).toEqual({ value: 'خوب' });
+    expect(checkIndicatorValue({ type: 'text', label: 'م' }, 5)).toHaveProperty('error');
   });
 });
