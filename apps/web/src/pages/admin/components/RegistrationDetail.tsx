@@ -195,6 +195,18 @@ function ReviewForm({ d, onDecided }: { d: RegistrationDetail; onDecided: (id: s
             </li>
           ))}
         </ul>
+        {!allOk && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface px-3 py-2">
+            <p className="text-caption text-ink-2">برای فعال شدن «تأیید»، همهٔ موارد چک‌لیست باید «درست» علامت بخورند.</p>
+            <button
+              type="button"
+              onClick={() => (setProblem(undefined), setMarks(Object.fromEntries(keys.map((k) => [k, 'ok' as Mark]))))}
+              className="text-caption font-bold text-primary hover:underline"
+            >
+              همه درست است
+            </button>
+          </div>
+        )}
 
         <label htmlFor={`msg-${d.id}`} className="mt-5 block text-sm font-extrabold text-ink">
           پیام به متقاضی
