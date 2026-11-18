@@ -1,14 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type Model, Types, isValidObjectId } from 'mongoose';
-import type { ClubReviewInput, JudgeInput, JudgePatch } from '@seko/shared';
+import { WalletEntryKind, type ClubReviewInput, type JudgeInput, type JudgePatch } from '@seko/shared';
 import { z } from 'zod';
 import { ClubEvents, ClubMembership, type ClubAppealEvent, type ClubMembershipDocument } from './membership.schema.js';
-import { ClubJudge, type ClubJudgeDocument, toJudgeDto } from './judge.schema.js';
+import { ClubJudge, ClubJudgeConfig, type ClubJudgeDocument, toJudgeDto } from './judge.schema.js';
 import { MembershipsService, invalidStatus } from './memberships.service.js';
 import type { ProClubDocument } from './pro-club.schema.js';
 import type { UserDocument } from '../users/user.schema.js';
+import { UsersService } from '../users/users.service.js';
+import { WalletService } from '../wallet/wallet.service.js';
 import { AppException } from '../common/errors.js';
 
 type Outcome = 'approved' | 'rejected' | 'correction_required';
@@ -31,27 +33,64 @@ const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b,
 /** Judges list, the three-judge panel on a submission, and student appeals. */
 @Injectable()
 export class JudgingService {
+  private readonly log = new Logger(JudgingService.name);
+
   constructor(
     @InjectModel(ClubJudge.name) private readonly judges: Model<ClubJudge>,
+    @InjectModel(ClubJudgeConfig.name) private readonly config: Model<ClubJudgeConfig>,
     @InjectModel(ClubMembership.name) private readonly memberships: Model<ClubMembership>,
     private readonly service: MembershipsService,
+    private readonly users: UsersService,
+    private readonly wallet: WalletService,
     private readonly events: EventEmitter2,
   ) {}
 
   // ── judges list ────────────────────────────────────────────────────────
 
+  async defaultFee() {
+    return (await this.config.findOne({ key: 'judging' }).lean())?.defaultFee ?? 0;
+  }
+
+  async settings() {
+    return { defaultFee: await this.defaultFee() };
+  }
+
+  async updateSettings(defaultFee: number) {
+    await this.config.updateOne({ key: 'judging' }, { $set: { defaultFee } }, { upsert: true });
+    return this.settings();
+  }
+
   async listJudges() {
-    return (await this.judges.find().sort({ createdAt: 1, _id: 1 }).exec()).map(toJudgeDto);
+    const [judges, fee] = await Promise.all([this.judges.find().sort({ createdAt: 1, _id: 1 }).exec(), this.defaultFee()]);
+    return judges.map((j) => toJudgeDto(j, fee));
+  }
+
+  private async link(mobile: string) {
+    const u = await this.users.findByMobile(mobile);
+    if (!u) throw new AppException('USER_NOT_FOUND', 'کاربری با این شماره موبایل یافت نشد.', 404);
+    return u._id;
   }
 
   async createJudge(admin: UserDocument, input: z.infer<typeof JudgeInput>) {
-    return toJudgeDto(await this.judges.create({ name: input.name, active: true, createdBy: admin._id }));
+    const link = input.mobile ? { userId: await this.link(input.mobile), mobile: input.mobile } : {};
+    const j = await this.judges.create({ name: input.name, active: true, createdBy: admin._id, ...link, ...(input.fee !== undefined ? { fee: input.fee } : {}) });
+    return toJudgeDto(j, await this.defaultFee());
   }
 
   async updateJudge(id: string, patch: z.infer<typeof JudgePatch>) {
-    const j = isValidObjectId(id) ? await this.judges.findByIdAndUpdate(id, { $set: patch }, { returnDocument: 'after' }).exec() : null;
+    const $set: Record<string, unknown> = {};
+    const $unset: Record<string, 1> = {};
+    if (patch.name !== undefined) $set.name = patch.name;
+    if (patch.active !== undefined) $set.active = patch.active;
+    if (patch.fee === null) $unset.fee = 1;
+    else if (patch.fee !== undefined) $set.fee = patch.fee;
+    if (patch.mobile === null) Object.assign($unset, { userId: 1, mobile: 1 });
+    else if (patch.mobile !== undefined) Object.assign($set, { userId: await this.link(patch.mobile), mobile: patch.mobile });
+    const j = isValidObjectId(id)
+      ? await this.judges.findByIdAndUpdate(id, { ...(Object.keys($set).length ? { $set } : {}), ...(Object.keys($unset).length ? { $unset } : {}) }, { returnDocument: 'after' }).exec()
+      : null;
     if (!j) throw judgeNotFound();
-    return toJudgeDto(j);
+    return toJudgeDto(j, await this.defaultFee());
   }
 
   // ── panel ──────────────────────────────────────────────────────────────
@@ -122,9 +161,36 @@ export class JudgingService {
       )
       .exec();
     if (!updated) throw invalidStatus();
-    const judges = updated.judging!.judges;
-    if (judges.length === 3 && judges.every((j) => j.approval?.status === 'approved')) await this.decide(updated, admin);
+    if (input.decision === 'approve') await this.payFee(updated, judge.judgeId);
+    const after = await this.service.findById(id);
+    const all = after.judging!.judges;
+    if (all.length === 3 && all.every((j) => j.approval?.status === 'approved')) await this.decide(after, admin);
     return this.service.detail(id);
+  }
+
+  /**
+   * Records the judge's fee on the just-approved evaluation (judge override, else the platform default) and credits the
+   * linked wallet. Idempotent per evaluation (ledger key); a failed credit leaves the fee `owed`.
+   */
+  private async payFee(m: ClubMembershipDocument, judgeId: Types.ObjectId) {
+    const judge = await this.judges.findById(judgeId).exec();
+    const fee = judge ? (judge.fee ?? (await this.defaultFee())) : 0;
+    if (!fee) return;
+    const where = { _id: m._id, 'judging.judges.judgeId': judgeId };
+    await this.memberships.updateOne(where, { $set: { 'judging.judges.$.approval.fee': fee, 'judging.judges.$.approval.feeStatus': 'owed' } }).exec();
+    if (!judge?.userId) return;
+    try {
+      const club = (await this.service.clubsById([m.clubId])).get(String(m.clubId));
+      await this.wallet.credit(judge.userId, fee, {
+        kind: WalletEntryKind.JudgeFee,
+        description: `حق‌الزحمهٔ داوری ویدیو — ${club?.title ?? 'کلوب'} (${m.holderName})`,
+        idempotencyKey: `judge-fee:${m.id}:${judgeId}:${m.judging!.assignedAt.getTime()}`,
+        ref: { type: 'club_membership', id: m.id },
+      });
+      await this.memberships.updateOne(where, { $set: { 'judging.judges.$.approval.feeStatus': 'paid' } }).exec();
+    } catch (e) {
+      this.log.error(`judge fee credit failed for membership ${m.id}: ${e}`);
+    }
   }
 
   private onPanel(m: ClubMembershipDocument, judgeId: string) {

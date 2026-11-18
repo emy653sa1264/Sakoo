@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { digitsSchema } from './validators';
+import { digitsSchema, mobileSchema } from './validators';
 import { normalizePersianText, toAsciiDigits } from './normalize';
 
 /** Professional clubs (کلوب حرفه‌ای‌ها), certificates, and sport clubs (باشگاه) run by club managers. */
@@ -56,11 +56,15 @@ export type ClubReviewInput = z.infer<typeof ClubReviewInput>;
 
 /** Judges panel (p28): the admin assigns exactly three judges per submission and approves each evaluation. */
 export const JUDGES_PER_PANEL = 3;
-export const JudgeInput = z.object({ name: text(2, 80) });
+const judgeFee = z.number().int('مبلغ باید عدد صحیح باشد.').min(0).max(1_000_000_000);
+/** `mobile` links the judge to an existing account (the fee is paid to that wallet); `fee` overrides the default fee in Toman. */
+export const JudgeInput = z.object({ name: text(2, 80), mobile: mobileSchema.optional(), fee: judgeFee.optional() });
 export const JudgePatch = z
-  .object({ name: text(2, 80), active: z.boolean() })
+  .object({ name: text(2, 80), active: z.boolean(), mobile: mobileSchema.nullable(), fee: judgeFee.nullable() })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'هیچ تغییری ارسال نشده است.');
+/** Platform-wide default fee per approved evaluation (Toman). */
+export const JudgeSettingsPatch = z.object({ defaultFee: judgeFee });
 export const ClubJudgesAssignInput = z.object({
   judgeIds: z
     .array(id)

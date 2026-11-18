@@ -366,7 +366,7 @@ export function toJudgingDto(p: NonNullable<ClubMembershipDocument['judging']>) 
       ...(j.evaluation
         ? { evaluation: { decision: j.evaluation.decision, scores: j.evaluation.scores, feedback: j.evaluation.feedback, at: j.evaluation.at, by: String(j.evaluation.by) } }
         : {}),
-      ...(j.approval ? { approval: { status: j.approval.status, note: j.approval.note, at: j.approval.at, by: String(j.approval.by) } } : {}),
+      ...(j.approval ? { approval: { status: j.approval.status, note: j.approval.note, at: j.approval.at, by: String(j.approval.by), fee: j.approval.fee, feeStatus: j.approval.feeStatus } } : {}),
     })),
   };
 }

@@ -12,6 +12,7 @@ import {
   ClubEvaluationInput,
   ClubJudgesAssignInput,
   JudgeInput,
+  JudgeSettingsPatch,
   JudgePatch,
   ClubJoinInput,
   ClubPaymentVerifyInput,
@@ -120,6 +121,16 @@ export class AdminProClubsController {
   @Get('club-judges')
   judges() {
     return this.judging.listJudges();
+  }
+
+  @Get('club-judge-settings')
+  judgeSettings() {
+    return this.judging.settings();
+  }
+
+  @Patch('club-judge-settings')
+  updateJudgeSettings(@Body() body: unknown) {
+    return this.judging.updateSettings(parse(JudgeSettingsPatch, body).defaultFee);
   }
 
   @Post('club-judges')

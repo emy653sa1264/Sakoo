@@ -207,6 +207,11 @@ function VideoStep({ club, m, onBack }: { club: ProClub; m: Membership; onBack: 
       <Stepper steps={STEPS} current={2} variant="bar" doneTone="primary" className="mt-2" />
       <h2 className="mt-5 text-lg font-extrabold text-ink">ویدیوی خود را ارسال کنید</h2>
       <p className="mt-1 text-[13px] leading-6 text-ink-2">{club.videoStandards.join('؛ ')}</p>
+      {m.extraSubmission === 'available' && (
+        <p role="note" className="mt-3 rounded-card bg-warning-50 p-3 text-sm font-bold text-warning">
+          اعتراض شما رد شد. این آخرین فرصت شما برای ارسال ویدیوی جدید است.
+        </p>
+      )}
       {feedback && (
         <div className="mt-4 flex items-start gap-3 rounded-card bg-primary-50 p-4">
           <MessageSquareWarning className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />

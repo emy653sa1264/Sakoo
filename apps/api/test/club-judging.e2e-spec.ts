@@ -56,6 +56,54 @@ describe('judges panel and student appeals (p28)', () => {
     });
   });
 
+  describe('judge fees', () => {
+    const balance = async (token: string) => (await t.http().get('/api/v1/wallet').set(auth(token)).expect(200)).body.balance as number;
+
+    it('the default fee is an admin-only setting; a judge can override it and be linked to an account by mobile', async () => {
+      expect((await t.http().get(`${A}/club-judge-settings`).set(auth(admin)).expect(200)).body).toEqual({ defaultFee: 0 });
+      await t.http().patch(`${A}/club-judge-settings`).set(auth(admin)).send({ defaultFee: -1 }).expect(400);
+      await t.http().patch(`${A}/club-judge-settings`).set(auth(user)).send({ defaultFee: 1000 }).expect(403);
+      await t.http().patch(`${A}/club-judge-settings`).set(auth(admin)).send({ defaultFee: 50000 }).expect(200);
+      const nobody = await t.http().patch(`${A}/club-judges/${judges[0]}`).set(auth(admin)).send({ mobile: '09129999999' }).expect(404);
+      expect(nobody.body.code).toBe('USER_NOT_FOUND');
+      await newUser(t, '09123333333');
+      const p = await t.http().patch(`${A}/club-judges/${judges[0]}`).set(auth(admin)).send({ mobile: '09123333333', fee: 80000 }).expect(200);
+      expect(p.body).toMatchObject({ mobile: '09123333333', fee: 80000, effectiveFee: 80000 });
+      const list = (await t.http().get(`${A}/club-judges`).set(auth(admin)).expect(200)).body;
+      expect(list[1]).toMatchObject({ effectiveFee: 50000 });
+      expect(list[1].fee).toBeUndefined();
+      const cleared = await t.http().patch(`${A}/club-judges/${judges[0]}`).set(auth(admin)).send({ fee: null }).expect(200);
+      expect(cleared.body).toMatchObject({ effectiveFee: 50000 });
+    });
+
+    it('approving an evaluation records the fee and credits a linked judge once; rejected ones earn nothing', async () => {
+      await t.http().patch(`${A}/club-judge-settings`).set(auth(admin)).send({ defaultFee: 50000 }).expect(200);
+      const judgeUser = await newUser(t, '09123333333');
+      await t.http().patch(`${A}/club-judges/${judges[0]}`).set(auth(admin)).send({ mobile: '09123333333', fee: 80000 }).expect(200);
+      const m = await memberUnderReview(t, user);
+      await assign(m.id).expect(200);
+      await evaluate(m.id, judges[0]!, GOOD).expect(200);
+      expect(await balance(judgeUser)).toBe(0);
+      await approveEval(m.id, judges[0]!, { decision: 'reject', note: 'امتیازها با ویدیو سازگار نیست.' }).expect(200);
+      expect(await balance(judgeUser)).toBe(0);
+      await evaluate(m.id, judges[0]!, GOOD).expect(200);
+      await approveEval(m.id, judges[0]!).expect(200);
+      expect(await balance(judgeUser)).toBe(80000);
+      const tx = (await t.http().get('/api/v1/wallet/transactions').set(auth(judgeUser)).expect(200)).body.items;
+      expect(tx[0]).toMatchObject({ kind: 'judge_fee', amount: 80000 });
+      expect(tx[0].description).toContain('کلوب ۱۸۰ درجه‌ای‌ها');
+      // the unlinked judge's default fee is only recorded as owed
+      await evaluate(m.id, judges[1]!, GOOD).expect(200);
+      const r = await approveEval(m.id, judges[1]!).expect(200);
+      expect(r.body.judging.judges[0].approval).toMatchObject({ status: 'approved', fee: 80000, feeStatus: 'paid' });
+      expect(r.body.judging.judges[1].approval).toMatchObject({ status: 'approved', fee: 50000, feeStatus: 'owed' });
+      expect(await balance(judgeUser)).toBe(80000);
+      // approving twice cannot pay twice
+      await approveEval(m.id, judges[0]!).expect(409);
+      expect(await balance(judgeUser)).toBe(80000);
+    });
+  });
+
   describe('panel', () => {
     it('needs exactly three distinct, active, existing judges and an under_review membership', async () => {
       const m = await memberUnderReview(t, user);

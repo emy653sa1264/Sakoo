@@ -4,6 +4,8 @@ import { api } from '@/lib/api';
 import type {
   AdminProClub,
   Certificate,
+  EvalDecision,
+  Judge,
   Membership,
   MembershipDetail,
   MembershipList,
@@ -48,6 +50,9 @@ export const verifyClubPayment = (slug: string, trackId: string) =>
 export const submitClubVideo = (slug: string, fileId: string) =>
   api<Membership>(`${club(slug)}/membership/video`, { method: 'POST', body: { fileId } });
 
+export const fileAppeal = (slug: string, reason: string) =>
+  api<Membership>(`${club(slug)}/membership/appeal`, { method: 'POST', body: { reason } });
+
 export const fetchMyCertificates = () => api<Certificate[]>('/me/certificates');
 export const fetchCertificate = (code: string) => api<Certificate>(`/certificates/${enc(code)}`);
 /** Public; no sign-in. */
@@ -64,8 +69,27 @@ export const useMyCertificates = (enabled = true) =>
 
 export const ADMIN_PAGE_SIZE = 20;
 
-export const fetchAdminMemberships = (status: ClubStatus | undefined, page = 1, limit = ADMIN_PAGE_SIZE) =>
-  api<MembershipList>('/admin/club-memberships', { query: { status, page, limit } });
+export const fetchAdminMemberships = (status: ClubStatus | undefined, page = 1, limit = ADMIN_PAGE_SIZE, appeal?: 'pending' | 'upheld' | 'denied') =>
+  api<MembershipList>('/admin/club-memberships', { query: { status, appeal, page, limit } });
+
+/* ---------- admin: judges panel, fees and appeals ---------- */
+
+const adm = (id: string) => `/admin/club-memberships/${enc(id)}`;
+export const judgeKeys = { list: ['admin', 'club-judges'] as const, settings: ['admin', 'club-judge-settings'] as const };
+export const fetchJudges = () => api<Judge[]>('/admin/club-judges');
+export const createJudge = (body: { name: string; mobile?: string; fee?: number }) => api<Judge>('/admin/club-judges', { method: 'POST', body });
+export const updateJudge = (id: string, body: { name?: string; active?: boolean; mobile?: string | null; fee?: number | null }) =>
+  api<Judge>(`/admin/club-judges/${enc(id)}`, { method: 'PATCH', body });
+export const fetchJudgeSettings = () => api<{ defaultFee: number }>('/admin/club-judge-settings');
+export const saveJudgeSettings = (defaultFee: number) => api<{ defaultFee: number }>('/admin/club-judge-settings', { method: 'PATCH', body: { defaultFee } });
+
+export const assignJudges = (id: string, judgeIds: string[]) => api<MembershipDetail>(`${adm(id)}/judges`, { method: 'PUT', body: { judgeIds } });
+export const evaluateJudge = (id: string, judgeId: string, body: { decision: EvalDecision; scores?: ReviewScores; feedback?: string }) =>
+  api<MembershipDetail>(`${adm(id)}/judges/${enc(judgeId)}/evaluation`, { method: 'POST', body });
+export const approveEvaluation = (id: string, judgeId: string, body: { decision: 'approve' | 'reject'; note?: string }) =>
+  api<MembershipDetail>(`${adm(id)}/judges/${enc(judgeId)}/approval`, { method: 'POST', body });
+export const decideAppeal = (id: string, body: { decision: 'uphold' | 'deny'; note?: string }) =>
+  api<MembershipDetail>(`${adm(id)}/appeal/decision`, { method: 'POST', body });
 
 export const fetchAdminMembership = (id: string) => api<MembershipDetail>(`/admin/club-memberships/${enc(id)}`);
 

@@ -49,6 +49,8 @@ export const WalletEntryKind = {
   /** Gateway money returned to the payer's wallet (duplicate or superseded payment). */
   Refund: 'refund',
   Adjustment: 'adjustment',
+  /** A judge's fee for an evaluation the admin approved. */
+  JudgeFee: 'judge_fee',
 } as const;
 export type WalletEntryKind = (typeof WalletEntryKind)[keyof typeof WalletEntryKind];
 
@@ -64,6 +66,7 @@ export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
   withdrawal_refund: 'بازگشت درخواست برداشت',
   refund: 'بازگشت وجه پرداخت',
   adjustment: 'اصلاح موجودی',
+  judge_fee: 'حق‌الزحمهٔ داوری',
 };
 
 export const WithdrawalStatus = { Pending: 'pending', Approved: 'approved', Rejected: 'rejected' } as const;

@@ -39,7 +39,15 @@ export class PanelJudge {
     by: Types.ObjectId;
     at: Date;
   };
-  @Prop({ type: Object }) approval?: { status: 'approved' | 'rejected'; note?: string; by: Types.ObjectId; at: Date };
+  @Prop({ type: Object }) approval?: {
+    status: 'approved' | 'rejected';
+    note?: string;
+    by: Types.ObjectId;
+    at: Date;
+    /** Judge fee (Toman) recorded when the evaluation was approved; `owed` until credited to a linked wallet. */
+    fee?: number;
+    feeStatus?: 'owed' | 'paid';
+  };
 }
 
 /** Exactly three judges per submission; the outcome is the majority of the admin-approved evaluations. */

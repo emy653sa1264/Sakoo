@@ -14,6 +14,8 @@ import type { MembershipDetail, ReviewScores } from '@/features/clubs/types';
 import { faDate, faFileSize, faNum, faTime, parseFaNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Initials } from '../components/RegistrationQueue';
+import { AppealDecision } from './AppealDecision';
+import { JudgingPanel } from './JudgingPanel';
 
 const REASON_MESSAGE = 'دلیل را حداقل در ۱۰ کاراکتر بنویسید.';
 const SCORES: { key: keyof ReviewScores; label: string; hint: string }[] = [
@@ -268,9 +270,16 @@ export default function ClubReviewPage() {
             </div>
             <aside className="space-y-5 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-2 xl:row-start-1" aria-label="تصمیم داوری">
               {m.status === 'under_review' ? (
-                <DecisionForm m={m} onDone={merge} />
+                <>
+                  <JudgingPanel m={m} onDone={merge} />
+                  {!m.judging && <DecisionForm m={m} onDone={merge} />}
+                </>
               ) : (
-                <ReviewResult m={m} onIssued={(code) => merge({ status: 'certificate_issued', certificateCode: code })} />
+                <>
+                  <ReviewResult m={m} onIssued={(code) => merge({ status: 'certificate_issued', certificateCode: code })} />
+                  {m.judging && <JudgingPanel m={m} onDone={merge} />}
+                  {m.appeal && <AppealDecision m={m} onDone={merge} />}
+                </>
               )}
             </aside>
             <div className="min-w-0 space-y-5">
