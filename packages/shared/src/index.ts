@@ -6,3 +6,4 @@ export * from './training';
 export * from './clubs';
 export * from './wallet';
 export * from './spaces';
+export * from './space-input';

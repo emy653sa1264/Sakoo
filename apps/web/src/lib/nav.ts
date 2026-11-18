@@ -30,6 +30,7 @@ import {
   Users,
   PieChart,
   Wallet,
+  Warehouse,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -76,6 +77,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/coach/attendance', label: 'حضور و غیاب', icon: ClipboardCheck },
     { to: '/coach/programs', label: 'برنامهٔ تمرینی', icon: ClipboardList },
     { to: '/coach/progress', label: 'گزارش پیشرفت', icon: TrendingUp },
+    { to: '/coach/spaces', label: 'فضاهای تمرینی', icon: Warehouse },
     { to: '/coach/finance', label: 'گزارش مالی', icon: Receipt },
     { to: '/coach/messages', label: 'پیام‌ها', icon: MessageSquare, badgeKey: 'unreadMessages' },
     wallet('/coach'),
@@ -110,6 +112,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/club/programs', label: 'برنامه‌های تمرینی', icon: ClipboardList },
     { to: '/club/attendance', label: 'حضور و غیاب', icon: ClipboardCheck },
     { to: '/club/progress', label: 'گزارش پیشرفت', icon: TrendingUp },
+    { to: '/club/spaces', label: 'فضاهای تمرینی', icon: Warehouse },
     { to: '/club/finance', label: 'گزارش مالی', icon: Receipt },
     { to: '/club/registrations', label: 'ثبت‌نام‌ها', icon: FileBadge, badgeKey: 'pendingRegistrations' },
     { to: '/club/announcements', label: 'اطلاعیه‌ها', icon: Megaphone },
@@ -147,6 +150,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/registrations', label: 'تأیید ثبت‌نام', icon: ShieldCheck, badgeKey: 'pendingRegistrations' },
     { to: '/admin/clubs', label: 'کلوب‌های حرفه‌ای', icon: Star },
     { to: '/admin/certificates', label: 'گواهی‌ها', icon: Award, badgeKey: 'pendingCertificates' },
+    { to: '/admin/spaces', label: 'فضاهای تمرینی', icon: Warehouse, badgeKey: 'pendingSpaces' },
     { to: '/admin/shop', label: 'فروشگاه', icon: Store },
     { to: '/admin/blog', label: 'بلاگ', icon: BookOpen },
     { to: '/admin/reports', label: 'گزارش‌ها', icon: TrendingUp },
@@ -226,6 +230,8 @@ export const PAGE_TITLES: Record<string, string> = {
   '/student/link-parent': 'اتصال والدین',
   '/student/attendance': 'حضور و غیاب',
   '/coach/invites': 'دعوت باشگاه‌ها',
+  '/coach/spaces/new': 'فضای جدید',
+  '/club/spaces/new': 'فضای جدید',
 };
 
 /** Mobile top bar title: an extra page's own title, else the deepest matching nav item (home items match exactly). */
@@ -242,6 +248,7 @@ export function pageTitle(role: Role, pathname: string): string | undefined {
 export const PUBLIC_NAV: { to: string; label: string }[] = [
   { to: '/', label: 'خانه' },
   { to: '/professional-clubs', label: 'کلوب حرفه‌ای‌ها' },
+  { to: '/spaces', label: 'فضاهای تمرینی' },
   { to: '/shop', label: 'فروشگاه' },
   { to: '/blog', label: 'بلاگ' },
   { to: '/terms', label: 'قوانین سایت' },

@@ -63,6 +63,7 @@ const ICONS: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   student_added_coach: { icon: UserPlus, tone: 'bg-primary-50 text-primary' },
   coach_invited_student: { icon: UserPlus, tone: 'bg-primary-50 text-primary' },
   coach_invite_accepted: { icon: UserPlus, tone: 'bg-success-50 text-success' },
+  space_status_changed: { icon: BadgeCheck, tone: 'bg-primary-50 text-primary' },
 };
 
 function Item({ n, onOpen }: { n: NotificationDto; onOpen: (n: NotificationDto) => void }) {
