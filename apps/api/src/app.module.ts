@@ -23,6 +23,7 @@ import { TuitionModule } from './tuition/tuition.module.js';
 import { FinanceModule } from './finance/finance.module.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { AdminModule } from './admin/admin.module.js';
+import { AuditModule } from './audit/audit.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { SpacesModule } from './spaces/spaces.module.js';
 
@@ -31,6 +32,7 @@ import { SpacesModule } from './spaces/spaces.module.js';
     MongooseModule.forRootAsync({ useFactory: () => ({ uri: env().MONGO_URI }) }),
     EventEmitterModule.forRoot(),
     RedisModule,
+    AuditModule,
     SettingsModule,
     SmsModule,
     ReferenceModule,

@@ -44,6 +44,7 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - **Certificate templates** per club and discipline, with editable indicators.
 - Rulings: see p27, p28, p29 in `docs/superpowers/decisions-phase4.md`.
 - Known: the full API suite had one failure in `trust-proxy.e2e-spec.ts` on an earlier run and `identity-sec-p25` is flaky under load; both pass alone when re-run. Verify before release.
+- **Training spaces - Phase 0** (branch `phase0-foundation`): shared `spaces.ts` enums and `SpacesSettings`; `spaces` block and `features.competitions` flag in platform settings; global audit log (`GET /admin/audit-logs`, settings changes recorded). Rulings: `docs/superpowers/decisions-phase5.md`.
 
 ## Before going live
 
