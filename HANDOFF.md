@@ -114,3 +114,12 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - The offer turns `booked` when its booking is created (atomic claim), so a held slot's offer leaves the public list; it returns to `active` when the unpaid hold expires, is cancelled, or the first payment fails (unless the offer itself expired). After payment it stays `booked`.
 - `OffersService.assertSlotFree` now delegates to `SlotsService.assertFree` (schedule, horizon, lead time, and slots booked or held). Availability slots carry `offer: { percent, finalPrice }` for a free slot with an active offer on exactly that slot.
 - Web: `BookingPanel` shows offer slots (yellow, old price, percent) and totals the offer price for a one-hour pick; `CheckoutPage` shows the server quote (breakdown with «تخفیف ویژه» / «کد تخفیف») and pays the quoted amount.
+
+## Training spaces — Phase 5 (commission and owner earnings, branch `phase5-commission`)
+
+- Exists: shared `packages/shared/src/earnings.ts` (`computeCommission`, `resolveCommissionPercent`, DTOs, schemas) and wallet kind `space_earning`. API module `apps/api/src/earnings/`: ledger `space_earnings` (unique `bookingId`, immutable amounts), `commission_overrides` (scope `space` or `owner`), `EarningsService` (quote, record, voidForBooking, recordMissing, settleDue, mine, overview), `CommissionService`.
+- Flow: `BookingsService.markPaid` stores `commissionPercent / commissionAmount / ownerEarning` on the booking and writes the ledger row; a refund > 0 voids a pending row; `BookingsExpiryJob` (every minute) back-fills missing rows and credits owners after the session end (idempotency key `earning:<bookingId>:settle`).
+- Endpoints: `GET /earnings/mine` (club_manager, coach; `from`, `to`, `page`, `pageSize`); super admin `GET|PATCH /admin/commission`, `PUT|DELETE /admin/commission/overrides/:scope/:id`, `GET /admin/commission/history`, `GET /admin/earnings/overview` (Phase 6 analytics can reuse it).
+- Web: «درآمد من» (`/club/earnings`, `/coach/earnings`), admin «کارمزد و درآمد» (`/admin/commission`).
+- Tests: `apps/api/test/earnings.e2e-spec.ts`, `packages/shared/src/earnings.test.ts`, web `MyEarnings.test.tsx` and `AdminCommission.test.tsx`. Decisions: `docs/superpowers/decisions-phase5.md`.
+- Not done: refunds after settlement are not supported (logged only); admin override entry is by id (no picker); no payout export.

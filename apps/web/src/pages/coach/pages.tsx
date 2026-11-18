@@ -19,6 +19,7 @@ const CoachMessagesPage = lazy(() => import('./messages/CoachMessagesPage'));
 const MySpacesPage = lazy(() => import('@/pages/spaces/owner/MySpacesPage'));
 const OwnerBookingsPage = lazy(() => import('@/pages/bookings/owner/OwnerBookingsPage'));
 const OffersPage = lazy(() => import('@/pages/spaces/owner/OffersPage'));
+const MyEarningsPage = lazy(() => import('@/pages/spaces/owner/MyEarningsPage'));
 const SpaceFormPage = lazy(() => import('@/pages/spaces/owner/SpaceFormPage'));
 
 /**
@@ -45,5 +46,6 @@ export const COACH_PAGES: Record<string, ReactNode> = {
   spaces: <MySpacesPage />,
   'spaces/new': <SpaceFormPage />,
   offers: <OffersPage />,
+  earnings: <MyEarningsPage />,
   'spaces/:id': <SpaceFormPage />,
 };

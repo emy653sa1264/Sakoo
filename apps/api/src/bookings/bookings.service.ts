@@ -13,6 +13,7 @@ import { Payment, type PaymentDocument } from '../payments/payment.schema.js';
 import { SettingsService } from '../settings/settings.module.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { EarningsService } from '../earnings/earnings.service.js';
 import { AppException } from '../common/errors.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { tehranInstant } from '../training/tehran.js';
@@ -42,6 +43,7 @@ export class BookingsService {
     private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
+    private readonly earnings: EarningsService,
   ) {}
 
   // ── dto ────────────────────────────────────────────────────────────────
@@ -198,18 +200,20 @@ export class BookingsService {
   /** pending/unpaid → paid (confirmed, or pending when the owner must confirm). One winner under concurrency. */
   private async markPaid(booking: BookingDocument, extra: { payWith: PayWith; paymentId?: Types.ObjectId }, now: Date): Promise<BookingDocument | null> {
     const { ownerConfirmation } = (await this.settings.get()).spaces;
+    const { commissionPercent, commissionAmount, ownerEarning } = await this.earnings.quote(booking);
     const filter: QueryFilter<Booking> = { _id: booking._id, status: 'pending', paymentStatus: 'unpaid' };
     // A wallet payer is on the page and may not use an expired hold; a gateway payment already took the money.
     if (extra.payWith === 'wallet') filter.holdExpiresAt = { $gt: now };
     const paid = await this.bookings.findOneAndUpdate(
       filter,
       {
-        $set: { paymentStatus: 'paid', status: ownerConfirmation ? 'pending' : 'confirmed', paidAt: now, payWith: extra.payWith, ...(extra.paymentId ? { paymentId: extra.paymentId } : {}) },
+        $set: { paymentStatus: 'paid', status: ownerConfirmation ? 'pending' : 'confirmed', paidAt: now, commissionPercent, commissionAmount, ownerEarning, payWith: extra.payWith, ...(extra.paymentId ? { paymentId: extra.paymentId } : {}) },
         $unset: { holdExpiresAt: '' },
       },
       { returnDocument: 'after' },
     );
     if (!paid) return null;
+    await this.earnings.record(paid);
     const link = '/bookings';
     const when = `${paid.date} ساعت ${paid.start}`;
     this.notifications.notifyQuietly([paid.customerId], {
@@ -303,6 +307,7 @@ export class BookingsService {
         { $set: { refundAmount: amount, ...(amount > 0 ? { paymentStatus: 'refunded' } : {}) } },
         { returnDocument: 'after' },
       ))!;
+      if (amount > 0) await this.earnings.voidForBooking(moved._id);
     }
 
     const when = `${moved.date} ساعت ${moved.start}`;

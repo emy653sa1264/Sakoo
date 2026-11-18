@@ -59,6 +59,8 @@ export const WalletEntryKind = {
   SpaceBooking: 'space_booking',
   /** Money returned for a cancelled or rejected training-space booking. */
   SpaceRefund: 'space_refund',
+  /** A space owner's earning (booking minus SEKO commission), credited once the session has ended. */
+  SpaceEarning: 'space_earning',
 } as const;
 export type WalletEntryKind = (typeof WalletEntryKind)[keyof typeof WalletEntryKind];
 
@@ -79,6 +81,7 @@ export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
   judge_fee: 'حق‌الزحمهٔ داوری',
   space_booking: 'رزرو فضای تمرینی',
   space_refund: 'بازگشت وجه رزرو فضا',
+  space_earning: 'درآمد رزرو فضا',
 };
 
 export const WithdrawalStatus = { Pending: 'pending', Approved: 'approved', Rejected: 'rejected' } as const;

@@ -15,6 +15,7 @@ import { WalletModule } from '../wallet/wallet.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { SettingsModule } from '../settings/settings.module.js';
+import { EarningsModule } from '../earnings/earnings.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 
 @Module({
@@ -31,6 +32,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     PaymentsModule,
     SettingsModule,
     NotificationsModule,
+    EarningsModule,
   ],
   providers: [SlotsService, BookingsService, BookingsExpiryJob],
   // `bookings/owner` is registered before `bookings/:id` so `owner` is never taken as an id.
