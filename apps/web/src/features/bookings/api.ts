@@ -1,4 +1,4 @@
-import type { AvailabilityDto, BookingCreateInput, BookingDto, BookingStatus } from '@seko/shared';
+import type { AvailabilityDto, BookingCreateInput, BookingDto, BookingQuoteDto, BookingStatus } from '@seko/shared';
 import { Ban, Check, CheckCheck, Clock3, CreditCard, X, type LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import { faDate, faNum } from '@/lib/format';
@@ -21,6 +21,7 @@ export const bookingKeys = {
   mine: (tab: BookingTab) => ['bookings', 'mine', tab] as const,
   owner: (status?: string) => ['bookings', 'owner', status ?? 'all'] as const,
   admin: (status?: string, q?: string) => ['bookings', 'admin', status ?? 'all', q ?? ''] as const,
+  quote: (spaceId: string, date: string, start: string, units: number) => ['bookings', 'quote', spaceId, date, start, units] as const,
   all: ['bookings'] as const,
 };
 
@@ -34,7 +35,9 @@ export const MAX_UNITS = 4;
 
 export const fetchAvailability = (spaceId: string, date: string) =>
   api<AvailabilityDto[]>(`/spaces/${encodeURIComponent(spaceId)}/availability`, { query: { from: date, days: 1 } });
-export const createBooking = (body: BookingCreateInput) => api<CreatedBooking>('/bookings', { method: 'POST', body });
+export const fetchQuote = (body: { spaceId: string; date: string; start: string; units: number }) =>
+  api<BookingQuoteDto>('/bookings/quote', { method: 'POST', body });
+export const createBooking =(body: BookingCreateInput) => api<CreatedBooking>('/bookings', { method: 'POST', body });
 export const payBooking = (id: string, payWith: PayWith) => api<CreatedBooking>(`/bookings/${encodeURIComponent(id)}/pay`, { method: 'POST', body: { payWith } });
 export const cancelBooking = (id: string, reason?: string) => api<BookingDto>(`/bookings/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { reason } });
 export const fetchMyBookings = (tab: BookingTab) => api<BookingPage>('/bookings/mine', { query: { tab, pageSize: 50 } });

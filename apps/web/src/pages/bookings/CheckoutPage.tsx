@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { bookingKeys, createBooking, faIsoDate, fetchAvailability, type PayWith } from '@/features/bookings/api';
+import { bookingKeys, createBooking, faIsoDate, fetchAvailability, fetchQuote, type PayWith } from '@/features/bookings/api';
 import { goToGateway } from '@/features/commerce/redirect';
 import { commerceKeys, fetchWallet } from '@/features/commerce/api';
 import { fetchSpace, spaceKeys } from '@/features/spaces/api';
@@ -34,7 +34,15 @@ export default function CheckoutPage() {
   const first = slots.findIndex((s) => s.start === start);
   const covered = first < 0 ? [] : slots.slice(first, first + units);
   const valid = covered.length === units && covered.every((s) => s.state === 'free');
-  const total = covered.reduce((s, x) => s + x.price, 0);
+  const listTotal = covered.reduce((s, x) => s + x.price, 0);
+  // The payable amount is the server's quote (offer, coupon); the slot sum is only the fallback while it loads.
+  const quote = useQuery({
+    queryKey: bookingKeys.quote(id, date, start, units),
+    queryFn: () => fetchQuote({ spaceId: id, date, start, units }),
+    enabled: valid,
+  });
+  const price = quote.data?.breakdown ?? { originalPrice: listTotal, clubDiscount: 0, couponDiscount: 0, totalDiscount: 0, finalPayable: listTotal };
+  const total = price.finalPayable;
   const end = covered[covered.length - 1]?.end;
   const balance = wallet.data?.balance ?? 0;
   const short = payWith === 'wallet' && wallet.isSuccess && balance < total;
@@ -84,8 +92,14 @@ export default function CheckoutPage() {
 
           <section className="mt-4 rounded-card border border-line bg-white p-4" aria-label="جزئیات قیمت">
             <dl className="space-y-2 text-sm">
-              <div className="flex justify-between"><dt className="text-ink-2">قیمت اصلی</dt><dd className="font-bold text-ink">{faMoney(total)}</dd></div>
-              <div className="flex justify-between"><dt className="text-ink-2">تخفیف</dt><dd className="font-bold text-ink">{faMoney(0)}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink-2">قیمت اصلی</dt><dd className="font-bold text-ink">{faMoney(price.originalPrice)}</dd></div>
+              {price.clubDiscount > 0 && (
+                <div className="flex justify-between"><dt className="text-ink-2">تخفیف ویژه</dt><dd className="font-bold text-danger">{`−${faMoney(price.clubDiscount)}`}</dd></div>
+              )}
+              {price.couponDiscount > 0 && (
+                <div className="flex justify-between"><dt className="text-ink-2">کد تخفیف</dt><dd className="font-bold text-danger">{`−${faMoney(price.couponDiscount)}`}</dd></div>
+              )}
+              {price.totalDiscount === 0 && <div className="flex justify-between"><dt className="text-ink-2">تخفیف</dt><dd className="font-bold text-ink">{faMoney(0)}</dd></div>}
               <div className="flex items-baseline justify-between border-t border-dashed border-line pt-3">
                 <dt className="font-extrabold text-ink">مبلغ قابل پرداخت</dt>
                 <dd className="text-[22px] font-extrabold text-primary">{faMoney(total)}</dd>

@@ -31,6 +31,24 @@ export interface BookingPrice {
   couponDiscount: number;
   totalDiscount: number;
   finalPayable: number;
+  /** Set by the pricing engine (Phase 3); absent on bookings created before it. */
+  couponApplied?: boolean;
+  couponSkippedReason?: 'stacking_disabled' | 'no_effect';
+}
+
+/** `POST /bookings/quote`: the server prices a slot; the client never sends a price. */
+export const BookingQuoteInput = z.object({
+  spaceId: z.string().min(1, 'فضا را انتخاب کنید.'),
+  date: BookingCreateInput.shape.date,
+  start: BookingCreateInput.shape.start,
+  units: BookingCreateInput.shape.units,
+  couponCode: z.string().trim().max(40, 'کد تخفیف حداکثر ۴۰ نویسه است.').optional(),
+});
+export type BookingQuoteInput = z.infer<typeof BookingQuoteInput>;
+export interface BookingQuoteDto {
+  breakdown: BookingPrice;
+  offerId?: string;
+  couponId?: string;
 }
 
 export interface BookingDto {
@@ -58,6 +76,8 @@ export interface AvailabilitySlot {
   end: string;
   price: number;
   state: 'free' | 'booked' | 'past';
+  /** An active discount offer on exactly this slot (single-unit offers). */
+  offer?: { percent: number; finalPrice: number };
 }
 export interface AvailabilityDto {
   date: string;

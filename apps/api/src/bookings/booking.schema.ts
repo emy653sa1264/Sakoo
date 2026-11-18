@@ -9,6 +9,8 @@ class PriceEntry {
   @Prop({ required: true, default: 0 }) couponDiscount: number;
   @Prop({ required: true, default: 0 }) totalDiscount: number;
   @Prop({ required: true }) finalPayable: number;
+  @Prop() couponApplied?: boolean;
+  @Prop({ type: String }) couponSkippedReason?: 'stacking_disabled' | 'no_effect';
 }
 const PriceEntrySchema = SchemaFactory.createForClass(PriceEntry);
 
@@ -29,6 +31,8 @@ export class Booking {
   @Prop({ required: true }) startsAt: Date;
   @Prop({ required: true }) endsAt: Date;
   @Prop({ type: PriceEntrySchema, required: true }) price: BookingPrice;
+  /** The discount offer this booking used (Phase 3); the price breakdown above is what was charged. */
+  @Prop({ type: Types.ObjectId }) offerId?: Types.ObjectId;
   @Prop({ required: true, type: String, default: 'pending' }) status: BookingStatus;
   @Prop({ required: true, type: String, default: 'unpaid' }) paymentStatus: BookingPaymentStatus;
   @Prop({ type: String }) payWith?: 'wallet' | 'gateway';

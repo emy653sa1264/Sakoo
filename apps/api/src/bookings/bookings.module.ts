@@ -4,6 +4,8 @@ import { Booking, BookingSchema, BookingSlot, BookingSlotSchema } from './bookin
 import { Space, SpaceSchema } from '../spaces/space.schema.js';
 import { Payment, PaymentSchema } from '../payments/payment.schema.js';
 import { SlotsService } from './slots.service.js';
+import { SpaceOffer, SpaceOfferSchema } from '../offers/offer.schema.js';
+import { PricingModule } from '../pricing/pricing.module.js';
 import { BookingsService } from './bookings.service.js';
 import { BookingsController } from './bookings.controller.js';
 import { OwnerBookingsController } from './owner-bookings.controller.js';
@@ -22,7 +24,9 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
       { name: BookingSlot.name, schema: BookingSlotSchema },
       { name: Space.name, schema: SpaceSchema },
       { name: Payment.name, schema: PaymentSchema },
+      { name: SpaceOffer.name, schema: SpaceOfferSchema },
     ]),
+    PricingModule,
     WalletModule,
     PaymentsModule,
     SettingsModule,

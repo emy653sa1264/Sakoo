@@ -50,7 +50,7 @@ describe('CheckoutPage', () => {
     open();
     await userEvent.click(await screen.findByRole('button', { name: /پرداخت ۶۰۰٬۰۰۰ تومان/ }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/bookings'));
-    const post = fetch.mock.calls.find(([, i]) => (i as RequestInit | undefined)?.method === 'POST')!;
+    const post = fetch.mock.calls.find(([u, i]) => String(u).endsWith('/bookings') && (i as RequestInit | undefined)?.method === 'POST')!;
     expect(JSON.parse((post[1] as RequestInit).body as string)).toEqual({ spaceId: 's1', date: '2026-12-05', start: '18:00', units: 2, payWith: 'wallet' });
   });
 

@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types, isValidObjectId } from 'mongoose';
 import { BOOKING_HORIZON_DAYS, BOOKING_LEAD_MINUTES, slotKey, type AvailabilityDto, type AvailabilitySlot } from '@seko/shared';
 import { BookingSlot } from './booking.schema.js';
+import { SpaceOffer } from '../offers/offer.schema.js';
 import { Space, type SpaceDocument } from '../spaces/space.schema.js';
 import { AppException } from '../common/errors.js';
 import { addDays, isValidDate, tehranDate, tehranInstant, weekdayOf } from '../training/tehran.js';
@@ -22,6 +23,7 @@ export class SlotsService {
   constructor(
     @InjectModel(BookingSlot.name) private readonly slotRows: Model<BookingSlot>,
     @InjectModel(Space.name) private readonly spaces: Model<Space>,
+    @InjectModel(SpaceOffer.name) private readonly offers: Model<SpaceOffer>,
   ) {}
 
   /** Bookable slots of one date, from the weekly schedule. Hourly: 60-minute slots from each window start; session: one per window. */
@@ -48,15 +50,24 @@ export class SlotsService {
     const taken = new Set((await this.slotRows.find({ spaceId: space._id, date: { $in: dates } }).select({ key: 1 }).lean()).map((r) => r.key));
     const earliest = now.getTime() + BOOKING_LEAD_MINUTES * 60_000;
     const last = addDays(tehranDate(now), BOOKING_HORIZON_DAYS);
+    const liveOffers = await this.offers.find({ spaceId: space._id, date: { $in: dates }, status: 'active', expiresAt: { $gt: now } }).lean();
+    const offerAt = (date: string, s: { start: string; end: string }) => liveOffers.find((o) => o.date === date && o.start === s.start && o.end === s.end);
     return dates.map((date) => ({
       date,
-      slots: (date > last ? [] : this.daySlots(space, date)).map(
-        (s): AvailabilitySlot => ({
-          ...s,
-          state: tehranInstant(date, s.start).getTime() < earliest ? 'past' : taken.has(slotKey(space.id, date, s.start)) ? 'booked' : 'free',
-        }),
-      ),
+      slots: (date > last ? [] : this.daySlots(space, date)).map((s): AvailabilitySlot => {
+        const state = tehranInstant(date, s.start).getTime() < earliest ? 'past' : taken.has(slotKey(space.id, date, s.start)) ? 'booked' : 'free';
+        const offer = state === 'free' ? offerAt(date, s) : undefined;
+        return { ...s, state, ...(offer ? { offer: { percent: offer.discountPercent, finalPrice: offer.finalPrice } } : {}) };
+      }),
     }));
+  }
+
+  /** Throws unless `units` slots from `start` are bookable (inside the schedule and horizon) and currently free. Returns the end time. */
+  async assertFree(space: Bookable & Pick<SpaceDocument, 'id'>, date: string, start: string, units: number, now = new Date()): Promise<string> {
+    const plan = this.plan(space, date, start, units, now);
+    const clash = await this.slotRows.exists({ key: { $in: plan.starts.map((st) => slotKey(space.id, date, st)) } });
+    if (clash) throw new AppException('SLOT_TAKEN', 'این ساعت قبلاً رزرو شده است.', 409);
+    return toHHmm(plan.end);
   }
 
   /**
@@ -71,6 +82,25 @@ export class SlotsService {
     bookingId: Types.ObjectId,
     now = new Date(),
   ): Promise<{ end: string; durationMinutes: number }> {
+    const { starts, end } = this.plan(space, date, start, units, now);
+    const s = toMin(start);
+    const inserted: string[] = [];
+    try {
+      for (const st of starts) {
+        const key = slotKey(space.id, date, st);
+        await this.slotRows.create({ key, bookingId, spaceId: space._id, date, start: st });
+        inserted.push(key);
+      }
+    } catch (e) {
+      if (inserted.length) await this.slotRows.deleteMany({ key: { $in: inserted }, bookingId });
+      if (isDuplicate(e)) throw new AppException('SLOT_TAKEN', 'این ساعت قبلاً رزرو شده است.', 409);
+      throw e;
+    }
+    return { end: toHHmm(end), durationMinutes: end - s };
+  }
+
+  /** Validates date, horizon, lead time and schedule; returns the slot starts and the end minute. */
+  private plan(space: Bookable, date: string, start: string, units: number, now: Date): { starts: string[]; end: number } {
     if (!isValidDate(date)) throw new AppException('INVALID_DATE', 'تاریخ معتبر نیست.', 400);
     const today = tehranDate(now);
     if (date < today) throw new AppException('BOOKING_IN_PAST', 'این زمان گذشته است.', 400);
@@ -96,20 +126,7 @@ export class SlotsService {
       if (!w) throw outside();
       starts = Array.from({ length: units }, (_, i) => toHHmm(s + i * SLOT_MINUTES));
     }
-
-    const inserted: string[] = [];
-    try {
-      for (const st of starts) {
-        const key = slotKey(space.id, date, st);
-        await this.slotRows.create({ key, bookingId, spaceId: space._id, date, start: st });
-        inserted.push(key);
-      }
-    } catch (e) {
-      if (inserted.length) await this.slotRows.deleteMany({ key: { $in: inserted }, bookingId });
-      if (isDuplicate(e)) throw new AppException('SLOT_TAKEN', 'این ساعت قبلاً رزرو شده است.', 409);
-      throw e;
-    }
-    return { end: toHHmm(end), durationMinutes: end - s };
+    return { starts, end };
   }
 
   async release(bookingId: Types.ObjectId | string) {

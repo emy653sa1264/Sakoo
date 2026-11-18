@@ -5,6 +5,7 @@ import { NotificationType, WalletEntryKind, normalizePersianText } from '@seko/s
 import type { BookingCreateInput, BookingDto, BookingStatus } from '@seko/shared';
 import { Booking, type BookingDocument } from './booking.schema.js';
 import { SlotsService } from './slots.service.js';
+import { PricingService } from '../pricing/pricing.service.js';
 import { Space, type SpaceDocument } from '../spaces/space.schema.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { PaymentsService } from '../payments/payments.service.js';
@@ -35,6 +36,7 @@ export class BookingsService {
     @InjectModel(Space.name) private readonly spaces: Model<Space>,
     @InjectModel(Payment.name) private readonly paymentRows: Model<Payment>,
     private readonly slots: SlotsService,
+    private readonly pricing: PricingService,
     private readonly wallet: WalletService,
     private readonly payments: PaymentsService,
     private readonly settings: SettingsService,
@@ -62,6 +64,8 @@ export class BookingsService {
         couponDiscount: b.price.couponDiscount,
         totalDiscount: b.price.totalDiscount,
         finalPayable: b.price.finalPayable,
+        ...(b.price.couponApplied != null ? { couponApplied: b.price.couponApplied } : {}),
+        ...(b.price.couponSkippedReason ? { couponSkippedReason: b.price.couponSkippedReason } : {}),
       },
       status: b.status,
       paymentStatus: b.paymentStatus,
@@ -93,8 +97,19 @@ export class BookingsService {
       slot = await this.slots.reserve(space, input.date, input.start, units, id, now);
     }
 
-    const total = space.basePrice * units;
     const { holdMinutes } = (await this.settings.get()).spaces;
+    let quote: Awaited<ReturnType<PricingService['quote']>>;
+    try {
+      // The price is always the server's: the client sends no amount, and any extra field is ignored.
+      quote = await this.pricing.quote({ spaceId: input.spaceId, date: input.date, start: input.start, units }, user, now);
+      if (quote.offerId && !(await this.pricing.claimOffer(quote.offerId, now))) {
+        throw new AppException('PRICE_CHANGED', 'پیشنهاد تخفیفی این ساعت دیگر در دسترس نیست. دوباره تلاش کنید.', 409);
+      }
+    } catch (e) {
+      await this.slots.release(id);
+      throw e;
+    }
+    const { offerId } = quote;
     let booking: BookingDocument;
     try {
       booking = await this.bookings.create({
@@ -111,7 +126,8 @@ export class BookingsService {
         durationMinutes: slot.durationMinutes,
         startsAt: tehranInstant(input.date, input.start),
         endsAt: tehranInstant(input.date, slot.end),
-        price: { originalPrice: total, clubDiscount: 0, couponDiscount: 0, totalDiscount: 0, finalPayable: total },
+        price: quote.breakdown,
+        ...(offerId ? { offerId: new Types.ObjectId(offerId) } : {}),
         status: 'pending',
         paymentStatus: 'unpaid',
         payWith: input.payWith,
@@ -119,6 +135,7 @@ export class BookingsService {
       });
     } catch (e) {
       await this.slots.release(id);
+      if (offerId) await this.pricing.restoreOffer(offerId, now);
       throw e;
     }
 
@@ -129,6 +146,7 @@ export class BookingsService {
       // Placing + paying is one step for the customer: a failed first payment leaves no hold behind.
       await this.slots.release(id);
       await this.bookings.deleteOne({ _id: id, paymentStatus: 'unpaid' });
+      if (offerId) await this.pricing.restoreOffer(offerId, now);
       throw e;
     }
   }
@@ -267,6 +285,7 @@ export class BookingsService {
     const moved = await this.bookings.findOneAndUpdate(filter, { $set: set, $unset: { holdExpiresAt: '' } }, { returnDocument: 'after' });
     if (!moved) return null;
     await this.slots.release(moved._id);
+    if (moved.offerId && moved.paymentStatus !== 'paid') await this.pricing.restoreOffer(moved.offerId, now);
 
     let result = moved;
     if (moved.paymentStatus === 'paid') {
@@ -429,6 +448,7 @@ export class BookingsService {
       );
       if (!moved) continue;
       await this.slots.release(b._id);
+      if (b.offerId) await this.pricing.restoreOffer(b.offerId, now);
       n++;
     }
     return n;

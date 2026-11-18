@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { BookingCancelInput, BookingCreateInput, BookingPayInput, BookingStatus } from '@seko/shared';
+import { BookingCancelInput, BookingCreateInput, BookingPayInput, BookingQuoteInput, BookingStatus } from '@seko/shared';
+import { PricingService } from '../pricing/pricing.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
@@ -16,11 +17,21 @@ const MineQuery = z.object({
 /** Customer side: any signed-in user except the super admin books, pays and cancels their own bookings. */
 @Controller('bookings')
 export class BookingsController {
-  constructor(private readonly bookings: BookingsService) {}
+  constructor(
+    private readonly bookings: BookingsService,
+    private readonly pricing: PricingService,
+  ) {}
 
   @Post()
   create(@CurrentUser() user: UserDocument, @Body() body: unknown) {
     return this.bookings.create(user, parse(BookingCreateInput, body));
+  }
+
+  /** Prices a slot (offer and optional coupon) without reserving anything. */
+  @Post('quote')
+  quote(@CurrentUser() user: UserDocument, @Body() body: unknown) {
+    this.bookings.assertCustomer(user);
+    return this.pricing.quote(parse(BookingQuoteInput, body), user);
   }
 
   @Get('mine')
