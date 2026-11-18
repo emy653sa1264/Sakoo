@@ -5,6 +5,7 @@ import { Space, SpaceSchema } from '../spaces/space.schema.js';
 import { Payment, PaymentSchema } from '../payments/payment.schema.js';
 import { SlotsService } from './slots.service.js';
 import { SpaceOffer, SpaceOfferSchema } from '../offers/offer.schema.js';
+import { CouponsModule } from '../coupons/coupons.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
 import { BookingsService } from './bookings.service.js';
 import { BookingsController } from './bookings.controller.js';
@@ -27,6 +28,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
       { name: SpaceOffer.name, schema: SpaceOfferSchema },
     ]),
     PricingModule,
+    CouponsModule,
     WalletModule,
     PaymentsModule,
     SettingsModule,

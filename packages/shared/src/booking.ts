@@ -15,6 +15,7 @@ export const BookingCreateInput = z.object({
   start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'ساعت را به شکل HH:mm وارد کنید.'),
   units: z.number().int('تعداد ساعت باید عدد صحیح باشد.').min(1, 'حداقل یک ساعت.').max(MAX_BOOKING_UNITS, 'حداکثر ۴ ساعت پیوسته.').default(1),
   payWith: z.enum(['wallet', 'gateway'], { message: 'روش پرداخت معتبر نیست.' }),
+  couponCode: z.string().trim().max(40, 'کد تخفیف حداکثر ۴۰ نویسه است.').optional(),
 });
 export type BookingCreateInput = z.infer<typeof BookingCreateInput>;
 
