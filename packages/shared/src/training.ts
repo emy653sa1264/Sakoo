@@ -34,6 +34,11 @@ export const NotificationType = {
   CoachInvitedStudent: 'coach_invited_student',
   CoachInviteAccepted: 'coach_invite_accepted',
   SpaceStatusChanged: 'space_status_changed',
+  BookingCreated: 'booking_created',
+  BookingConfirmed: 'booking_confirmed',
+  BookingRejected: 'booking_rejected',
+  BookingCancelled: 'booking_cancelled',
+  BookingCompleted: 'booking_completed',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 

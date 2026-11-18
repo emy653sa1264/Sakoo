@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
+import { BookingPanel } from './BookingPanel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StoredImage } from '@/features/commerce/ui';
 import { DAY_NAMES, fetchSpace, fileIdOf, PRICING_LABEL, spaceKeys } from '@/features/spaces/api';
@@ -92,14 +93,11 @@ export default function SpaceDetailPage() {
             </ul>
           </section>
 
-          <div className="mt-6 rounded-card bg-primary-50 p-4">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm text-ink-2">قیمت پایه / {PRICING_LABEL[s.pricingType]}</span>
-              <span className="text-[22px] font-extrabold text-primary">{faMoney(s.basePrice)}</span>
-            </div>
-            <Button type="button" size="lg" className="mt-3 w-full" disabled>رزرو</Button>
-            <p className="mt-2 text-center text-[13px] text-ink-2">به‌زودی</p>
+          <div className="mt-6 flex items-baseline justify-between gap-3 rounded-card bg-primary-50 p-4">
+            <span className="text-sm text-ink-2">قیمت پایه / {PRICING_LABEL[s.pricingType]}</span>
+            <span className="text-[22px] font-extrabold text-primary">{faMoney(s.basePrice)}</span>
           </div>
+          <BookingPanel space={s} />
         </div>
       </div>
     </div>
