@@ -28,6 +28,7 @@ import {
   User,
   UserCog,
   Users,
+  PieChart,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -151,6 +152,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/reports', label: 'گزارش‌ها', icon: TrendingUp },
     { to: '/admin/withdrawals', label: 'برداشت‌ها و کیف پول‌ها', icon: Wallet, badgeKey: 'pendingWithdrawals' },
     { to: '/admin/wallet', label: 'کیف پول من', icon: Wallet },
+    { to: '/admin/revenue-shares', label: 'سهم‌بری از خرید', icon: PieChart },
   ],
 };
 

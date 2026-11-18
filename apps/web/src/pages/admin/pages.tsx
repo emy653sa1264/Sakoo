@@ -16,6 +16,7 @@ const UsersPage = lazy(() => import('./users/UsersPage'));
 const UserDetailPage = lazy(() => import('./users/UserDetailPage'));
 const ReportsPage = lazy(() => import('./reports/ReportsPage'));
 const SettingsPage = lazy(() => import('./settings/SettingsPage'));
+const RevenueSharesPage = lazy(() => import('./settings/RevenueSharesPage'));
 const MyWalletPage = lazy(() => import('@/pages/wallet/WalletPage'));
 
 /** Admin pages keyed by path under /admin (every admin nav item now has a real page). */
@@ -37,6 +38,7 @@ export const ADMIN_PAGES: Record<string, ReactNode> = {
   'users/:id': <UserDetailPage />,
   reports: <ReportsPage />,
   settings: <SettingsPage />,
+  'revenue-shares': <RevenueSharesPage />,
   // The admin's own wallet (monitoring everyone else's lives under «برداشت‌ها»; balances are never editable).
   wallet: <MyWalletPage />,
 };

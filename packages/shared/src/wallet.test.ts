@@ -1,4 +1,24 @@
-import { isValidSheba, shebaSchema, tomanSchema, slugSchema, WalletEntryKind, OrderStatus, PaymentPurpose } from './index';
+import { isValidSheba, shebaSchema, tomanSchema, slugSchema, WalletEntryKind, OrderStatus, PaymentPurpose, percentTotal, revenueBeneficiaryInput } from './index';
+
+describe('revenue shares', () => {
+  const on = (mode: 'percent' | 'fixed', value: number) => ({ enabled: true, mode, value });
+  it('sums only enabled, active percent rules', () => {
+    const bens = [
+      { active: true, rules: { shop_order: on('percent', 20) } },
+      { active: false, rules: { shop_order: on('percent', 50) } },
+      { active: true, rules: { shop_order: on('fixed', 5_000), club_fee: on('percent', 5) } },
+    ];
+    expect(percentTotal('shop_order', { shop_order: on('percent', 10) }, bens)).toBe(30);
+    expect(percentTotal('club_fee', undefined, bens)).toBe(5);
+  });
+  it('validates a beneficiary and normalises the mobile', () => {
+    const ok = revenueBeneficiaryInput.parse({ name: 'مالک', kind: 'business_owner', mobile: '۰۹۱۲۱۲۳۴۵۶۷', active: true, rules: { club_fee: on('fixed', 1000) } });
+    expect(ok.mobile).toBe('09121234567');
+    expect(revenueBeneficiaryInput.safeParse({ name: 'x', kind: 'other', mobile: '123', active: true, rules: {} }).success).toBe(false);
+    expect(revenueBeneficiaryInput.safeParse({ name: 'مالک', kind: 'other', mobile: '09121234567', active: true, rules: { club_fee: on('percent', 101) } }).success).toBe(false);
+    expect(WalletEntryKind.RevenueShare).toBe('revenue_share');
+  });
+});
 
 describe('sheba', () => {
   it('accepts checksum-valid IR numbers in any digit script and spacing', () => {

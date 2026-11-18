@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Global, Injectable, Module, Patch } from '@nestjs/common';
-import { InjectModel, MongooseModule, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import { InjectConnection, InjectModel, MongooseModule, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import type { Connection, Model } from 'mongoose';
 import { z } from 'zod';
 import { ApplicantRoles, type ApplicantRole, CoachShareKinds, type CoachShareKind, type CoachShareRule, WALLET_LIMITS, toAsciiDigits } from '@seko/shared';
 import { Roles } from '../auth/roles.decorator.js';
 import { parse } from '../common/zod.js';
+import { assertPercentRoom } from '../coach-share/revenue-share.rules.js';
 import { TUITION_DUE_DAY } from '../tuition/tuition.schema.js';
 
 /** Platform-wide values the super admin can change (one document, key `platform`). */
@@ -89,7 +90,10 @@ export const SettingsPatch = z
 
 @Injectable()
 export class SettingsService {
-  constructor(@InjectModel(Setting.name) private readonly settings: Model<Setting>) {}
+  constructor(
+    @InjectModel(Setting.name) private readonly settings: Model<Setting>,
+    @InjectConnection() private readonly connection: Connection,
+  ) {}
 
   async get(): Promise<PlatformSettings & { updatedAt?: Date }> {
     const doc = await this.settings.findOne({ key: 'platform' }).lean();
@@ -104,6 +108,12 @@ export class SettingsService {
   }
 
   async update(patch: z.infer<typeof SettingsPatch>) {
+    if (patch.coachShare) {
+      // The coach's percent plus every active beneficiary's percent must fit within 100% of the purchase.
+      const merged = { ...(await this.get()).coachShare, ...patch.coachShare };
+      const bens = await this.connection.collection('revenue_beneficiaries').find({}).toArray();
+      assertPercentRoom(merged, bens as unknown as { active: boolean; rules?: Record<string, CoachShareRule> }[]);
+    }
     const $set: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(patch)) {
       if (k === 'registrationOpen') {

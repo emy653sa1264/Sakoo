@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { toAsciiDigits } from './normalize';
+import { normalizeMobile, toAsciiDigits } from './normalize';
 
 /** Compact upper-case Sheba: `IR` + 24 digits. */
 export function normalizeSheba(input: string): string {
@@ -51,6 +51,8 @@ export const WalletEntryKind = {
   Adjustment: 'adjustment',
   /** A coach's share of a purchase made by one of their students (or a parent of one), per the admin's rules. */
   CoachShare: 'coach_share',
+  /** A share of a purchase credited to an admin-defined beneficiary (the business owner or another party). */
+  RevenueShare: 'revenue_share',
 } as const;
 export type WalletEntryKind = (typeof WalletEntryKind)[keyof typeof WalletEntryKind];
 
@@ -67,6 +69,7 @@ export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
   refund: 'بازگشت وجه پرداخت',
   adjustment: 'اصلاح موجودی',
   coach_share: 'سهم مربی از خرید',
+  revenue_share: 'سهم‌بری از خرید',
 };
 
 export const WithdrawalStatus = { Pending: 'pending', Approved: 'approved', Rejected: 'rejected' } as const;
@@ -133,3 +136,41 @@ export interface CoachShareRule {
   /** Whole percent (1-100) or Toman. */
   value: number;
 }
+
+/** Non-coach parties who can earn a share of purchases; each is a record the admin manages. */
+export const RevenueBeneficiaryKinds = ['business_owner', 'other'] as const;
+export type RevenueBeneficiaryKind = (typeof RevenueBeneficiaryKinds)[number];
+export const RevenueBeneficiaryKindLabels: Record<RevenueBeneficiaryKind, string> = { business_owner: 'صاحب کسب‌وکار', other: 'شخص یا سازمان دیگر' };
+
+export const shareRuleSchema = z
+  .object({
+    enabled: z.boolean(),
+    mode: z.enum(['percent', 'fixed']),
+    value: z.number().int('مقدار سهم باید عدد صحیح باشد.').min(1, 'مقدار سهم باید بیشتر از صفر باشد.').max(100_000_000, 'مقدار سهم بیش از حد بزرگ است.'),
+  })
+  .strict()
+  .superRefine((r, ctx) => {
+    if (r.mode === 'percent' && r.value > 100) ctx.addIssue({ code: 'custom', path: ['value'], message: 'سهم درصدی حداکثر ۱۰۰٪ است.' });
+  });
+
+/** Admin input for one beneficiary; `mobile` identifies the user whose wallet is credited. */
+export const revenueBeneficiaryInput = z
+  .object({
+    name: z.string().trim().min(2, 'نام را وارد کنید.').max(80),
+    kind: z.enum(RevenueBeneficiaryKinds),
+    mobile: z.string().transform((v) => normalizeMobile(v) ?? '').refine((v) => v !== '', 'شمارهٔ موبایل معتبر نیست.'),
+    active: z.boolean(),
+    rules: z.object({ shop_order: shareRuleSchema, club_fee: shareRuleSchema }).partial().strict(),
+  })
+  .strict();
+export type RevenueBeneficiaryInput = z.infer<typeof revenueBeneficiaryInput>;
+
+type Rules = Partial<Record<CoachShareKind, CoachShareRule>>;
+
+/** Sum of the percent shares enabled for `kind`: the coach rule plus every active beneficiary. Must stay <= 100. */
+export function percentTotal(kind: CoachShareKind, coach: Rules | undefined, beneficiaries: { active: boolean; rules?: Rules }[]): number {
+  const pct = (r?: CoachShareRule) => (r?.enabled && r.mode === 'percent' ? r.value : 0);
+  return pct(coach?.[kind]) + beneficiaries.reduce((n, b) => n + (b.active ? pct(b.rules?.[kind]) : 0), 0);
+}
+
+export const PERCENT_TOTAL_ERROR = 'مجموع سهم‌های درصدی (مربی و سایر ذی‌نفعان) برای یک نوع خرید نمی‌تواند از ۱۰۰٪ بیشتر شود.';

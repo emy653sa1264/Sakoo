@@ -1,4 +1,4 @@
-import { toAsciiDigits, type ApplicantRole, type CoachShareKind, type CoachShareRule, type RegistrationStatus, type Role, type WalletEntryKind } from '@seko/shared';
+import { toAsciiDigits, type ApplicantRole, type CoachShareKind, type CoachShareRule, type RevenueBeneficiaryKind,type RegistrationStatus, type Role, type WalletEntryKind } from '@seko/shared';
 import { api } from '@/lib/api';
 
 /* ---------- users ---------- */
@@ -123,3 +123,26 @@ export type SettingsPatch = Partial<Omit<PlatformSettings, 'updatedAt' | 'regist
 
 export const fetchSettings = () => api<PlatformSettings>('/admin/settings');
 export const saveSettings = (body: SettingsPatch) => api<PlatformSettings>('/admin/settings', { method: 'PATCH', body });
+
+/* ---------- revenue-share beneficiaries ---------- */
+
+export interface RevenueBeneficiary {
+  id: string;
+  name: string;
+  kind: RevenueBeneficiaryKind;
+  active: boolean;
+  rules: Partial<Record<CoachShareKind, CoachShareRule>>;
+  userId: string;
+  user?: { mobile: string; name?: string };
+  /** The beneficiary wallet's balance (read-only for the admin). */
+  balance: number;
+}
+
+export type RevenueBeneficiaryBody = Omit<RevenueBeneficiary, 'id' | 'userId' | 'user' | 'balance'> & { mobile: string };
+
+export const revenueShareKeys = { list: () => ['admin', 'revenue-shares'] as const };
+
+export const fetchRevenueShares = () => api<{ items: RevenueBeneficiary[] }>('/admin/revenue-shares');
+export const createRevenueShare = (body: RevenueBeneficiaryBody) => api<RevenueBeneficiary>('/admin/revenue-shares', { method: 'POST', body });
+export const updateRevenueShare = (id: string, body: RevenueBeneficiaryBody) => api<RevenueBeneficiary>(`/admin/revenue-shares/${id}`, { method: 'PATCH', body });
+export const deleteRevenueShare = (id: string) => api<{ ok: true }>(`/admin/revenue-shares/${id}`, { method: 'DELETE' });

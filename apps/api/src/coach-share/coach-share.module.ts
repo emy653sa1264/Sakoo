@@ -1,9 +1,12 @@
 import { Injectable, Logger, Module } from '@nestjs/common';
-import { InjectConnection } from '@nestjs/mongoose';
+import { InjectConnection, InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { OnEvent } from '@nestjs/event-emitter';
-import { type Connection, Types } from 'mongoose';
+import { type Connection, type Model, Types } from 'mongoose';
 import { type CoachShareKind, type CoachShareRule, toPersianDigits } from '@seko/shared';
 import { SettingsService } from '../settings/settings.module.js';
+import { UsersModule } from '../users/users.module.js';
+import { RevenueBeneficiary, RevenueBeneficiarySchema } from './revenue-beneficiary.schema.js';
+import { RevenueShareController } from './revenue-share.controller.js';
 import { WalletModule } from '../wallet/wallet.module.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { DomainEvents, type OrderStatusChangedEvent } from '../notifications/domain-events.js';
@@ -41,6 +44,15 @@ export function splitEqually(total: number, n: number): number[] {
   return Array.from({ length: n }, (_, i) => base + (i < extra ? 1 : 0));
 }
 
+/**
+ * Scales raw shares down proportionally (flooring) when together they would exceed `base`, so one purchase never pays out
+ * more than it earned. Shares that already fit are returned untouched.
+ */
+export function allocate(base: number, entries: { key: string; raw: number }[]): Record<string, number> {
+  const total = entries.reduce((n, e) => n + e.raw, 0);
+  return Object.fromEntries(entries.map((e) => [e.key, total > base ? Math.floor((e.raw * base) / total) : e.raw]));
+}
+
 export interface PurchaseInfo {
   kind: CoachShareKind;
   /** The user who paid (a student, or a parent paying for a child). */
@@ -53,7 +65,7 @@ export interface PurchaseInfo {
 }
 
 /**
- * Coach revenue share. When a student (or a parent of one) completes a purchase, the buyer's active coaches are credited
+ * Revenue shares. When a student (or a parent of one) completes a purchase, the buyer's active coaches are credited
  * the share the admin configured for that kind of purchase. Every credit is a ledger entry (`coach_share`) naming the
  * reason, the purchase, its amount and the share, and is idempotent per purchase × coach. Funded by the platform.
  */
@@ -65,6 +77,7 @@ export class CoachShareService {
     private readonly settings: SettingsService,
     private readonly wallet: WalletService,
     @InjectConnection() private readonly connection: Connection,
+    @InjectModel(RevenueBeneficiary.name) private readonly model: Model<RevenueBeneficiary>,
   ) {}
 
   private col(name: string) {
@@ -79,13 +92,10 @@ export class CoachShareService {
     return self ? [payerId, ...ids] : ids;
   }
 
-  /** Credits the buyer's coaches; returns how many coaches were credited. */
-  async onPurchase(p: PurchaseInfo): Promise<number> {
-    const rule = (await this.settings.get()).coachShare[p.kind];
-    const total = rule ? shareOf(rule, p.amount) : 0;
-    if (!total) return 0;
-    const students = await this.studentsOf(p.payerId);
-    if (!students.length) return 0;
+  /** The buyer's coaches who qualify for a share (established link, approved coach, not the payer). */
+  private async eligibleCoaches(payerId: Types.ObjectId): Promise<Types.ObjectId[]> {
+    const students = await this.studentsOf(payerId);
+    if (!students.length) return [];
     // Only established links earn a share (a student cannot link a throw-away coach and buy at once).
     const olderThan = new Date(Date.now() - MIN_LINK_AGE_DAYS * 86_400_000);
     const links = await this.col('coach_links')
@@ -97,26 +107,63 @@ export class CoachShareService {
       })
       .sort({ createdAt: 1, _id: 1 })
       .toArray();
-    const linked = [...new Map(links.map((l) => [String(l.coachId), l.coachId as Types.ObjectId])).values()].filter((c) => !c.equals(p.payerId));
-    if (!linked.length) return 0;
+    const linked = [...new Map(links.map((l) => [String(l.coachId), l.coachId as Types.ObjectId])).values()].filter((c) => !c.equals(payerId));
+    if (!linked.length) return [];
     const approved = await this.col('users')
       .find({ _id: { $in: linked }, roles: { $elemMatch: { role: 'coach', status: 'approved' } } }, { projection: { _id: 1 } })
       .toArray();
     const ok = new Set(approved.map((u) => String(u._id)));
-    const coachIds = linked.filter((c) => ok.has(String(c)));
-    if (!coachIds.length) return 0;
-    const parts = splitEqually(total, coachIds.length);
+    return linked.filter((c) => ok.has(String(c)));
+  }
+
+  /**
+   * Credits the buyer's coaches and every active revenue beneficiary; returns how many coaches were credited.
+   * The shares of one purchase never add up to more than `amount`: if the rules would, all are scaled down proportionally.
+   */
+  async onPurchase(p: PurchaseInfo): Promise<number> {
+    const settings = await this.settings.get();
+    const coachRule = settings.coachShare[p.kind];
+    const coachRaw = coachRule ? shareOf(coachRule, p.amount) : 0;
+    const coachIds = coachRaw ? await this.eligibleCoaches(p.payerId) : [];
+    const bens = (await this.model.find({ active: true }).sort({ createdAt: 1, _id: 1 }).lean())
+      .map((b) => ({ b, raw: b.rules?.[p.kind] ? shareOf(b.rules[p.kind]!, p.amount) : 0 }))
+      .filter((x) => x.raw > 0);
+    if (!coachIds.length && !bens.length) return 0;
+
+    const alloc = allocate(p.amount, [
+      ...(coachIds.length ? [{ key: 'coach', raw: coachRaw }] : []),
+      ...bens.map((x) => ({ key: String(x.b._id), raw: x.raw })),
+    ]);
+
     let paid = 0;
-    for (const [i, coachId] of coachIds.entries()) {
-      const amount = parts[i]!;
+    if (coachIds.length) {
+      const parts = splitEqually(alloc.coach ?? 0, coachIds.length);
+      for (const [i, coachId] of coachIds.entries()) {
+        const amount = parts[i]!;
+        if (!amount) continue;
+        await this.wallet.credit(coachId, amount, {
+          kind: 'coach_share',
+          description: `سهم مربی از «${p.title}» — مبلغ خرید ${faToman(p.amount)}، سهم شما ${faToman(amount)}`,
+          idempotencyKey: `coach-share:${p.kind}:${p.refId}:${String(coachId)}`,
+          ref: { type: p.refType, id: p.refId },
+        });
+        paid++;
+      }
+    }
+    for (const { b } of bens) {
+      const amount = alloc[String(b._id)] ?? 0;
       if (!amount) continue;
-      await this.wallet.credit(coachId, amount, {
-        kind: 'coach_share',
-        description: `سهم مربی از «${p.title}» — مبلغ خرید ${faToman(p.amount)}، سهم شما ${faToman(amount)}`,
-        idempotencyKey: `coach-share:${p.kind}:${p.refId}:${String(coachId)}`,
-        ref: { type: p.refType, id: p.refId },
-      });
-      paid++;
+      try {
+        await this.wallet.credit(b.userId, amount, {
+          kind: 'revenue_share',
+          description: `سهم‌بری «${b.name}» از «${p.title}» — مبلغ خرید ${faToman(p.amount)}، سهم شما ${faToman(amount)}`,
+          idempotencyKey: `revenue-share:${p.kind}:${p.refId}:${String(b._id)}`,
+          ref: { type: p.refType, id: p.refId },
+        });
+      } catch (e) {
+        // One beneficiary's failure must not block the others.
+        this.log.error(`revenue share (${b.name}, ${p.refId}) failed: ${e}`);
+      }
     }
     return paid;
   }
@@ -168,5 +215,10 @@ export class CoachShareService {
   }
 }
 
-@Module({ imports: [WalletModule], providers: [CoachShareService], exports: [CoachShareService] })
+@Module({
+  imports: [MongooseModule.forFeature([{ name: RevenueBeneficiary.name, schema: RevenueBeneficiarySchema }]), WalletModule, UsersModule],
+  providers: [CoachShareService],
+  controllers: [RevenueShareController],
+  exports: [CoachShareService],
+})
 export class CoachShareModule {}
