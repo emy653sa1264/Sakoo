@@ -8,3 +8,4 @@ export * from './wallet';
 export * from './spaces';
 export * from './space-input';
 export * from './pricing';
+export * from './offer-input';
