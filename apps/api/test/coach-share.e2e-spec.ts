@@ -3,7 +3,7 @@ import { createTestApp, TestApp } from './test-app.js';
 import { makeCoach, makeStudent, makeParent, auth } from './training-helpers.js';
 import { adminLogin } from './helpers.js';
 import { WalletService } from '../src/wallet/wallet.service.js';
-import { CoachShareService, shareOf, splitEqually } from '../src/coach-share/coach-share.module.js';
+import { CoachShareService, platformKept, shareOf, splitEqually } from '../src/coach-share/coach-share.module.js';
 
 describe('coach revenue share', () => {
   let t: TestApp;
@@ -23,6 +23,13 @@ describe('coach revenue share', () => {
     expect(shareOf({ enabled: true, mode: 'fixed', value: 5_000 }, 3_000)).toBe(3_000);
     expect(shareOf({ enabled: false, mode: 'percent', value: 10 }, 1_000)).toBe(0);
     expect(splitEqually(10, 3)).toEqual([4, 3, 3]);
+    expect(
+      platformKept([
+        { subtotal: 1_000, status: 'delivered' }, // SEKO's own part: all of it
+        { subtotal: 2_000, status: 'delivered', sellerId: 's', payout: 1_800 }, // seller part: only the 200 commission
+        { subtotal: 5_000, status: 'cancelled' }, // refunded: nothing
+      ]),
+    ).toBe(1_200);
   });
 
   it('validates and saves rules (super-admin only), disabled by default', async () => {
@@ -41,10 +48,11 @@ describe('coach revenue share', () => {
     const c2 = await makeCoach(t, '09121600002', '5318', 'مهدی', 'کریمی');
     const sara = await makeStudent(t, '09121600011', c1.id);
     await t.mongo.collection('coach_links').insertOne({
-      studentId: new Types.ObjectId(sara.id), coachId: new Types.ObjectId(c2.id), status: 'active', source: 'student', createdAt: new Date(),
+      studentId: new Types.ObjectId(sara.id), coachId: new Types.ObjectId(c2.id), status: 'active', source: 'student', createdAt: new Date(Date.now() - 8 * 86_400_000),
     });
     const parent = await makeParent(t, '09121600021');
     await t.mongo.collection('parent_links').insertOne({ parentId: new Types.ObjectId(parent.id), studentId: new Types.ObjectId(sara.id), createdAt: new Date() });
+    await t.mongo.collection('coach_links').updateMany({}, { $set: { createdAt: new Date(Date.now() - 8 * 86_400_000) } });
     const svc = t.app.get(CoachShareService);
     const purchase = (payerId: string, refId: string) =>
       svc.onPurchase({ kind: 'shop_order', payerId: new Types.ObjectId(payerId), refId, refType: 'order', title: 'سفارش ۱۰۰۱ فروشگاه', amount: 1_000_010 });
@@ -64,6 +72,9 @@ describe('coach revenue share', () => {
     // a parent's purchase pays their child's coaches too
     expect(await purchase(parent.id, 'o2')).toBe(2);
     expect(await t.app.get(WalletService).balance(c2.id)).toBe(100_000);
+    // a fresh link (< 7 days) earns nothing yet
+    const fresh = await makeStudent(t, '09121600041', c1.id);
+    expect(await purchase(fresh.id, 'o4')).toBe(0);
     // a buyer with no coaches pays nobody
     const loner = await makeStudent(t, '09121600031', c1.id);
     await t.mongo.collection('coach_links').deleteMany({ studentId: new Types.ObjectId(loner.id) });

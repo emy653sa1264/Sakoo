@@ -9,6 +9,9 @@ import { WalletService } from '../wallet/wallet.service.js';
 import { DomainEvents, type OrderStatusChangedEvent } from '../notifications/domain-events.js';
 import { ClubEvents, type ClubMembershipStatusChangedEvent } from '../pro-clubs/membership.schema.js';
 
+/** A coach–student link must be this old before purchases pay the coach a share. */
+export const MIN_LINK_AGE_DAYS = 7;
+
 const faToman = (n: number) => `${toPersianDigits(n.toLocaleString('en-US')).replace(/,/g, '٬')} تومان`;
 
 /** The share (Toman) a rule yields on `amount`: floor of the percent, or the fixed amount; never more than the purchase. */
@@ -16,6 +19,19 @@ export function shareOf(rule: CoachShareRule, amount: number): number {
   if (!rule.enabled || amount <= 0) return 0;
   const raw = rule.mode === 'percent' ? Math.floor((amount * rule.value) / 100) : rule.value;
   return Math.min(raw, amount);
+}
+
+/**
+ * What SEKO actually keeps of an order: the subtotal of its own delivered parts plus the commission on delivered seller parts
+ * (subtotal minus the seller's payout). Cancelled or refunded parts and the sellers' own money never fund a coach share.
+ */
+export function platformKept(parts: { subtotal: number; status: string; sellerId?: unknown; payout?: number }[] | undefined): number {
+  let kept = 0;
+  for (const part of parts ?? []) {
+    if (part.status !== 'delivered') continue;
+    kept += part.sellerId ? Math.max(0, part.subtotal - (part.payout ?? part.subtotal)) : part.subtotal;
+  }
+  return kept;
 }
 
 /** Splits `total` equally between `n` people; the remainder goes to the first ones, one Toman each. */
@@ -70,8 +86,19 @@ export class CoachShareService {
     if (!total) return 0;
     const students = await this.studentsOf(p.payerId);
     if (!students.length) return 0;
-    const links = await this.col('coach_links').find({ studentId: { $in: students }, status: 'active' }).sort({ createdAt: 1, _id: 1 }).toArray();
-    const coachIds = [...new Map(links.map((l) => [String(l.coachId), l.coachId as Types.ObjectId])).values()].filter((c) => !c.equals(p.payerId));
+    // Only established links earn a share (a student cannot link a throw-away coach and buy at once).
+    const olderThan = new Date(Date.now() - MIN_LINK_AGE_DAYS * 86_400_000);
+    const links = await this.col('coach_links')
+      .find({ studentId: { $in: students }, status: 'active', createdAt: { $lte: olderThan } })
+      .sort({ createdAt: 1, _id: 1 })
+      .toArray();
+    const linked = [...new Map(links.map((l) => [String(l.coachId), l.coachId as Types.ObjectId])).values()].filter((c) => !c.equals(p.payerId));
+    if (!linked.length) return 0;
+    const approved = await this.col('users')
+      .find({ _id: { $in: linked }, roles: { $elemMatch: { role: 'coach', status: 'approved' } } }, { projection: { _id: 1 } })
+      .toArray();
+    const ok = new Set(approved.map((u) => String(u._id)));
+    const coachIds = linked.filter((c) => ok.has(String(c)));
     if (!coachIds.length) return 0;
     const parts = splitEqually(total, coachIds.length);
     let paid = 0;
@@ -110,7 +137,7 @@ export class CoachShareService {
         refId: e.orderId,
         refType: 'order',
         title: `سفارش ${e.number} فروشگاه`,
-        amount: order.total as number,
+        amount: platformKept(order.parts as { subtotal: number; status: string; sellerId?: unknown; payout?: number }[] | undefined),
       });
     });
   }
