@@ -91,6 +91,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/coach/progress', label: 'گزارش پیشرفت', icon: TrendingUp },
     { to: '/coach/spaces', label: 'فضاهای تمرینی', icon: Warehouse },
     { to: '/coach/bookings', label: 'رزروها', icon: CalendarCheck },
+    { to: '/coach/competitions', label: 'مسابقات من', icon: Trophy },
     { to: '/coach/offers', label: 'پیشنهادهای تخفیفی', icon: Percent },
     { to: '/coach/earnings', label: 'درآمد من', icon: HandCoins },
     { to: '/coach/finance', label: 'گزارش مالی', icon: Receipt },
@@ -133,6 +134,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/club/progress', label: 'گزارش پیشرفت', icon: TrendingUp },
     { to: '/club/spaces', label: 'فضاهای تمرینی', icon: Warehouse },
     { to: '/club/bookings', label: 'رزروها', icon: CalendarCheck },
+    { to: '/club/competitions', label: 'مسابقات من', icon: Trophy },
     { to: '/club/offers', label: 'پیشنهادهای تخفیفی', icon: Percent },
     { to: '/club/earnings', label: 'درآمد من', icon: HandCoins },
     { to: '/club/finance', label: 'گزارش مالی', icon: Receipt },
@@ -180,6 +182,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/certificates', label: 'گواهی‌ها', icon: Award, badgeKey: 'pendingCertificates' },
     { to: '/admin/spaces', label: 'فضاهای تمرینی', icon: Warehouse, badgeKey: 'pendingSpaces' },
     { to: '/admin/bookings', label: 'رزروها', icon: CalendarCheck },
+    { to: '/admin/competitions', label: 'مدیریت مسابقات', icon: Trophy },
     { to: '/admin/coupons', label: 'کوپن‌ها', icon: Ticket },
     { to: '/admin/commission', label: 'کارمزد و درآمد', icon: HandCoins },
     { to: '/admin/analytics/financial', label: 'تحلیل مالی', icon: TrendingUp },
@@ -266,6 +269,9 @@ export const PAGE_TITLES: Record<string, string> = {
   '/coach/invites': 'دعوت باشگاه‌ها',
   '/coach/spaces/new': 'فضای جدید',
   '/club/spaces/new': 'فضای جدید',
+  '/coach/competitions/new': 'مسابقهٔ جدید',
+  '/club/competitions/new': 'مسابقهٔ جدید',
+  '/admin/competitions/new': 'مسابقهٔ جدید',
 };
 
 /** Mobile top bar title: an extra page's own title, else the deepest matching nav item (home items match exactly). */
@@ -284,7 +290,7 @@ export const PUBLIC_NAV: { to: string; label: string; soon?: boolean }[] = [
   { to: '/professional-clubs', label: 'کلوب حرفه‌ای‌ها' },
   { to: '/spaces', label: 'فضاهای تمرینی' },
   { to: '/shop', label: 'فروشگاه' },
-  { to: '/competitions', label: 'مسابقات', soon: true },
+  { to: '/competitions', label: 'مسابقات' },
   { to: '/blog', label: 'بلاگ' },
   { to: '/terms', label: 'قوانین سایت' },
   { to: '/about', label: 'درباره ما' },

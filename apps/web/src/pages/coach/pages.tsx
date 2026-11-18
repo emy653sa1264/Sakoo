@@ -21,6 +21,9 @@ const OwnerBookingsPage = lazy(() => import('@/pages/bookings/owner/OwnerBooking
 const OffersPage = lazy(() => import('@/pages/spaces/owner/OffersPage'));
 const MyEarningsPage = lazy(() => import('@/pages/spaces/owner/MyEarningsPage'));
 const SpaceFormPage = lazy(() => import('@/pages/spaces/owner/SpaceFormPage'));
+const CompetitionsListPage = lazy(() => import('@/pages/competitions/manage/ManageListPage'));
+const CompetitionFormPage = lazy(() => import('@/pages/competitions/manage/CompetitionFormPage'));
+const CompetitionManagePage = lazy(() => import('@/pages/competitions/manage/ManageDetailPage'));
 
 /**
  * Real coach pages keyed by path under /coach (`wallet` and the platform links come from the shared role pages).
@@ -48,4 +51,8 @@ export const COACH_PAGES: Record<string, ReactNode> = {
   offers: <OffersPage />,
   earnings: <MyEarningsPage />,
   'spaces/:id': <SpaceFormPage />,
+  competitions: <CompetitionsListPage />,
+  'competitions/new': <CompetitionFormPage />,
+  'competitions/:id': <CompetitionManagePage />,
+  'competitions/:id/edit': <CompetitionFormPage />,
 };

@@ -26,6 +26,9 @@ const AdminCommissionPage = lazy(() => import('./commission/AdminCommissionPage'
 const FinancialAnalyticsPage = lazy(() => import('./analytics/FinancialAnalyticsPage'));
 const MarketingAnalyticsPage = lazy(() => import('./analytics/MarketingAnalyticsPage'));
 const SpaceFormPage = lazy(() => import('@/pages/spaces/owner/SpaceFormPage'));
+const AdminCompetitionsPage = lazy(() => import('@/pages/competitions/manage/AdminCompetitionsPage'));
+const CompetitionFormPage = lazy(() => import('@/pages/competitions/manage/CompetitionFormPage'));
+const CompetitionManagePage = lazy(() => import('@/pages/competitions/manage/ManageDetailPage'));
 const MyWalletPage = lazy(() => import('@/pages/wallet/WalletPage'));
 
 /** Admin pages keyed by path under /admin (every admin nav item now has a real page). */
@@ -48,6 +51,10 @@ export const ADMIN_PAGES: Record<string, ReactNode> = {
   bookings: <AdminBookingsPage />,
   spaces: <AdminSpacesPage />,
   'spaces/:id/edit': <SpaceFormPage admin />,
+  competitions: <AdminCompetitionsPage />,
+  'competitions/new': <CompetitionFormPage />,
+  'competitions/:id': <CompetitionManagePage />,
+  'competitions/:id/edit': <CompetitionFormPage />,
   coupons: <AdminCouponsPage />,
   commission: <AdminCommissionPage />,
   'analytics/financial': <FinancialAnalyticsPage />,
