@@ -83,7 +83,7 @@ export const PaymentStatus = { Pending: 'pending', Paid: 'paid', Failed: 'failed
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
 
 /** What a gateway payment is for; each purpose has one handler on the api. */
-export const PaymentPurpose = { WalletTopup: 'wallet_topup', ShopOrder: 'shop_order', Tuition: 'tuition', ClubFee: 'club_fee' } as const;
+export const PaymentPurpose = { WalletTopup: 'wallet_topup', ShopOrder: 'shop_order', Tuition: 'tuition', ClubFee: 'club_fee', SpaceBooking: 'space_booking' } as const;
 export type PaymentPurpose = (typeof PaymentPurpose)[keyof typeof PaymentPurpose];
 
 export const OrderStatus = {
