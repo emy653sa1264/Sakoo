@@ -71,11 +71,11 @@ export type CouponPatch = z.infer<typeof CouponPatch>;
 export const CouponBulkInput = z
   .object({
     ...couponFields,
-    count: z.number().int('تعداد باید عدد صحیح باشد.').min(1, 'تعداد حداقل ۱ است.').max(COUPON_BULK_MAX, `حداکثر ${COUPON_BULK_MAX} کد در هر بار قابل ساخت است.`),
+    count: z.number().int('تعداد باید عدد صحیح باشد.').min(1, 'تعداد حداقل ۱ است.').max(COUPON_BULK_MAX, "حداکثر ۵۰۰ کد در هر بار قابل ساخت است."),
     prefix: z
       .string()
       .transform((s) => normalizeCouponCode(s).replace(/[^A-Z0-9-]/g, ''))
-      .pipe(z.string().max(COUPON_PREFIX_MAX, `پیشوند حداکثر ${COUPON_PREFIX_MAX} نویسه است.`))
+      .pipe(z.string().max(COUPON_PREFIX_MAX, "پیشوند حداکثر ۸ نویسه است."))
       .optional(),
   })
   .superRefine(crossChecks)
