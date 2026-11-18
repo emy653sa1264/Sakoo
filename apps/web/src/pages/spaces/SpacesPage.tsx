@@ -10,6 +10,7 @@ import { faNum } from '@/lib/format';
 import { useDisciplines } from '@/lib/queries';
 import { normalizeSearch } from '@/lib/search';
 import { cn } from '@/lib/utils';
+import OffersStrip from './OffersStrip';
 import { SpaceCardView, useSportName, WRAP } from './parts';
 
 const selectClass = 'h-12 rounded-control border border-line bg-white px-3.5 text-[14px] text-ink outline-none focus:border-primary focus:ring-3 focus:ring-primary/20';
@@ -17,7 +18,7 @@ const chip = (active: boolean) =>
   cn('h-10 shrink-0 rounded-pill border px-4 text-[13px] font-bold', active ? 'border-primary bg-primary text-white' : 'border-line bg-white text-ink-2 hover:bg-surface');
 const PRICE_STEPS = [200_000, 500_000, 1_000_000];
 
-/** /spaces — marketplace (design 01): filter row, sport chips, card grid. «پیشنهاد ویژه» arrives in Phase 3. */
+/** /spaces — marketplace (design 01): filter row, sport chips, card grid. plus the «پیشنهادهای ویژه» strip. */
 export default function SpacesPage() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
@@ -92,6 +93,8 @@ export default function SpacesPage() {
           ))}
         </div>
       </div>
+
+      <OffersStrip sportId={sportId} sportName={sportName} />
 
       <h2 className="mt-8 text-lg font-extrabold text-ink">همه فضاهای تمرینی</h2>
       {list.isLoading ? (

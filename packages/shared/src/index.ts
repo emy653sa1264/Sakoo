@@ -9,3 +9,5 @@ export * from './spaces';
 export * from './space-input';
 export * from './booking';
 export * from './coupon';
+export * from './pricing';
+export * from './offer-input';
