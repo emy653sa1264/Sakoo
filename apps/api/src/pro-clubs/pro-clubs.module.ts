@@ -3,6 +3,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ProClub, ProClubSchema } from './pro-club.schema.js';
 import { ClubMembership, ClubMembershipSchema } from './membership.schema.js';
 import { Certificate, CertificateSchema, Counter, CounterSchema } from './certificate.schema.js';
+import { ClubJudge, ClubJudgeSchema } from './judge.schema.js';
+import { JudgingService } from './judging.service.js';
 import { ProClubsService } from './pro-clubs.service.js';
 import { MembershipsService } from './memberships.service.js';
 import { CertificatesService } from './certificates.service.js';
@@ -21,13 +23,14 @@ import { WalletModule } from '../wallet/wallet.module.js';
       { name: ClubMembership.name, schema: ClubMembershipSchema },
       { name: Certificate.name, schema: CertificateSchema },
       { name: Counter.name, schema: CounterSchema },
+      { name: ClubJudge.name, schema: ClubJudgeSchema },
     ]),
     FilesModule,
     UsersModule,
     PaymentsModule,
     WalletModule,
   ],
-  providers: [ProClubsService, MembershipsService, CertificatesService],
+  providers: [ProClubsService, MembershipsService, CertificatesService, JudgingService],
   controllers: [ProClubsController, AdminProClubsController, CertificatesController],
   exports: [ProClubsService, MembershipsService, CertificatesService],
 })

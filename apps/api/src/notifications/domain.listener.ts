@@ -13,7 +13,7 @@ import {
   type SellerOrderPaidEvent,
   type WithdrawalDecidedEvent,
 } from './domain-events.js';
-import { ClubEvents, type ClubMembershipStatusChangedEvent } from '../pro-clubs/membership.schema.js';
+import { ClubEvents, type ClubAppealEvent, type ClubMembershipStatusChangedEvent } from '../pro-clubs/membership.schema.js';
 
 const faGrouped = (n: number) => toPersianDigits(n.toLocaleString('en-US')).replace(/,/g, '٬');
 
@@ -75,7 +75,7 @@ export class DomainNotificationsListener {
         } as const;
         const fallback = {
           approved: 'گواهی شما به‌زودی صادر می‌شود.',
-          rejected: 'می‌توانید دوباره ثبت‌نام کنید.',
+          rejected: 'اگر با نتیجه موافق نیستید، می‌توانید «ثبت اعتراض» کنید.',
           correction_required: 'ویدیوی اصلاح‌شده را بارگذاری کنید.',
         } as const;
         return member(titles[e.status], feedback ? `نظر داور: ${feedback}` : fallback[e.status]);
@@ -87,6 +87,51 @@ export class DomainNotificationsListener {
     return this.connection
       .collection<{ review?: { feedback?: string } }>('clubmemberships')
       .findOne({ _id: new Types.ObjectId(id) } as never, { projection: { review: 1 } });
+  }
+
+  private clubOf(clubId: string) {
+    return this.connection.collection('proclubs').findOne({ _id: new Types.ObjectId(clubId) }, { projection: { title: 1, slug: 1 } });
+  }
+
+  /** A student filed an appeal: every admin is told. */
+  @OnEvent(ClubEvents.AppealFiled, { async: true })
+  onAppealFiled(e: ClubAppealEvent) {
+    return this.safely('club appeal filed', async () => {
+      const club = await this.clubOf(e.clubId);
+      if (!club) return;
+      const admins = await this.connection
+        .collection('users')
+        .find({ roles: { $elemMatch: { role: 'super_admin', status: 'approved' } } }, { projection: { _id: 1 } })
+        .toArray();
+      return this.notifications.notifyMany(
+        admins.map((a) => a._id),
+        {
+          type: 'club_appeal_filed',
+          title: `اعتراض جدید به نتیجهٔ داوری — ${club.title}`,
+          link: `/admin/clubs/${e.membershipId}`,
+          data: { membershipId: e.membershipId, clubSlug: club.slug },
+        },
+      );
+    });
+  }
+
+  /** The admin decided an appeal: the student is told the result. */
+  @OnEvent(ClubEvents.AppealDecided, { async: true })
+  onAppealDecided(e: ClubAppealEvent) {
+    return this.safely('club appeal decided', async () => {
+      const club = await this.clubOf(e.clubId);
+      if (!club) return;
+      const upheld = e.decision === 'upheld';
+      return this.notifications.notify(e.userId, {
+        type: 'club_appeal_decided',
+        title: upheld ? `اعتراض شما در ${club.title} پذیرفته شد` : `اعتراض شما در ${club.title} رد شد`,
+        body: upheld
+          ? `ویدیوی شما تأیید شد و گواهی به‌زودی صادر می‌شود.${e.note ? ` توضیح مدیر: ${e.note}` : ''}`
+          : `دلیل: ${e.note ?? ''} — یک بار دیگر می‌توانید ویدیوی جدید بارگذاری کنید.`,
+        link: `/clubs/${club.slug}`,
+        data: { membershipId: e.membershipId, clubSlug: club.slug, decision: e.decision },
+      });
+    });
   }
 
   @OnEvent(ClubEvents.CertificateIssued, { async: true })

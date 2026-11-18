@@ -49,6 +49,8 @@ const ICONS: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   club_membership_status: { icon: Award, tone: 'bg-primary-50 text-primary' },
   club_video_submitted: { icon: Video, tone: 'bg-warning-50 text-warning' },
   club_certificate_issued: { icon: BadgeCheck, tone: 'bg-saffron-50 text-saffron' },
+  club_appeal_filed: { icon: FileWarning, tone: 'bg-warning-50 text-warning' },
+  club_appeal_decided: { icon: Award, tone: 'bg-primary-50 text-primary' },
   withdrawal_decided: { icon: Wallet, tone: 'bg-primary-50 text-primary' },
   order_status_changed: { icon: Package, tone: 'bg-primary-50 text-primary' },
   seller_order_paid: { icon: Package, tone: 'bg-success-50 text-success' },

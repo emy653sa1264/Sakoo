@@ -51,6 +51,20 @@ export function toMembershipDto(m: ClubMembershipDocument, club: ClubLike, ref: 
     ...(m.review?.decision
       ? { review: { decision: m.review.decision, scores: m.review.scores, feedback: m.review.feedback, at: m.review.at } }
       : {}),
+    /** The student may file an appeal: rejected, and none filed yet in this attempt. */
+    canAppeal: m.status === 'rejected' && !m.appeal && m.submissions.length > 0,
+    ...(m.appeal
+      ? {
+          appeal: {
+            status: m.appeal.status,
+            reason: m.appeal.reason,
+            filedAt: m.appeal.filedAt,
+            decidedAt: m.appeal.decidedAt,
+            decisionNote: m.appeal.decisionNote,
+          },
+        }
+      : {}),
+    ...(m.extraSubmission ? { extraSubmission: m.extraSubmission } : {}),
     certificateCode: m.certificateCode,
     history: m.history.map((h) => ({ status: h.status, at: h.at, note: h.note })),
     updatedAt: m.updatedAt,
@@ -90,6 +104,9 @@ export class MembershipsService {
     }
     const existing = await this.findMine(user, club);
     if (existing && existing.status !== 'rejected') throw alreadyMember();
+    if (existing?.appeal?.status === 'pending') {
+      throw new AppException('APPEAL_PENDING', 'اعتراض شما در حال بررسی است؛ تا اعلام نتیجه ثبت‌نام دوباره ممکن نیست.', 409);
+    }
     const first = input.firstName ?? user.firstName;
     const last = input.lastName ?? user.lastName;
     const holderName = first && last ? `${first} ${last}` : existing?.holderName;
@@ -100,9 +117,9 @@ export class MembershipsService {
       // A rejected attempt is closed; joining again starts a fresh attempt (and a fresh payment).
       return this.transition(existing, ['rejected'], {
         $set: { status: 'registered', disciplineId: input.disciplineId, holderName, submissions: [] },
-        $unset: { payment: 1, review: 1, reviewDueAt: 1 },
+        $unset: { payment: 1, review: 1, reviewDueAt: 1, judging: 1, appeal: 1, extraSubmission: 1 },
         $push: { history: entry },
-      });
+      }, { 'appeal.status': { $ne: 'pending' } });
     }
     try {
       const m = await this.memberships.create({
@@ -227,18 +244,25 @@ export class MembershipsService {
       throw new AppException('VIDEO_REQUIRED', 'ویدئوی بارگذاری‌شده معتبر نیست. دوباره بارگذاری کنید.', 400);
     }
     const now = new Date();
+    // After a denied appeal the one extra upload is spent here, in the same atomic update as the status change.
+    const spendsExtra = m.status === 'video_pending' && m.extraSubmission === 'available';
     return this.transition(m, [m.status], {
-      $set: { status: 'under_review', reviewDueAt: new Date(now.getTime() + club.reviewDays * DAY) },
-      $unset: { review: 1 },
+      $set: {
+        status: 'under_review',
+        reviewDueAt: new Date(now.getTime() + club.reviewDays * DAY),
+        ...(spendsExtra ? { extraSubmission: 'used' } : {}),
+      },
+      $unset: { review: 1, judging: 1 },
       $push: { submissions: { fileId: file._id, submittedAt: now }, history: { status: 'under_review', at: now } },
     });
   }
 
   // ── admin ──────────────────────────────────────────────────────────────
 
-  async list(q: { status?: ClubStatus; clubId?: string; page: number; limit: number }) {
+  async list(q: { status?: ClubStatus; appeal?: 'pending' | 'upheld' | 'denied'; clubId?: string; page: number; limit: number }) {
     const filter: Record<string, unknown> = {};
     if (q.status) filter.status = q.status;
+    if (q.appeal) filter['appeal.status'] = q.appeal;
     if (q.clubId) filter.clubId = isValidObjectId(q.clubId) ? new Types.ObjectId(q.clubId) : null;
     const [items, total] = await Promise.all([
       this.memberships.find(filter).sort({ updatedAt: 1 }).skip((q.page - 1) * q.limit).limit(q.limit).exec(),
@@ -263,29 +287,44 @@ export class MembershipsService {
     ]);
     const lastId = String(m.submissions.at(-1)?.fileId ?? '');
     const video = files.find((f) => f.id === lastId);
-    return { ...this.dto(m, clubs.get(String(m.clubId))!), mobile: owner?.mobile, videoFile: video ? toFileDto(video) : undefined };
+    const base = this.dto(m, clubs.get(String(m.clubId))!);
+    return {
+      ...base,
+      ...(base.appeal && m.appeal?.decidedBy ? { appeal: { ...base.appeal, decidedBy: String(m.appeal.decidedBy) } } : {}),
+      mobile: owner?.mobile,
+      videoFile: video ? toFileDto(video) : undefined,
+      ...(m.judging ? { judging: toJudgingDto(m.judging) } : {}),
+    };
   }
 
+  /** Direct single-admin decision: only for memberships without a judges panel (the pre-p28 flow). */
   async review(id: string, admin: UserDocument, input: ClubReviewInput) {
     const m = await this.findById(id);
     if (m.status !== 'under_review') throw invalidStatus();
+    if (m.judging?.judges?.length) throw panelInProgress();
     const status: ClubStatus = input.decision === 'approve' ? 'approved' : input.decision === 'reject' ? 'rejected' : 'correction_required';
     const now = new Date();
     const updated = await this.transition(m, ['under_review'], {
       $set: { status, review: { decision: input.decision, scores: input.scores, feedback: input.feedback, by: admin._id, at: now } },
       $push: { history: { status, at: now, note: input.feedback } },
-    });
+    }, { 'judging.judges.0': { $exists: false } });
     const clubs = await this.clubsById([m.clubId]);
     return this.dto(updated, clubs.get(String(m.clubId))!);
   }
 
   /** Atomically applies `update` iff the membership is still in one of `from`; otherwise 409. */
-  async transition(m: ClubMembershipDocument, from: ClubStatus[], update: UpdateQuery<ClubMembership>, where: QueryFilter<ClubMembership> = {}) {
+  async transition(
+    m: ClubMembershipDocument,
+    from: ClubStatus[],
+    update: UpdateQuery<ClubMembership>,
+    where: QueryFilter<ClubMembership> = {},
+    notify = true,
+  ) {
     const updated = await this.memberships
       .findOneAndUpdate({ ...where, _id: m._id, status: { $in: from } }, update, { returnDocument: 'after' })
       .exec();
     if (!updated) throw invalidStatus();
-    if (updated.status !== m.status) this.emit(updated);
+    if (notify && updated.status !== m.status) this.emit(updated);
     return updated;
   }
 
@@ -310,3 +349,24 @@ export class MembershipsService {
 }
 
 const alreadyMember = () => new AppException('ALREADY_MEMBER', 'شما قبلاً در این کلوب ثبت‌نام کرده‌اید.', 409);
+
+export const panelInProgress = () =>
+  new AppException('PANEL_IN_PROGRESS', 'برای این ویدیو داوران تعیین شده‌اند؛ نتیجه با ارزیابی داوران ثبت می‌شود.', 409);
+
+/** Admin view of the panel: names, each evaluation and the admin's approval of it. */
+export function toJudgingDto(p: NonNullable<ClubMembershipDocument['judging']>) {
+  return {
+    assignedAt: p.assignedAt,
+    assignedBy: String(p.assignedBy),
+    outcome: p.outcome,
+    decidedAt: p.decidedAt,
+    judges: p.judges.map((j) => ({
+      judgeId: String(j.judgeId),
+      name: j.name,
+      ...(j.evaluation
+        ? { evaluation: { decision: j.evaluation.decision, scores: j.evaluation.scores, feedback: j.evaluation.feedback, at: j.evaluation.at, by: String(j.evaluation.by) } }
+        : {}),
+      ...(j.approval ? { approval: { status: j.approval.status, note: j.approval.note, at: j.approval.at, by: String(j.approval.by) } } : {}),
+    })),
+  };
+}

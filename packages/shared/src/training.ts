@@ -19,6 +19,8 @@ export const NotificationType = {
   ClubMembershipStatus: 'club_membership_status',
   ClubVideoSubmitted: 'club_video_submitted',
   ClubCertificateIssued: 'club_certificate_issued',
+  ClubAppealFiled: 'club_appeal_filed',
+  ClubAppealDecided: 'club_appeal_decided',
   WithdrawalDecided: 'withdrawal_decided',
   OrderStatusChanged: 'order_status_changed',
   SellerOrderPaid: 'seller_order_paid',
