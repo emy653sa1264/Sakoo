@@ -13,4 +13,8 @@ export const CLUB_MANAGER_PAGES: Record<string, ReactNode> = {
   offers: lazyPage(() => import('@/pages/spaces/owner/OffersPage')),
   earnings: lazyPage(() => import('@/pages/spaces/owner/MyEarningsPage')),
   'spaces/:id': lazyPage(() => import('@/pages/spaces/owner/SpaceFormPage')),
+  competitions: lazyPage(() => import('@/pages/competitions/manage/ManageListPage')),
+  'competitions/new': lazyPage(() => import('@/pages/competitions/manage/CompetitionFormPage')),
+  'competitions/:id': lazyPage(() => import('@/pages/competitions/manage/ManageDetailPage')),
+  'competitions/:id/edit': lazyPage(() => import('@/pages/competitions/manage/CompetitionFormPage')),
 };
