@@ -29,6 +29,7 @@ import { SpacesModule } from './spaces/spaces.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
 import { CouponsModule } from './coupons/coupons.module.js';
 import { OffersModule } from './offers/offers.module.js';
+import { AnalyticsModule } from './analytics/analytics.module.js';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { OffersModule } from './offers/offers.module.js';
     BookingsModule,
     CouponsModule,
     OffersModule,
+    AnalyticsModule,
   ],
   controllers: [HealthController, AdminPingController],
 })
