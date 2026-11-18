@@ -31,3 +31,10 @@ describe('booking', () => {
     expect(WalletEntryKindLabels.space_refund).toBeTruthy();
   });
 });
+
+describe('Persian and Arabic digits in booking dates and times', () => {
+  it('are converted before validation', () => {
+    const r = BookingCreateInput.parse({ spaceId: 'a', date: '۲۰۳۰-۰۱-۰۵', start: '١٠:٣٠', units: 1, payWith: 'wallet' });
+    expect(r).toMatchObject({ date: '2030-01-05', start: '10:30' });
+  });
+});

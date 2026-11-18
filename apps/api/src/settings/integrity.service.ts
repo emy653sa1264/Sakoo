@@ -23,7 +23,7 @@ export interface IntegrityReport {
 }
 
 /**
- * Startup check (idempotent): the `platform` settings document holds every default introduced by newer phases
+ * Startup check (idempotent): the `platform` settings document holds the marketplace defaults (`spaces.*`, `features.*`; older keys keep falling back to code defaults on read)
  * (existing values are never overwritten) and every registered model has its indexes. A second run changes nothing.
  * Runs at boot outside tests; tests call `run()` directly.
  */
@@ -51,7 +51,7 @@ export class IntegrityService implements OnApplicationBootstrap {
       if (e.code !== 11000) throw e;
     });
     const settingsAdded: string[] = [];
-    for (const [path, value] of Object.entries(flattenDefaults(DEFAULT_SETTINGS as unknown as Record<string, unknown>))) {
+    for (const [path, value] of Object.entries(flattenDefaults({ spaces: DEFAULT_SETTINGS.spaces, features: DEFAULT_SETTINGS.features }))) {
       const field = `value.${path}`;
       const res = await settings.updateOne({ key: 'platform', [field]: { $exists: false } }, { $set: { [field]: value } });
       if (res.modifiedCount) settingsAdded.push(path);

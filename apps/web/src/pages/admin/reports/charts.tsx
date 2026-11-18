@@ -19,6 +19,8 @@ export function MonthBars({
   const max = Math.max(1, ...data.map((d) => d.value));
   const last = data.length - 1;
   const dense = data.length > 12;
+  // Dense series (a 30-day daily chart on a phone) label about six ticks, in full, instead of truncating every other one.
+  const step = dense ? Math.ceil(data.length / 6) : 1;
   return (
     <div className={cn('w-full', className)}>
       <ul className="flex h-[200px] items-end gap-1 border-b border-line sm:gap-2">
@@ -39,8 +41,8 @@ export function MonthBars({
       </ul>
       <ul className="mt-2 flex gap-1 sm:gap-2" aria-hidden="true">
         {data.map((d, i) => (
-          <li key={d.key} className="min-w-0 flex-1 truncate text-center text-[10px] text-ink-2 sm:text-[11px]">
-            {dense && i % 2 ? '' : d.label.split(' ')[0]}
+          <li key={d.key} className={cn('min-w-0 flex-1 text-center text-[10px] text-ink-2 sm:text-[11px]', dense ? 'overflow-visible whitespace-nowrap' : 'truncate')}>
+            {i % step ? '' : d.label.split(' ')[0]}
           </li>
         ))}
       </ul>

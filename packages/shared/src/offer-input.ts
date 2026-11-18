@@ -15,7 +15,7 @@ const description = z.string().transform(normalizePersianText).pipe(z.string().m
 export const OfferInput = z
   .object({
     spaceId: z.string().min(1, 'فضا را انتخاب کنید.'),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'تاریخ را به شکل YYYY-MM-DD وارد کنید.'),
+    date: z.string().transform(toAsciiDigits).pipe(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'تاریخ را به شکل YYYY-MM-DD وارد کنید.')),
     start: hhmm,
     units: z.number().int('تعداد ساعت باید عدد صحیح باشد.').min(1, 'حداقل ۱ ساعت.').max(4, 'حداکثر ۴ ساعت.').default(1),
     discountPercent: percent,
