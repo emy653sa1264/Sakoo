@@ -1,8 +1,8 @@
-import type { SpaceCard } from '@seko/shared';
-import { Users } from 'lucide-react';
+import type { SpaceCard, SpaceStatus } from '@seko/shared';
+import { Check, CircleOff, Clock3, Users, X } from 'lucide-react';
 import { Link } from 'react-router';
-import { StoredImage } from '@/features/commerce/ui';
-import { fileIdOf, PRICING_LABEL } from '@/features/spaces/api';
+import { Pill, StoredImage } from '@/features/commerce/ui';
+import { fileIdOf, PRICING_LABEL, STATUS_LABEL, STATUS_TONE } from '@/features/spaces/api';
 import { faMoney, faNum } from '@/lib/format';
 import { useDisciplines } from '@/lib/queries';
 
@@ -37,5 +37,15 @@ export function SpaceCardView({ s, sportName }: { s: SpaceCard; sportName: strin
         </p>
       </Link>
     </article>
+  );
+}
+
+/** Status pill with icon + text (status is never colour alone). */
+export function SpaceStatusPill({ status }: { status: SpaceStatus }) {
+  const Icon = { pending: Clock3, approved: Check, rejected: X, published: Check, inactive: CircleOff }[status];
+  return (
+    <Pill icon={Icon} tone={STATUS_TONE[status]}>
+      {STATUS_LABEL[status]}
+    </Pill>
   );
 }

@@ -19,6 +19,8 @@ const UserDetailPage = lazy(() => import('./users/UserDetailPage'));
 const ReportsPage = lazy(() => import('./reports/ReportsPage'));
 const SettingsPage = lazy(() => import('./settings/SettingsPage'));
 const RevenueSharesPage = lazy(() => import('./settings/RevenueSharesPage'));
+const AdminSpacesPage = lazy(() => import('./spaces/AdminSpacesPage'));
+const SpaceFormPage = lazy(() => import('@/pages/spaces/owner/SpaceFormPage'));
 const MyWalletPage = lazy(() => import('@/pages/wallet/WalletPage'));
 
 /** Admin pages keyed by path under /admin (every admin nav item now has a real page). */
@@ -38,6 +40,8 @@ export const ADMIN_PAGES: Record<string, ReactNode> = {
   'clubs/manage/:clubId': <ClubFormPage />,
   'clubs/templates': <CertificateTemplatesPage />,
   certificates: <CertificatesAdminPage />,
+  spaces: <AdminSpacesPage />,
+  'spaces/:id/edit': <SpaceFormPage admin />,
   users: <UsersPage />,
   'users/:id': <UserDetailPage />,
   reports: <ReportsPage />,

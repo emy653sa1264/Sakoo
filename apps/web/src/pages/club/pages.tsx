@@ -7,4 +7,7 @@ export const CLUB_MANAGER_PAGES: Record<string, ReactNode> = {
   profile: lazyPage(() => import('./ClubProfilePage')),
   coaches: lazyPage(() => import('./ClubCoachesPage')),
   students: lazyPage(() => import('./ClubStudentsPage')),
+  spaces: lazyPage(() => import('@/pages/spaces/owner/MySpacesPage')),
+  'spaces/new': lazyPage(() => import('@/pages/spaces/owner/SpaceFormPage')),
+  'spaces/:id': lazyPage(() => import('@/pages/spaces/owner/SpaceFormPage')),
 };

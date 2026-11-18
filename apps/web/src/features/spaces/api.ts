@@ -43,3 +43,21 @@ export const adminToggleSpace = (id: string, active: boolean) => api<SpaceDto>(`
 
 /** File id from a `/public/files/:id` url (the shared image tile takes ids). */
 export const fileIdOf = (url?: string) => url?.split('/').pop();
+
+export const fetchAdminSpace = (id: string) => api<SpaceDto>(`/admin/spaces/${encodeURIComponent(id)}`);
+export const adminUpdateSpace = (id: string, body: SpacePatch) => api<SpaceDto>(`/admin/spaces/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+
+export const STATUS_LABEL: Record<SpaceStatus, string> = {
+  pending: 'در انتظار تأیید',
+  approved: 'تأییدشده',
+  rejected: 'ردشده',
+  published: 'منتشرشده',
+  inactive: 'غیرفعال',
+};
+export const STATUS_TONE: Record<SpaceStatus, 'warning' | 'success' | 'danger' | 'neutral'> = {
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'danger',
+  published: 'success',
+  inactive: 'neutral',
+};

@@ -16,6 +16,8 @@ const ProgramDetailPage = lazy(() => import('./programs/ProgramDetailPage'));
 const InvitesPage = lazy(() => import('./invites/InvitesPage'));
 const FinancePage = lazy(() => import('./finance/FinancePage'));
 const CoachMessagesPage = lazy(() => import('./messages/CoachMessagesPage'));
+const MySpacesPage = lazy(() => import('@/pages/spaces/owner/MySpacesPage'));
+const SpaceFormPage = lazy(() => import('@/pages/spaces/owner/SpaceFormPage'));
 
 /**
  * Real coach pages keyed by path under /coach (`wallet` and the platform links come from the shared role pages).
@@ -37,4 +39,7 @@ export const COACH_PAGES: Record<string, ReactNode> = {
   invites: <InvitesPage />,
   finance: <FinancePage />,
   messages: <CoachMessagesPage />,
+  spaces: <MySpacesPage />,
+  'spaces/new': <SpaceFormPage />,
+  'spaces/:id': <SpaceFormPage />,
 };
