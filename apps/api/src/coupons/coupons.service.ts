@@ -3,8 +3,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { randomInt, randomUUID } from 'node:crypto';
 import { type Model, type QueryFilter, Types, isValidObjectId } from 'mongoose';
 import { CouponDiscountType, CouponStatus, normalizeCouponCode, normalizeMobile, normalizePersianText } from '@seko/shared';
-import type { CouponBulkInput, CouponDto, CouponInput, CouponPatch } from '@seko/shared';
-import { Coupon, CouponRedemption, type CouponDocument } from './coupon.schema.js';
+import type { CouponBulkInput, CouponDto, CouponInput, CouponPatch, CouponRejectReason, CouponResolveResult } from '@seko/shared';
+import { Coupon, CouponRedemption, CouponUsage, type CouponDocument } from './coupon.schema.js';
+import { Space } from '../spaces/space.schema.js';
 import { User } from '../users/user.schema.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AppException } from '../common/errors.js';
@@ -17,14 +18,37 @@ const isDup = (e: unknown) => (e as { code?: number })?.code === 11000;
 const part = () => Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
 const randomCode = (prefix?: string) => `${prefix ? `${prefix}-` : ''}${part()}-${part()}`;
 
-type Changes = Record<string, { before: unknown; after: unknown }>;
+const REJECT: Record<CouponRejectReason, string> = {
+  not_found: 'کد تخفیف معتبر نیست.',
+  inactive: 'این کد تخفیف در حال حاضر فعال نیست.',
+  not_started: 'زمان استفاده از این کد تخفیف هنوز شروع نشده است.',
+  expired: 'مهلت استفاده از این کد تخفیف به پایان رسیده است.',
+  not_eligible: 'این کد تخفیف برای حساب شما قابل استفاده نیست.',
+  usage_limit: 'ظرفیت استفاده از این کد تخفیف تکمیل شده است.',
+  customer_limit: 'شما قبلاً از این کد تخفیف استفاده کرده‌اید.',
+  min_amount: 'مبلغ رزرو کمتر از حداقل مبلغ لازم برای این کد تخفیف است.',
+  not_applicable: 'این کد تخفیف برای این فضا یا رشته قابل استفاده نیست.',
+};
+const reject = (reason: CouponRejectReason): CouponResolveResult => ({ ok: false, reason, message: REJECT[reason] });
+const exhausted = () => new AppException('COUPON_EXHAUSTED', 'امکان استفاده از این کد تخفیف وجود ندارد یا ظرفیت آن تکمیل شده است.', 409);
+
+export interface ResolveContext {
+  service: 'space_booking';
+  spaceId: string;
+  sportId: string;
+  originalPrice: number;
+}
+
+type Changes =Record<string, { before: unknown; after: unknown }>;
 
 @Injectable()
 export class CouponsService {
   constructor(
     @InjectModel(Coupon.name) readonly coupons: Model<Coupon>,
     @InjectModel(CouponRedemption.name) readonly redemptions: Model<CouponRedemption>,
+    @InjectModel(CouponUsage.name) private readonly usages: Model<CouponUsage>,
     @InjectModel(User.name) private readonly users: Model<User>,
+    @InjectModel(Space.name) private readonly spaces: Model<Space>,
     private readonly audit: AuditService,
   ) {}
 
@@ -227,6 +251,90 @@ export class CouponsService {
       redemptions: rows.map((r) => ({ bookingId: r.bookingId, customerId: String(r.customerId), discount: r.discount, createdAt: r.createdAt })),
       revenueImpact: impact?.total ?? 0,
     };
+  }
+
+  // ── customer side ──────────────────────────────────────────────────────
+
+  /** Eligibility check with no side effects. First failing rule wins (see the order below). */
+  async resolve(user: { _id: Types.ObjectId }, rawCode: string, ctx: ResolveContext): Promise<CouponResolveResult> {
+    const c = await this.coupons.findOne({ code: normalizeCouponCode(rawCode) }).lean();
+    if (!c) return reject('not_found');
+    const now = new Date();
+    if (c.status === CouponStatus.Paused) return reject('inactive');
+    if (c.status === CouponStatus.Expired || c.expiresAt <= now) return reject('expired');
+    if (c.startAt > now) return reject('not_started');
+    if (c.eligibleCustomerIds.length && !c.eligibleCustomerIds.some((id) => id.equals(user._id))) return reject('not_eligible');
+    if (c.totalUsageLimit != null && c.usedCount >= c.totalUsageLimit) return reject('usage_limit');
+    const used = (await this.usages.findOne({ couponId: c._id, customerId: user._id }).lean())?.count ?? 0;
+    if (used >= c.perCustomerLimit) return reject('customer_limit');
+    if (c.minimumBookingAmount != null && ctx.originalPrice < c.minimumBookingAmount) return reject('min_amount');
+    if (
+      (c.applicableServices.length && !c.applicableServices.includes(ctx.service)) ||
+      (c.applicableSportIds.length && !c.applicableSportIds.includes(ctx.sportId)) ||
+      (c.applicableSpaceIds.length && !c.applicableSpaceIds.includes(ctx.spaceId))
+    ) {
+      return reject('not_applicable');
+    }
+    return { ok: true, couponId: String(c._id), discountType: c.discountType, discountValue: c.discountValue, maximumDiscountAmount: c.maximumDiscountAmount ?? null };
+  }
+
+  /** Resolve for a published space (used by the checkout box). */
+  async check(user: { _id: Types.ObjectId }, code: string, spaceId: string, originalPrice: number): Promise<CouponResolveResult> {
+    const space = isValidObjectId(spaceId) ? await this.spaces.findOne({ _id: spaceId, status: 'published' }).select('sportId').lean() : null;
+    if (!space) throw new AppException('SPACE_NOT_FOUND', 'فضای تمرینی یافت نشد.', 404);
+    return this.resolve(user, code, { service: 'space_booking', spaceId, sportId: space.sportId, originalPrice });
+  }
+
+  private async claimCustomer(couponId: Types.ObjectId, customerId: Types.ObjectId, limit: number): Promise<boolean> {
+    const filter = { couponId, customerId, count: { $lt: limit } };
+    try {
+      return !!(await this.usages.findOneAndUpdate(filter, { $inc: { count: 1 } }, { upsert: true, returnDocument: 'after' }));
+    } catch (e) {
+      if (!isDup(e)) throw e;
+      // Either the row exists at its limit, or a concurrent upsert just created it: re-evaluate the guard without upserting.
+      return !!(await this.usages.findOneAndUpdate(filter, { $inc: { count: 1 } }));
+    }
+  }
+
+  /**
+   * Reserves one use for a booking. Atomic against concurrent callers (no transactions needed):
+   * 1) insert the unique per-booking redemption (idempotency), 2) claim the customer allowance with a
+   * guarded upsert, 3) claim the global count with a guarded update. A failed step undoes the earlier ones.
+   * Throws 409 COUPON_EXHAUSTED when the coupon cannot be used. A crash between steps may leak a count
+   * (conservative direction: fewer redemptions, never more than the limit).
+   */
+  async redeem(user: { _id: Types.ObjectId }, couponId: string, bookingId: string, discount = 0): Promise<void> {
+    if (!isValidObjectId(couponId)) throw exhausted();
+    const cid = new Types.ObjectId(couponId);
+    let red;
+    try {
+      red = await this.redemptions.create({ couponId: cid, bookingId, customerId: user._id, discount });
+    } catch (e) {
+      if (isDup(e)) return; // already reserved for this booking
+      throw e;
+    }
+    const undo = async (usageClaimed: boolean) => {
+      if (usageClaimed) await this.usages.updateOne({ couponId: cid, customerId: user._id, count: { $gt: 0 } }, { $inc: { count: -1 } });
+      await this.redemptions.deleteOne({ _id: red._id });
+    };
+    const now = new Date();
+    const live = { status: CouponStatus.Active, startAt: { $lte: now }, expiresAt: { $gt: now } };
+    const c = await this.coupons.findOne({ _id: cid, ...live }).select('perCustomerLimit').lean();
+    if (!c) { await undo(false); throw exhausted(); }
+    if (!(await this.claimCustomer(cid, user._id, c.perCustomerLimit))) { await undo(false); throw exhausted(); }
+    const claimed = await this.coupons.findOneAndUpdate(
+      { _id: cid, ...live, $or: [{ totalUsageLimit: null }, { $expr: { $lt: ['$usedCount', '$totalUsageLimit'] } }] },
+      { $inc: { usedCount: 1 } },
+    );
+    if (!claimed) { await undo(true); throw exhausted(); }
+  }
+
+  /** Gives back the use reserved for a booking, exactly once. Unknown bookings are a no-op. */
+  async release(bookingId: string): Promise<void> {
+    const red = await this.redemptions.findOneAndUpdate({ bookingId, releasedAt: null }, { $set: { releasedAt: new Date() } });
+    if (!red) return;
+    await this.coupons.updateOne({ _id: red.couponId, usedCount: { $gt: 0 } }, { $inc: { usedCount: -1 } });
+    await this.usages.updateOne({ couponId: red.couponId, customerId: red.customerId, count: { $gt: 0 } }, { $inc: { count: -1 } });
   }
 
   /** Flips active coupons past `expiresAt` to expired. Returns how many. */

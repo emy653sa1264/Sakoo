@@ -6,6 +6,7 @@ import { Space, SpaceSchema } from '../spaces/space.schema.js';
 import { CouponsService } from './coupons.service.js';
 import { CouponsJob } from './coupons.job.js';
 import { AdminCouponsController } from './admin-coupons.controller.js';
+import { CouponsController } from './coupons.controller.js';
 
 @Module({
   imports: [
@@ -18,7 +19,7 @@ import { AdminCouponsController } from './admin-coupons.controller.js';
     ]),
   ],
   providers: [CouponsService, CouponsJob],
-  controllers: [AdminCouponsController],
+  controllers: [AdminCouponsController, CouponsController],
   exports: [CouponsService],
 })
 export class CouponsModule {}
