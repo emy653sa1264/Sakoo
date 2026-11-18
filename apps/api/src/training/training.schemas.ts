@@ -154,6 +154,8 @@ export class CoachLink {
   @Prop({ required: true, type: String }) status: CoachLinkStatus;
   @Prop({ required: true, type: String }) source: CoachLinkSource;
   @Prop({ type: Types.ObjectId }) invitedBy?: Types.ObjectId;
+  /** When the link became active (an invitation is created earlier); coach revenue share counts the link's age from here. */
+  @Prop() activatedAt?: Date;
   createdAt: Date;
 }
 export const CoachLinkSchema = SchemaFactory.createForClass(CoachLink);

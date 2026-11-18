@@ -75,9 +75,14 @@ describe('coach revenue share', () => {
     // a fresh link (< 7 days) earns nothing yet
     const fresh = await makeStudent(t, '09121600041', c1.id);
     expect(await purchase(fresh.id, 'o4')).toBe(0);
+    // an old invitation accepted today is a fresh link too
+    const invited = await makeStudent(t, '09121600051', c1.id);
+    await t.mongo.collection('coach_links').updateOne({ studentId: new Types.ObjectId(invited.id) }, { $set: { createdAt: new Date(Date.now() - 30 * 86_400_000) }, $unset: { activatedAt: 1 } });
+    await t.mongo.collection('coach_links').updateOne({ studentId: new Types.ObjectId(invited.id) }, { $set: { activatedAt: new Date() } });
+    expect(await purchase(invited.id, 'o5')).toBe(0);
     // a buyer with no coaches pays nobody
     const loner = await makeStudent(t, '09121600031', c1.id);
     await t.mongo.collection('coach_links').deleteMany({ studentId: new Types.ObjectId(loner.id) });
     expect(await purchase(loner.id, 'o3')).toBe(0);
-  });
+  }, 120_000);
 });

@@ -61,7 +61,7 @@ export class CoachLinksService implements OnApplicationBootstrap {
       .map(({ a, coachId }) => ({
         updateOne: {
           filter: { studentId: a.userId, coachId: oid(coachId as Id) },
-          update: { $setOnInsert: { status: 'active', source: 'registration', createdAt: a.decidedAt ?? new Date() } },
+          update: { $setOnInsert: { status: 'active', source: 'registration', createdAt: a.decidedAt ?? new Date(), activatedAt: a.decidedAt ?? new Date() } },
           upsert: true,
         },
       }));
@@ -85,16 +85,16 @@ export class CoachLinksService implements OnApplicationBootstrap {
 
   /** Active link for the pair (an existing invitation becomes active: the student consented by registering). */
   async activate(studentId: Id, coachId: Id, source: CoachLinkSource) {
+    const pair = { studentId: oid(studentId), coachId: oid(coachId) };
+    const now = new Date();
+    // An invitation becomes active now (the age of the link counts from here, not from the invite).
+    const res = await this.links.updateOne({ ...pair, status: 'invited' }, { $set: { status: 'active', activatedAt: now } });
+    if (res.matchedCount) return;
     try {
-      await this.links.updateOne(
-        { studentId: oid(studentId), coachId: oid(coachId) },
-        { $set: { status: 'active' }, $setOnInsert: { source } },
-        { upsert: true },
-      );
+      await this.links.updateOne(pair, { $setOnInsert: { status: 'active', source, activatedAt: now } }, { upsert: true });
     } catch (e) {
-      // A concurrent upsert of the same pair won the insert; retrying now matches it.
+      // A concurrent upsert of the same pair won the insert; it is already active.
       if (!isDuplicate(e)) throw e;
-      await this.links.updateOne({ studentId: oid(studentId), coachId: oid(coachId) }, { $set: { status: 'active' } });
     }
   }
 
@@ -114,10 +114,10 @@ export class CoachLinksService implements OnApplicationBootstrap {
     if (existing?.status === 'active') throw new AppException('ALREADY_LINKED', 'این مربی از قبل در فهرست مربیان شماست.', 409);
     if (existing) {
       // The coach had invited this student: adding them by code is the same consent as accepting.
-      await this.links.updateOne({ ...filter, status: 'invited' }, { $set: { status: 'active' } });
+      await this.links.updateOne({ ...filter, status: 'invited' }, { $set: { status: 'active', activatedAt: new Date() } });
     } else {
       try {
-        await this.links.create({ ...filter, status: 'active', source: 'student' });
+        await this.links.create({ ...filter, status: 'active', source: 'student', activatedAt: new Date() });
       } catch (e) {
         if (isDuplicate(e)) throw new AppException('ALREADY_LINKED', 'این مربی از قبل در فهرست مربیان شماست.', 409);
         throw e;
@@ -137,7 +137,7 @@ export class CoachLinksService implements OnApplicationBootstrap {
     if (!isValidObjectId(coachId)) throw inviteNotFound();
     const filter = { studentId, coachId: oid(coachId), status: 'invited' as const };
     if (accept) {
-      const res = await this.links.updateOne(filter, { $set: { status: 'active' } });
+      const res = await this.links.updateOne(filter, { $set: { status: 'active', activatedAt: new Date() } });
       if (!res.matchedCount) throw inviteNotFound();
       await this.emit('coach_invite_accepted', studentId, oid(coachId));
     } else {

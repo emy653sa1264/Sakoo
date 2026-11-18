@@ -89,7 +89,12 @@ export class CoachShareService {
     // Only established links earn a share (a student cannot link a throw-away coach and buy at once).
     const olderThan = new Date(Date.now() - MIN_LINK_AGE_DAYS * 86_400_000);
     const links = await this.col('coach_links')
-      .find({ studentId: { $in: students }, status: 'active', createdAt: { $lte: olderThan } })
+      .find({
+        studentId: { $in: students },
+        status: 'active',
+        // Links made before `activatedAt` existed fall back to their creation time.
+        $or: [{ activatedAt: { $lte: olderThan } }, { activatedAt: { $exists: false }, createdAt: { $lte: olderThan } }],
+      })
       .sort({ createdAt: 1, _id: 1 })
       .toArray();
     const linked = [...new Map(links.map((l) => [String(l.coachId), l.coachId as Types.ObjectId])).values()].filter((c) => !c.equals(p.payerId));
