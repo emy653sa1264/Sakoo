@@ -23,6 +23,7 @@ import {
   Settings,
   ShieldCheck,
   Star,
+  Trophy,
   Store,
   TrendingUp,
   User,
@@ -63,9 +64,11 @@ export const ROLE_BASE: Record<Role, string> = {
 };
 
 const wallet = (base: string): NavItem => ({ to: `${base}/wallet`, label: 'کیف پول', icon: Wallet });
+const competitions: NavItem = { to: '/competitions', label: 'مسابقات', icon: Trophy };
 const platform = (base: string): NavItem[] => [
   { to: `${base}/clubs`, label: 'کلوب حرفه‌ای‌ها', icon: Award, section: 'سکو' },
   { to: '/shop', label: 'فروشگاه', icon: Store },
+  competitions,
 ];
 
 /** Full navigation per role (desktop sidebar + mobile «بیشتر» sheet). Boards 04 & 06, Jp.txt module lists. */
@@ -103,6 +106,7 @@ export const NAV: Record<Role, NavItem[]> = {
     wallet('/parent'),
     { to: '/parent/profile', label: 'پروفایل', icon: User },
     { to: '/shop', label: 'فروشگاه', icon: Store, section: 'سکو' },
+    competitions,
   ],
   club_manager: [
     { to: '/club', label: 'خانه', icon: Home, end: true },
@@ -134,6 +138,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/org/access', label: 'مدیریت دسترسی', icon: KeyRound },
     wallet('/org'),
     { to: '/shop', label: 'فروشگاه', icon: Store, section: 'سکو' },
+    competitions,
   ],
   seller: [
     { to: '/seller', label: 'خانه', icon: Home, end: true },
@@ -143,6 +148,7 @@ export const NAV: Record<Role, NavItem[]> = {
     wallet('/seller'),
     { to: '/seller/notifications', label: 'اعلان‌ها', icon: Bell, badgeKey: 'unreadNotifications' },
     { to: '/shop', label: 'فروشگاه سِکو', icon: Store, section: 'سکو' },
+    competitions,
   ],
   super_admin: [
     { to: '/admin', label: 'نمای کلی', icon: BarChart3, end: true },
@@ -157,6 +163,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/withdrawals', label: 'برداشت‌ها و کیف پول‌ها', icon: Wallet, badgeKey: 'pendingWithdrawals' },
     { to: '/admin/wallet', label: 'کیف پول من', icon: Wallet },
     { to: '/admin/revenue-shares', label: 'سهم‌بری از خرید', icon: PieChart },
+    competitions,
   ],
 };
 
@@ -245,11 +252,12 @@ export function pageTitle(role: Role, pathname: string): string | undefined {
 }
 
 /** Public header links (board 02). */
-export const PUBLIC_NAV: { to: string; label: string }[] = [
+export const PUBLIC_NAV: { to: string; label: string; soon?: boolean }[] = [
   { to: '/', label: 'خانه' },
   { to: '/professional-clubs', label: 'کلوب حرفه‌ای‌ها' },
   { to: '/spaces', label: 'فضاهای تمرینی' },
   { to: '/shop', label: 'فروشگاه' },
+  { to: '/competitions', label: 'مسابقات', soon: true },
   { to: '/blog', label: 'بلاگ' },
   { to: '/terms', label: 'قوانین سایت' },
   { to: '/about', label: 'درباره ما' },
