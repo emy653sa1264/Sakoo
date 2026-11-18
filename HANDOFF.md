@@ -95,3 +95,9 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - Not built: no API, database, competition roles, registration, scoring or cards. The `features.competitions` flag is not read yet.
 - The competition engine (auto categories, bracket generation, referee results) is design-only: `docs/design/training-spaces/` boards 07-09 and 12.
 - Screenshots: `docs/design/training-spaces/phase7-shots/`.
+
+## Training spaces — Phase 4 (coupons, branch `phase4-coupons`) — in progress
+
+- Done (Tasks 1-4): shared schemas (`packages/shared/src/coupon.ts`), API module `apps/api/src/coupons/` (admin CRUD, bulk up to 500, pause/activate, stats, expiry job, `resolve` / atomic `redeem` / `release`, `POST /coupons/check`), admin page `/admin/coupons` (list with usage bars, new/edit form, bulk dialog). Screenshots: `docs/design/training-spaces/phase4-shots/`.
+- Pending: Task 5 (checkout hookup) needs Phases 2 and 3 on main: register `COUPON_RESOLVER`, `couponCode` on booking create, release on unpaid cancel/expiry, web checkout coupon box, stats redemptions with `discount`.
+- Tests: `TEST_MONGO_DB=seko_p4 TEST_REDIS_DB=13 pnpm --filter api test`; coupon suites are `coupons-admin` and `coupons-redeem` (the latter holds the two concurrency tests).

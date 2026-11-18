@@ -32,3 +32,14 @@
 - Extra: paid bookings still `pending` (owner confirmation) when the start passes are cancelled by the job with a full refund. Failed or expired gateway payments mark the released hold `failed`.
 - New wallet entry kinds `space_booking` and `space_refund`; notification types `booking_created|confirmed|rejected|cancelled|completed`.
 - No payout to owners and no commission in this phase (Phase 5). The checkout shows the price from the server's availability slots; the free-cancel and hold durations are described generically in the UI because the settings are admin-only.
+**Phase 4 (coupons), Tasks 1-4**
+- Codes: normalized to ASCII digits, whitespace removed, uppercase; 4-24 chars of A-Z, 0-9, `-`. Auto codes `XXXX-XXXX` (optionally `PREFIX-XXXX-XXXX`) from the look-alike-free alphabet; bulk prefix is normalized, invalid characters dropped, max 8.
+- Redemption is three atomic single-document steps (no transactions): unique per-booking `coupon_redemptions` row (idempotency), guarded upsert on `coupon_usages` (per-customer limit), guarded `$inc` on `coupons.usedCount` (`$expr usedCount < totalUsageLimit`, status/window checked in the filter). A failed step undoes the earlier ones. A process crash between steps can leak one count (errs toward fewer redemptions, never more than the limit).
+- `redeem` failures all return 409 `COUPON_EXHAUSTED` (limits, paused, expired, not started, unknown id). `redeem` takes an optional 4th arg `discount` (stored for revenue-impact stats) for Task 5.
+- `release(bookingId)` is exactly-once via `releasedAt`; unknown bookings are a no-op. Refund after payment keeps the usage (not released); only unpaid cancel/expiry releases (Task 5).
+- Editing: the code is immutable; `usedCount` is never touched; lowering `totalUsageLimit` below `usedCount` is 400, enforced with a guarded update so it also holds under a racing redemption. PATCH applies no create-time defaults. Activating an expired coupon is refused (400); extend `expiresAt` first.
+- `eligibleCustomerIds` accept user ids or mobiles (Persian digits ok); unknown entries give a 400 listing them.
+- Expiry job (`CouponsJob`, every minute, not scheduled under NODE_ENV=test) flips active coupons past `expiresAt` to `expired`; `resolve` also checks `expiresAt` directly so a stale status never lets one through.
+- `POST /coupons/check` is for signed-in users only and rate-limited to 20 checks per user per minute (Redis); anonymous gets 401, so code existence is never revealed publicly.
+- Extra route `GET /admin/coupons/generate-code` (used by «ساخت خودکار»).
+- Web: native `datetime-local` inputs for start/expiry; «ذخیره پیش‌نویس» from the design is not built (no draft status; a coupon can be created then paused); space-specific targeting has no UI yet (API supports `applicableSpaceIds`).

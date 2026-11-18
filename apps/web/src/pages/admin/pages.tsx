@@ -21,6 +21,7 @@ const SettingsPage = lazy(() => import('./settings/SettingsPage'));
 const RevenueSharesPage = lazy(() => import('./settings/RevenueSharesPage'));
 const AdminSpacesPage = lazy(() => import('./spaces/AdminSpacesPage'));
 const AdminBookingsPage = lazy(() => import('./bookings/AdminBookingsPage'));
+const AdminCouponsPage = lazy(() => import('./coupons/AdminCouponsPage'));
 const SpaceFormPage = lazy(() => import('@/pages/spaces/owner/SpaceFormPage'));
 const MyWalletPage = lazy(() => import('@/pages/wallet/WalletPage'));
 
@@ -44,6 +45,7 @@ export const ADMIN_PAGES: Record<string, ReactNode> = {
   bookings: <AdminBookingsPage />,
   spaces: <AdminSpacesPage />,
   'spaces/:id/edit': <SpaceFormPage admin />,
+  coupons: <AdminCouponsPage />,
   users: <UsersPage />,
   'users/:id': <UserDetailPage />,
   reports: <ReportsPage />,
