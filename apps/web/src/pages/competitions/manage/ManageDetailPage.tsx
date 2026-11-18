@@ -41,7 +41,7 @@ function ReasonBox({ label, onSubmit, onClose }: { label: string; onSubmit: (rea
   );
 }
 
-function MatchEditor({ m, competitionId, started, finished }: { m: MatchDto; competitionId: string; started: boolean; finished: boolean }) {
+export function MatchEditor({ m, competitionId, started, finished }: { m: MatchDto; competitionId: string; started: boolean; finished: boolean }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [one, setOne] = useState(String(m.scoreOne ?? ''));

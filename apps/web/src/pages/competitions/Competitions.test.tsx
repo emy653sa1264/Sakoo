@@ -192,3 +192,11 @@ describe('competitions navigation', () => {
     expect(pub?.soon).toBeFalsy();
   });
 });
+
+describe('referee', () => {
+  it('lists playable matches with result entry', async () => {
+    mockFetch({ 'GET /competitions/refereeing': () => [{ id: 'm1', bracketId: 'b', categoryId: 'k', round: 1, number: 1, one: { registrationId: 'a', athleteName: 'علی' }, two: { registrationId: 'b', athleteName: 'رضا' }, bye: false, status: 'ready', corrections: 0, competitionId: 'c1', competitionTitle: 'جام', categoryLabel: 'آزاد' }] });
+    renderAt('/competitions/refereeing', student());
+    expect(await screen.findByRole('button', { name: 'ثبت نتیجه' })).toBeInTheDocument();
+  });
+});
