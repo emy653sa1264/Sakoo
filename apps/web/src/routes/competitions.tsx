@@ -1,0 +1,24 @@
+import type { ComponentType } from 'react';
+import type { RouteObject } from 'react-router';
+import { FullPageLoader, RequireAuth } from './guards';
+
+const page = (path: string, load: () => Promise<{ default: ComponentType }>): RouteObject => ({
+  path,
+  lazy: async () => ({ Component: (await load()).default }),
+  HydrateFallback: FullPageLoader,
+});
+
+/** Public competitions area, mounted inside PublicLayout. Static segments (`my`, `cards`, `verify`) outrank `:id`. */
+export const competitionsPublicRoutes: RouteObject[] = [
+  page('/competitions', () => import('@/pages/competitions/CompetitionsPage')),
+  page('/competitions/verify/:code', () => import('@/pages/competitions/VerifyCardPage')),
+  page('/competitions/:id', () => import('@/pages/competitions/CompetitionDetailPage')),
+  {
+    element: <RequireAuth />,
+    children: [
+      page('/competitions/my', () => import('@/pages/competitions/MyRegistrationsPage')),
+      page('/competitions/cards', () => import('@/pages/competitions/CardsPage')),
+      page('/competitions/:id/register', () => import('@/pages/competitions/RegisterPage')),
+    ],
+  },
+];

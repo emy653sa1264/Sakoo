@@ -21,6 +21,7 @@ import { SELLER_PAGES } from '@/pages/seller/pages';
 import { FullPageLoader, RedirectIfAuthed, RequireAuth, RequireRole } from './guards';
 import { commercePublicRoutes, commerceStandaloneRoutes, walletRolePage } from './commerce';
 import { spacesPublicRoutes } from './spaces';
+import { competitionsPublicRoutes } from './competitions';
 
 // Admin code is split into its own chunk so regular users never download it.
 const AdminShell = lazy(() => import('@/pages/admin/AdminShell'));
@@ -84,7 +85,7 @@ export const routes: RouteObject[] = [
       ...clubPublicRoutes,
       ...commercePublicRoutes,
       ...spacesPublicRoutes,
-      { path: '/competitions', lazy: async () => ({ Component: (await import('@/pages/competitions/CompetitionsComingSoonPage')).default }), HydrateFallback: FullPageLoader },
+      ...competitionsPublicRoutes,
       { path: '/terms', lazy: async () => ({ Component: (await import('@/pages/content/TermsPage')).default }), HydrateFallback: FullPageLoader },
       { path: '/privacy', lazy: async () => ({ Component: (await import('@/pages/content/PrivacyPage')).default }), HydrateFallback: FullPageLoader },
       { path: '/faq', lazy: async () => ({ Component: (await import('@/pages/content/FaqPage')).default }), HydrateFallback: FullPageLoader },

@@ -273,7 +273,7 @@ export const PUBLIC_NAV: { to: string; label: string; soon?: boolean }[] = [
   { to: '/professional-clubs', label: 'کلوب حرفه‌ای‌ها' },
   { to: '/spaces', label: 'فضاهای تمرینی' },
   { to: '/shop', label: 'فروشگاه' },
-  { to: '/competitions', label: 'مسابقات', soon: true },
+  { to: '/competitions', label: 'مسابقات' },
   { to: '/blog', label: 'بلاگ' },
   { to: '/terms', label: 'قوانین سایت' },
   { to: '/about', label: 'درباره ما' },
