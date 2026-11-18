@@ -21,7 +21,7 @@ export const CouponCode = z
   .transform(normalizeCouponCode)
   .pipe(z.string().regex(COUPON_CODE_RE, 'کد کوپن باید ۴ تا ۲۴ نویسه از حروف انگلیسی، رقم و خط تیره باشد.'));
 
-const couponFields = {
+const baseFields = {
   campaignName: z.string().transform(normalizePersianText).pipe(z.string().min(2, 'نام کمپین باید بین ۲ تا ۸۰ نویسه باشد.').max(80, 'نام کمپین باید بین ۲ تا ۸۰ نویسه باشد.')),
   discountType: z.enum([CouponDiscountType.Percentage, CouponDiscountType.FixedAmount], { message: 'نوع تخفیف معتبر نیست.' }),
   discountValue: money('مقدار تخفیف باید عدد صحیح و حداقل ۱ باشد.'),
@@ -30,13 +30,24 @@ const couponFields = {
   startAt: date,
   expiresAt: date,
   totalUsageLimit: z.number().int('سقف استفاده باید عدد صحیح باشد.').min(1, 'سقف استفاده حداقل ۱ است.').nullish(),
-  perCustomerLimit: z.number().int('سقف هر مشتری باید عدد صحیح باشد.').min(1, 'سقف هر مشتری حداقل ۱ است.').default(1),
-  applicableServices: z.array(z.enum(COUPON_SERVICES)).default([]),
-  applicableSportIds: z.array(z.string().min(1)).default([]),
-  applicableSpaceIds: z.array(z.string().min(1)).default([]),
+  perCustomerLimit: z.number().int('سقف هر مشتری باید عدد صحیح باشد.').min(1, 'سقف هر مشتری حداقل ۱ است.'),
+  applicableServices: z.array(z.enum(COUPON_SERVICES)),
+  applicableSportIds: z.array(z.string().min(1)),
+  applicableSpaceIds: z.array(z.string().min(1)),
   /** User ids or mobile numbers; empty = public. */
-  eligibleCustomerIds: z.array(z.string().min(1)).default([]),
-  allowStacking: z.boolean().default(false),
+  eligibleCustomerIds: z.array(z.string().min(1)),
+  allowStacking: z.boolean(),
+};
+
+/** Create-time fields: the same shape with defaults (a PATCH must not get defaults applied). */
+const couponFields = {
+  ...baseFields,
+  perCustomerLimit: baseFields.perCustomerLimit.default(1),
+  applicableServices: baseFields.applicableServices.default([]),
+  applicableSportIds: baseFields.applicableSportIds.default([]),
+  applicableSpaceIds: baseFields.applicableSpaceIds.default([]),
+  eligibleCustomerIds: baseFields.eligibleCustomerIds.default([]),
+  allowStacking: baseFields.allowStacking.default(false),
 };
 
 type Fields = z.infer<z.ZodObject<typeof couponFields>>;
@@ -51,7 +62,7 @@ export const CouponInput = z.object({ code: CouponCode, ...couponFields }).super
 export type CouponInput = z.infer<typeof CouponInput>;
 
 export const CouponPatch = z
-  .object({ ...couponFields, status: z.enum(['active', 'paused']) })
+  .object(baseFields)
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'هیچ تغییری ارسال نشده است.')
   .superRefine(crossChecks);

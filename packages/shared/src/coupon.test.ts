@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CouponBulkInput, CouponInput, normalizeCouponCode } from './coupon';
+import { CouponBulkInput, CouponInput, CouponPatch, normalizeCouponCode } from './coupon';
 
 const base = {
   campaignName: 'تخفیف پاییزه', code: 'AUTUMN-10', discountType: 'percentage', discountValue: 10,
@@ -36,5 +36,9 @@ describe('coupon schemas', () => {
     expect(ok.prefix).toBe('AB1');
     expect(ok.eligibleCustomerIds).toEqual([]);
     expect(CouponBulkInput.safeParse({ ...b, count: 5, prefix: 'ABCDEFGHI' }).success).toBe(false);
+  });
+  it('patch applies no defaults', () => {
+    expect(CouponPatch.parse({ campaignName: 'جدید' })).toEqual({ campaignName: 'جدید' });
+    expect(CouponPatch.safeParse({}).success).toBe(false);
   });
 });
