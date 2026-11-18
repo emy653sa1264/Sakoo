@@ -90,33 +90,48 @@ export const ScoringInput = z
   .object({ win: z.number().int().min(0).max(100), draw: z.number().int().min(0).max(100), loss: z.number().int().min(0).max(100) })
   .strict();
 
-export const CompetitionRulesInput = z
+const RULE_DEFAULTS = {
+  weighInRequired: true,
+  autoCategorize: true,
+  weightModel: 'fixed',
+  format: 'auto',
+  roundRobinMax: 5,
+  splitBySkill: false,
+  scoring: { ...DEFAULT_SCORING },
+  tieBreakers: [...DEFAULT_TIE_BREAKERS],
+  allowDraw: false,
+  autoPublishResults: true,
+  autoGenerateBrackets: false,
+};
+const rulesShape = z
   .object({
     /** Weigh-in must be confirmed before brackets can be generated. */
-    weighInRequired: z.boolean().default(true),
+    weighInRequired: z.boolean(),
     /** Off: paid registrations stay unassigned until the organizer runs the categorization. */
-    autoCategorize: z.boolean().default(true),
-    weightModel: z.enum(WeightModels).default('fixed'),
-    format: z.enum(CompetitionFormats).default('auto'),
-    /** `auto` format: up to this many athletes play a round robin. */
-    roundRobinMax: z.number().int().min(2).max(8).default(5),
-    splitBySkill: z.boolean().default(false),
-    scoring: ScoringInput.default({ ...DEFAULT_SCORING }),
-    tieBreakers: z.array(z.enum(TieBreakers)).min(1).max(5).default([...DEFAULT_TIE_BREAKERS]),
-    allowDraw: z.boolean().default(false),
-    autoPublishResults: z.boolean().default(true),
+    autoCategorize: z.boolean(),
+    weightModel: z.enum(WeightModels),
+    format: z.enum(CompetitionFormats),
+    /** Format auto: up to this many athletes play a round robin. */
+    roundRobinMax: z.number().int().min(2).max(8),
+    splitBySkill: z.boolean(),
+    scoring: ScoringInput,
+    tieBreakers: z.array(z.enum(TieBreakers)).min(1).max(5),
+    allowDraw: z.boolean(),
+    autoPublishResults: z.boolean(),
     /** The expiry job generates the brackets once registration has closed. */
-    autoGenerateBrackets: z.boolean().default(false),
+    autoGenerateBrackets: z.boolean(),
     season: z.string().trim().max(20).optional(),
     rulesVersion: z.string().trim().max(40).optional(),
   })
   .strict();
-export type CompetitionRules = z.infer<typeof CompetitionRulesInput>;
+/** Missing rules (or missing keys) take the defaults. */
+export const CompetitionRulesInput = z.preprocess((v) => (v === undefined ? { ...RULE_DEFAULTS } : v && typeof v === 'object' && !Array.isArray(v) ? { ...RULE_DEFAULTS, ...v } : v), rulesShape);
+export const CompetitionRulesPatch = rulesShape.partial().strict();
+export type CompetitionRules = z.infer<typeof rulesShape>;
 
-const baseFields = {
+const core = {
   title: text(3, 120, 'عنوان باید بین ۳ تا ۱۲۰ نویسه باشد.'),
   sportId: z.string().trim().min(2).max(40),
-  description: text(0, 4000).default(''),
   posterFileId: z.string().trim().min(1).max(64).optional(),
   provinceId: z.string().trim().min(2).max(40),
   cityId: z.string().trim().min(2).max(60),
@@ -129,10 +144,12 @@ const baseFields = {
   capacity: z.number().int('ظرفیت باید عدد صحیح باشد.').min(2, 'ظرفیت حداقل ۲ نفر است.').max(5000, 'ظرفیت حداکثر ۵۰۰۰ نفر است.'),
   /** Registration fee in Toman; 0 = free. */
   fee: z.number().int('هزینه باید عدد صحیح (تومان) باشد.').min(0).max(100_000_000),
-  genders: z.array(z.enum(['male', 'female'])).min(1, 'حداقل یک جنسیت لازم است.').max(2).default(['male', 'female']),
-  ageGroups: z.array(AgeGroupInput).min(1).max(12).default(DEFAULT_AGE_GROUPS),
-  weightClasses: z.array(WeightClassInput).max(120).default([]),
-  rules: CompetitionRulesInput.default(() => CompetitionRulesInput.parse({})),
+};
+const lists = {
+  description: text(0, 4000),
+  genders: z.array(z.enum(['male', 'female'])).min(1, 'حداقل یک جنسیت لازم است.').max(2),
+  ageGroups: z.array(AgeGroupInput).min(1).max(12),
+  weightClasses: z.array(WeightClassInput).max(120),
 };
 
 type Candidate = {
@@ -164,13 +181,22 @@ export function checkCompetition(c: Candidate): string[] {
   return errors;
 }
 
-export const CompetitionBase = z.object(baseFields).strict();
+export const CompetitionBase = z
+  .object({
+    ...core,
+    description: lists.description.default(''),
+    genders: lists.genders.default(['male', 'female']),
+    ageGroups: lists.ageGroups.default(DEFAULT_AGE_GROUPS),
+    weightClasses: lists.weightClasses.default([]),
+    rules: CompetitionRulesInput,
+  })
+  .strict();
 export const CompetitionInput = CompetitionBase.superRefine((c, ctx) => {
   for (const message of checkCompetition(c)) ctx.addIssue({ code: 'custom', message });
 });
 export type CompetitionInput = z.infer<typeof CompetitionInput>;
 /** Partial update; the API merges it onto the stored competition and re-runs `CompetitionInput`. */
-export const CompetitionPatch = CompetitionBase.partial().strict();
+export const CompetitionPatch = z.object({ ...core, ...lists, rules: CompetitionRulesPatch }).partial().strict();
 export type CompetitionPatch = z.infer<typeof CompetitionPatch>;
 
 export const CompetitionRejectInput = z.object({ reason: text(3, 200, 'دلیل رد باید بین ۳ تا ۲۰۰ نویسه باشد.') }).strict();
