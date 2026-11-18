@@ -4,6 +4,7 @@ import { Space, SpaceSchema } from './space.schema.js';
 import { SportClub, SportClubSchema } from '../sport-clubs/sport-club.schema.js';
 import { FilesModule } from '../files/files.controller.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { BookingsModule } from '../bookings/bookings.module.js';
 import { ReferenceModule } from '../reference/reference.controller.js';
 import { SpacesService } from './spaces.service.js';
 import { OwnerSpacesController } from './owner-spaces.controller.js';
@@ -19,6 +20,7 @@ import { PublicSpacesController } from './public-spaces.controller.js';
     FilesModule,
     NotificationsModule,
     ReferenceModule,
+    BookingsModule,
   ],
   providers: [SpacesService],
   // Owner routes (`spaces/mine`) are registered before the public `spaces/:id` so `mine` is never taken as an id.
