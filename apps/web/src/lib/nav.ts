@@ -171,6 +171,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/bookings', label: 'رزروها', icon: CalendarCheck },
     { to: '/admin/coupons', label: 'کوپن‌ها', icon: Ticket },
     { to: '/admin/commission', label: 'کارمزد و درآمد', icon: HandCoins },
+    { to: '/admin/analytics/financial', label: 'تحلیل مالی', icon: TrendingUp },
+    { to: '/admin/analytics/marketing', label: 'تحلیل بازاریابی', icon: Megaphone },
     { to: '/admin/shop', label: 'فروشگاه', icon: Store },
     { to: '/admin/blog', label: 'بلاگ', icon: BookOpen },
     { to: '/admin/reports', label: 'گزارش‌ها', icon: TrendingUp },
