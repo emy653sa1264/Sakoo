@@ -6,6 +6,8 @@ import { Payment, PaymentSchema } from '../payments/payment.schema.js';
 import { SlotsService } from './slots.service.js';
 import { BookingsService } from './bookings.service.js';
 import { BookingsController } from './bookings.controller.js';
+import { OwnerBookingsController } from './owner-bookings.controller.js';
+import { AdminBookingsController } from './admin-bookings.controller.js';
 import { BookingsExpiryJob } from './bookings.expiry.job.js';
 import { WalletModule } from '../wallet/wallet.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
@@ -27,7 +29,8 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     NotificationsModule,
   ],
   providers: [SlotsService, BookingsService, BookingsExpiryJob],
-  controllers: [BookingsController],
+  // `bookings/owner` is registered before `bookings/:id` so `owner` is never taken as an id.
+  controllers: [OwnerBookingsController, BookingsController, AdminBookingsController],
   exports: [SlotsService, BookingsService],
 })
 export class BookingsModule implements OnModuleInit {

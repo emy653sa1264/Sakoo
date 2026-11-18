@@ -336,6 +336,81 @@ export class BookingsService {
     return { items: rows.map((b) => this.toDto(b)), total, page: q.page, pageSize: q.pageSize };
   }
 
+  // ── owner / admin ──────────────────────────────────────────────────────
+
+  private async ownedBy(owner: UserDocument, id: string): Promise<BookingDocument> {
+    const b = isValidObjectId(id) ? await this.bookings.findOne({ _id: id, ownerId: owner._id }).exec() : null;
+    if (!b) throw notFound();
+    return b;
+  }
+
+  private ownerActor(owner: UserDocument): Actor {
+    const approved = owner.roles.filter((r) => r.status === 'approved').map((r) => r.role);
+    return { id: owner._id, role: 'owner', auditRole: approved.includes('club_manager') ? 'club_manager' : 'coach' };
+  }
+
+  /** Paid bookings of the caller's spaces (unpaid holds are not the owner's business). */
+  async listOwner(owner: UserDocument, q: { status?: BookingStatus; spaceId?: string; page: number; pageSize: number }) {
+    const filter: QueryFilter<Booking> = { ownerId: owner._id, paymentStatus: { $in: ['paid', 'refunded'] } };
+    if (q.status) filter.status = q.status;
+    if (q.spaceId) {
+      if (!isValidObjectId(q.spaceId)) return { items: [], total: 0, page: q.page, pageSize: q.pageSize };
+      filter.spaceId = new Types.ObjectId(q.spaceId);
+    }
+    return this.page(filter, { startsAt: -1 }, q);
+  }
+
+  async confirm(owner: UserDocument, id: string): Promise<BookingDto> {
+    const b = await this.ownedBy(owner, id);
+    const done = await this.bookings.findOneAndUpdate(
+      { _id: b._id, status: 'pending', paymentStatus: 'paid' },
+      { $set: { status: 'confirmed' } },
+      { returnDocument: 'after' },
+    );
+    if (!done) throw new AppException('BOOKING_STATE_CONFLICT', 'فقط رزرو پرداخت‌شده و در انتظار تأیید را می‌توان تأیید کرد.', 409);
+    await this.record(this.ownerActor(owner), 'booking.confirm', id, { status: { before: 'pending', after: 'confirmed' } });
+    this.notifications.notifyQuietly([done.customerId], {
+      type: NotificationType.BookingConfirmed,
+      title: `رزرو «${done.spaceName}» برای ${done.date} ساعت ${done.start} تأیید شد.`,
+      link: '/bookings',
+      data: { bookingId: done.id },
+    });
+    return this.toDto(done);
+  }
+
+  /** Owner rejects (or cancels) a paid booking before its start: always a full refund. */
+  async reject(owner: UserDocument, id: string, reason: string, now = new Date()): Promise<BookingDto> {
+    const b = await this.ownedBy(owner, id);
+    const actor = this.ownerActor(owner);
+    const done = await this.end(
+      { _id: b._id, status: { $in: ['pending', 'confirmed'] }, paymentStatus: 'paid', startsAt: { $gt: now } },
+      'rejected',
+      actor,
+      (x) => x.price.finalPayable,
+      reason,
+      now,
+    );
+    if (!done) throw new AppException('BOOKING_STATE_CONFLICT', 'این رزرو دیگر قابل رد کردن نیست.', 409);
+    await this.record(actor, 'booking.reject', id, { status: { before: b.status, after: 'rejected' }, rejectionReason: { before: null, after: reason } });
+    return this.toDto(done);
+  }
+
+  async listAdmin(q: { status?: BookingStatus; q?: string; page: number; pageSize: number }) {
+    const filter: QueryFilter<Booking> = this.searchFilter(q.q);
+    if (q.status) filter.status = q.status;
+    return this.page(filter, { createdAt: -1 }, q);
+  }
+
+  async adminCancel(admin: UserDocument, id: string, reason?: string): Promise<BookingDto> {
+    const b = isValidObjectId(id) ? await this.bookings.findById(id).exec() : null;
+    if (!b) throw notFound();
+    const actor: Actor = { id: admin._id, role: 'admin', auditRole: 'super_admin' };
+    const done = await this.end({ _id: b._id, status: { $in: ['pending', 'confirmed'] } }, 'cancelled', actor, (x) => x.price.finalPayable, reason);
+    if (!done) throw new AppException('BOOKING_STATE_CONFLICT', 'این رزرو قابل لغو نیست.', 409);
+    await this.record(actor, 'booking.admin_cancel', id, { status: { before: b.status, after: 'cancelled' }, ...(reason ? { cancelReason: { before: null, after: reason } } : {}) });
+    return this.toDto(done);
+  }
+
   // ── expiry (called by the job) ─────────────────────────────────────────
 
   /**
