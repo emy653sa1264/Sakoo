@@ -69,9 +69,14 @@ export const ROLE_BASE: Record<Role, string> = {
 
 const wallet = (base: string): NavItem => ({ to: `${base}/wallet`, label: 'کیف پول', icon: Wallet });
 const competitions: NavItem = { to: '/competitions', label: 'مسابقات', icon: Trophy };
-const platform = (base: string): NavItem[] => [
+/** Customer side of the training-space marketplace (every signed-in role except the super admin can book). */
+const findSpaces: NavItem = { to: '/spaces', label: 'رزرو فضای تمرین', icon: Warehouse };
+const myBookings: NavItem = { to: '/bookings', label: 'رزروهای من', icon: CalendarCheck };
+const platform = (base: string, withBookings = true): NavItem[] => [
   { to: `${base}/clubs`, label: 'کلوب حرفه‌ای‌ها', icon: Award, section: 'سکو' },
   { to: '/shop', label: 'فروشگاه', icon: Store },
+  findSpaces,
+  ...(withBookings ? [myBookings] : []),
   competitions,
 ];
 
@@ -104,7 +109,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/bookings', label: 'رزروها', icon: CalendarCheck },
     wallet('/student'),
     { to: '/student/profile', label: 'پروفایل', icon: User },
-    ...platform('/student'),
+    ...platform('/student', false),
   ],
   parent: [
     { to: '/parent', label: 'خانه', icon: Home, end: true },
@@ -114,6 +119,8 @@ export const NAV: Record<Role, NavItem[]> = {
     wallet('/parent'),
     { to: '/parent/profile', label: 'پروفایل', icon: User },
     { to: '/shop', label: 'فروشگاه', icon: Store, section: 'سکو' },
+    findSpaces,
+    myBookings,
     competitions,
   ],
   club_manager: [
@@ -149,6 +156,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/org/access', label: 'مدیریت دسترسی', icon: KeyRound },
     wallet('/org'),
     { to: '/shop', label: 'فروشگاه', icon: Store, section: 'سکو' },
+    findSpaces,
+    myBookings,
     competitions,
   ],
   seller: [
@@ -159,6 +168,8 @@ export const NAV: Record<Role, NavItem[]> = {
     wallet('/seller'),
     { to: '/seller/notifications', label: 'اعلان‌ها', icon: Bell, badgeKey: 'unreadNotifications' },
     { to: '/shop', label: 'فروشگاه سِکو', icon: Store, section: 'سکو' },
+    findSpaces,
+    myBookings,
     competitions,
   ],
   super_admin: [

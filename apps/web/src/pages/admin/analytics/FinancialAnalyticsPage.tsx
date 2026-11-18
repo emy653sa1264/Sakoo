@@ -25,7 +25,7 @@ export default function FinancialAnalyticsPage() {
         <p className="text-sm text-danger">{q.error?.message ?? 'دریافت گزارش ممکن نشد.'}</p>
       ) : (
         <>
-          <p className="text-[13px] text-ink-2">بازه: {d.range.from} تا {d.range.to}</p>
+          <p className="text-[13px] text-ink-2">بازه: <bdi dir="ltr">{d.range.from}</bdi> تا <bdi dir="ltr">{d.range.to}</bdi></p>
           <section aria-label="شاخص‌های مالی" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi label="درآمد ناخالص" value={faMoney(k.grossRevenue)} />
             <Kpi label="بازپرداخت‌ها" value={faMoney(k.refunds)} tone="text-danger" />
