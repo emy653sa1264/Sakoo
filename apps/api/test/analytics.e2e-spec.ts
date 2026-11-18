@@ -287,7 +287,7 @@ describe('phase 6: analytics', () => {
         expect(body.length).toBeGreaterThan(2000);
         expect(body.subarray(0, 5).toString()).toBe('%PDF-');
         const text = await pdfText(body);
-        for (const piece of expected) if (piece !== 'خلاصه') expect(text, piece).toContain(piece);
+        for (const piece of expected) expect(text, piece).toContain(piece);
       }
     });
 
