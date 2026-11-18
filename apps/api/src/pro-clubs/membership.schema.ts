@@ -26,6 +26,51 @@ export class ClubReview {
   @Prop({ required: true }) at: Date;
 }
 
+/** One judge on a video's panel with the judge's evaluation and the admin's approval of it. */
+@Schema({ _id: false })
+export class PanelJudge {
+  @Prop({ type: Types.ObjectId, required: true }) judgeId: Types.ObjectId;
+  /** Name at assignment time. */
+  @Prop({ required: true }) name: string;
+  @Prop({ type: Object }) evaluation?: {
+    decision: 'approve' | 'reject' | 'correction';
+    scores?: { angle?: number; stability?: number; unassisted?: number };
+    feedback?: string;
+    by: Types.ObjectId;
+    at: Date;
+  };
+  @Prop({ type: Object }) approval?: {
+    status: 'approved' | 'rejected';
+    note?: string;
+    by: Types.ObjectId;
+    at: Date;
+    /** Judge fee (Toman) recorded when the evaluation was approved; `owed` until credited to a linked wallet. */
+    fee?: number;
+    feeStatus?: 'owed' | 'paid';
+  };
+}
+
+/** Exactly three judges per submission; the outcome is the majority of the admin-approved evaluations. */
+@Schema({ _id: false })
+export class JudgingPanel {
+  @Prop({ type: [SchemaFactory.createForClass(PanelJudge)], default: [] }) judges: PanelJudge[];
+  @Prop({ type: Types.ObjectId, required: true }) assignedBy: Types.ObjectId;
+  @Prop({ required: true }) assignedAt: Date;
+  @Prop({ type: String }) outcome?: 'approved' | 'rejected' | 'correction_required';
+  @Prop() decidedAt?: Date;
+}
+
+/** Student appeal against a rejection (one per attempt). */
+@Schema({ _id: false })
+export class ClubAppeal {
+  @Prop({ required: true, type: String }) status: 'pending' | 'upheld' | 'denied';
+  @Prop({ required: true }) reason: string;
+  @Prop({ required: true }) filedAt: Date;
+  @Prop() decidedAt?: Date;
+  @Prop({ type: Types.ObjectId }) decidedBy?: Types.ObjectId;
+  @Prop() decisionNote?: string;
+}
+
 @Schema({ _id: false })
 export class ClubHistoryEntry {
   @Prop({ required: true, type: String }) status: ClubStatus;
@@ -46,6 +91,11 @@ export class ClubMembership {
   @Prop({ type: [SchemaFactory.createForClass(VideoSubmission)], default: [] }) submissions: VideoSubmission[];
   @Prop() reviewDueAt?: Date;
   @Prop({ type: SchemaFactory.createForClass(ClubReview) }) review?: ClubReview;
+  /** Absent on memberships that predate the judges panel. */
+  @Prop({ type: SchemaFactory.createForClass(JudgingPanel) }) judging?: JudgingPanel;
+  @Prop({ type: SchemaFactory.createForClass(ClubAppeal) }) appeal?: ClubAppeal;
+  /** After a denied appeal the member may upload exactly one more video: `available` → `used`. */
+  @Prop({ type: String }) extraSubmission?: 'available' | 'used';
   @Prop() certificateCode?: string;
   @Prop({ type: [SchemaFactory.createForClass(ClubHistoryEntry)], default: [] }) history: ClubHistoryEntry[];
   updatedAt: Date;
@@ -55,7 +105,20 @@ export const ClubMembershipSchema = SchemaFactory.createForClass(ClubMembership)
 ClubMembershipSchema.index({ userId: 1, clubId: 1 }, { unique: true });
 ClubMembershipSchema.index({ status: 1, updatedAt: 1 });
 
-export const ClubEvents = { MembershipStatusChanged: 'club.membership_status_changed', CertificateIssued: 'club.certificate_issued' } as const;
+export const ClubEvents = {
+  MembershipStatusChanged: 'club.membership_status_changed',
+  CertificateIssued: 'club.certificate_issued',
+  AppealFiled: 'club.appeal_filed',
+  AppealDecided: 'club.appeal_decided',
+} as const;
+export interface ClubAppealEvent {
+  membershipId: string;
+  userId: string;
+  clubId: string;
+  /** Set on `AppealDecided`. */
+  decision?: 'upheld' | 'denied';
+  note?: string;
+}
 export interface ClubMembershipStatusChangedEvent {
   membershipId: string;
   userId: string;

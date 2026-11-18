@@ -6,6 +6,7 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useClub, useMembership } from '@/features/clubs/api';
+import { AppealSection } from '@/features/clubs/AppealSection';
 import { MembershipPath } from '@/features/clubs/MembershipPath';
 import { currentHeadline, membershipSteps } from '@/features/clubs/steps';
 import { hasMembership, type Membership, type ProClub } from '@/features/clubs/types';
@@ -23,7 +24,8 @@ function memberAction(slug: string, signedIn: boolean, m: Membership | undefined
     case undefined:
       return { label: 'عضویت در کلوب', to: join };
     case 'rejected':
-      return { label: 'شروع دوباره', to: join };
+      // A pending appeal blocks starting over (the server refuses it too).
+      return m.appeal?.status === 'pending' ? null : { label: 'شروع دوباره', to: join };
     case 'registered':
     case 'payment_pending':
       return { label: 'پرداخت حق عضویت', to: join };
@@ -168,6 +170,8 @@ export function ClubDetailPage() {
           </div>
         )}
       </section>
+
+      {m && <AppealSection slug={club.slug} m={m} />}
 
       <div className="grid gap-5 md:grid-cols-2 sm:gap-6">
         <ListCard title="شرایط پذیرش" items={club.requirements} icon="check" />

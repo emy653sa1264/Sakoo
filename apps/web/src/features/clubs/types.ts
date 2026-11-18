@@ -41,9 +41,36 @@ export interface Membership {
   submissionCount: number;
   reviewDueAt?: string;
   review?: { decision: 'approve' | 'reject' | 'correction'; scores?: ReviewScores; feedback?: string; at: string };
+  /** The member may file an appeal now (rejected, none filed in this attempt). */
+  canAppeal?: boolean;
+  appeal?: { status: 'pending' | 'upheld' | 'denied'; reason: string; filedAt: string; decidedAt?: string; decisionNote?: string };
+  /** After a denied appeal: one more upload `available`, then `used`. */
+  extraSubmission?: 'available' | 'used';
   certificateCode?: string;
   history: { status: ClubStatus; at: string; note?: string }[];
   updatedAt: string;
+}
+
+export type EvalDecision = 'approve' | 'reject' | 'correction';
+export interface PanelJudgeDto {
+  judgeId: string;
+  name: string;
+  evaluation?: { decision: EvalDecision; scores?: ReviewScores; feedback?: string; at: string };
+  approval?: { status: 'approved' | 'rejected'; note?: string; at: string; fee?: number; feeStatus?: 'owed' | 'paid' };
+}
+export interface JudgingDto {
+  assignedAt: string;
+  outcome?: 'approved' | 'rejected' | 'correction_required';
+  judges: PanelJudgeDto[];
+}
+/** Admin judges list entry. `effectiveFee` = own fee or the platform default (Toman). */
+export interface Judge {
+  id: string;
+  name: string;
+  active: boolean;
+  mobile?: string;
+  fee?: number;
+  effectiveFee: number;
 }
 
 /** `GET …/membership` when the user never joined. */
@@ -60,6 +87,7 @@ export type PaymentStart = Membership & { amount: number; trackId?: string; paym
 /** Admin detail = membership + owner mobile + last video file. */
 export interface MembershipDetail extends Membership {
   mobile?: string;
+  judging?: JudgingDto;
   videoFile?: { id: string; kind: string; mime: string; size: number; originalName: string };
 }
 

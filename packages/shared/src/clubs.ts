@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { digitsSchema } from './validators';
+import { digitsSchema, mobileSchema } from './validators';
 import { normalizePersianText, toAsciiDigits } from './normalize';
 
 /** Professional clubs (کلوب حرفه‌ای‌ها), certificates, and sport clubs (باشگاه) run by club managers. */
@@ -53,6 +53,37 @@ export const ClubReviewInput = z
   })
   .refine((v) => v.decision === 'approve' || (v.feedback?.length ?? 0) >= 10, { message: REASON_MESSAGE, path: ['feedback'] });
 export type ClubReviewInput = z.infer<typeof ClubReviewInput>;
+
+/** Judges panel (p28): the admin assigns exactly three judges per submission and approves each evaluation. */
+export const JUDGES_PER_PANEL = 3;
+const judgeFee = z.number().int('مبلغ باید عدد صحیح باشد.').min(0).max(1_000_000_000);
+/** `mobile` links the judge to an existing account (the fee is paid to that wallet); `fee` overrides the default fee in Toman. */
+export const JudgeInput = z.object({ name: text(2, 80), mobile: mobileSchema.optional(), fee: judgeFee.optional() });
+export const JudgePatch = z
+  .object({ name: text(2, 80), active: z.boolean(), mobile: mobileSchema.nullable(), fee: judgeFee.nullable() })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'هیچ تغییری ارسال نشده است.');
+/** Platform-wide default fee per approved evaluation (Toman). */
+export const JudgeSettingsPatch = z.object({ defaultFee: judgeFee });
+export const ClubJudgesAssignInput = z.object({
+  judgeIds: z
+    .array(id)
+    .length(JUDGES_PER_PANEL, 'دقیقاً سه داور انتخاب کنید.')
+    .refine((a) => new Set(a).size === a.length, 'یک داور را نمی‌توان دو بار انتخاب کرد.'),
+});
+/** A judge's evaluation (recorded by the admin on the judge's behalf): same shape as the direct review. */
+export const ClubEvaluationInput = ClubReviewInput;
+export const ClubEvaluationApprovalInput = z
+  .object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().max(500).optional() })
+  .refine((v) => v.decision === 'approve' || (v.note?.length ?? 0) >= 10, { message: REASON_MESSAGE, path: ['note'] });
+
+/** Student appeal against a rejected video (p28). */
+export const ClubAppealStatus = { Pending: 'pending', Upheld: 'upheld', Denied: 'denied' } as const;
+export type ClubAppealStatus = (typeof ClubAppealStatus)[keyof typeof ClubAppealStatus];
+export const ClubAppealInput = z.object({ reason: z.string().trim().min(10, REASON_MESSAGE).max(1000) });
+export const ClubAppealDecisionInput = z
+  .object({ decision: z.enum(['uphold', 'deny']), note: z.string().trim().max(1000).optional() })
+  .refine((v) => v.decision === 'uphold' || (v.note?.length ?? 0) >= 10, { message: REASON_MESSAGE, path: ['note'] });
 
 export const CertificateRevokeInput = z.object({ reason: z.string().trim().min(10, REASON_MESSAGE).max(500) });
 

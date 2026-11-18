@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Redis } from 'ioredis';
 import { REDIS } from '../common/redis.module.js';
@@ -9,6 +9,14 @@ import {
   CertificateRevokeInput,
   CertificateTemplateInput,
   CertificateTemplatePatch,
+  ClubAppealDecisionInput,
+  ClubAppealInput,
+  ClubEvaluationApprovalInput,
+  ClubEvaluationInput,
+  ClubJudgesAssignInput,
+  JudgeInput,
+  JudgeSettingsPatch,
+  JudgePatch,
   ClubJoinInput,
   ClubPaymentVerifyInput,
   ClubReviewInput,
@@ -21,6 +29,7 @@ import { ProClubsService } from './pro-clubs.service.js';
 import { MembershipsService } from './memberships.service.js';
 import { CertificatesService } from './certificates.service.js';
 import { CertificateTemplatesService } from './certificate-templates.service.js';
+import { JudgingService } from './judging.service.js';
 import { toProClubDto } from './pro-club.schema.js';
 import { Public } from '../auth/public.decorator.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -34,6 +43,7 @@ export class ProClubsController {
   constructor(
     private readonly clubs: ProClubsService,
     private readonly memberships: MembershipsService,
+    private readonly judging: JudgingService,
   ) {}
 
   @Public()
@@ -83,10 +93,20 @@ export class ProClubsController {
     const { fileId } = parse(ClubVideoInput, body);
     return this.memberships.dto(await this.memberships.submitVideo(user, club, fileId), club);
   }
+
+  /** «ثبت اعتراض»: only after a rejection, once per attempt. */
+  @Post(':slug/membership/appeal')
+  @HttpCode(200)
+  async appeal(@CurrentUser() user: UserDocument, @Param('slug') slug: string, @Body() body: unknown) {
+    const club = await this.clubs.findPublished(slug);
+    const { reason } = parse(ClubAppealInput, body);
+    return this.memberships.dto(await this.judging.fileAppeal(user, club, reason), club);
+  }
 }
 
 const MembershipQuery = z.object({
   status: z.enum(Object.values(ClubStatus) as [ClubStatus, ...ClubStatus[]]).optional(),
+  appeal: z.enum(['pending', 'upheld', 'denied']).optional(),
   clubId: z.string().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -99,7 +119,56 @@ export class AdminProClubsController {
     private readonly clubs: ProClubsService,
     private readonly memberships: MembershipsService,
     private readonly certificates: CertificatesService,
+    private readonly judging: JudgingService,
   ) {}
+
+  @Get('club-judges')
+  judges() {
+    return this.judging.listJudges();
+  }
+
+  @Get('club-judge-settings')
+  judgeSettings() {
+    return this.judging.settings();
+  }
+
+  @Patch('club-judge-settings')
+  updateJudgeSettings(@Body() body: unknown) {
+    return this.judging.updateSettings(parse(JudgeSettingsPatch, body).defaultFee);
+  }
+
+  @Post('club-judges')
+  createJudge(@CurrentUser() admin: UserDocument, @Body() body: unknown) {
+    return this.judging.createJudge(admin, parse(JudgeInput, body));
+  }
+
+  @Patch('club-judges/:id')
+  updateJudge(@Param('id') id: string, @Body() body: unknown) {
+    return this.judging.updateJudge(id, parse(JudgePatch, body));
+  }
+
+  @Put('club-memberships/:id/judges')
+  assignJudges(@Param('id') id: string, @CurrentUser() admin: UserDocument, @Body() body: unknown) {
+    return this.judging.assign(id, admin, parse(ClubJudgesAssignInput, body).judgeIds);
+  }
+
+  @Post('club-memberships/:id/judges/:judgeId/evaluation')
+  @HttpCode(200)
+  evaluate(@Param('id') id: string, @Param('judgeId') judgeId: string, @CurrentUser() admin: UserDocument, @Body() body: unknown) {
+    return this.judging.evaluate(id, judgeId, admin, parse(ClubEvaluationInput, body));
+  }
+
+  @Post('club-memberships/:id/judges/:judgeId/approval')
+  @HttpCode(200)
+  approveEvaluation(@Param('id') id: string, @Param('judgeId') judgeId: string, @CurrentUser() admin: UserDocument, @Body() body: unknown) {
+    return this.judging.approve(id, judgeId, admin, parse(ClubEvaluationApprovalInput, body));
+  }
+
+  @Post('club-memberships/:id/appeal/decision')
+  @HttpCode(200)
+  decideAppeal(@Param('id') id: string, @CurrentUser() admin: UserDocument, @Body() body: unknown) {
+    return this.judging.decideAppeal(id, admin, parse(ClubAppealDecisionInput, body));
+  }
 
   /** Admin DTO adds `prefixLocked`: the club issued certificates, so its certificate prefix is fixed. */
   @Get('professional-clubs')

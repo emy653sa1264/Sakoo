@@ -5,6 +5,8 @@ import { ClubMembership, ClubMembershipSchema } from './membership.schema.js';
 import { Certificate, CertificateSchema, Counter, CounterSchema } from './certificate.schema.js';
 import { CertificateTemplate, CertificateTemplateSchema } from './certificate-template.schema.js';
 import { CertificateTemplatesService } from './certificate-templates.service.js';
+import { ClubJudge, ClubJudgeConfig, ClubJudgeConfigSchema, ClubJudgeSchema } from './judge.schema.js';
+import { JudgingService } from './judging.service.js';
 import { ProClubsService } from './pro-clubs.service.js';
 import { MembershipsService } from './memberships.service.js';
 import { CertificatesService } from './certificates.service.js';
@@ -24,13 +26,15 @@ import { WalletModule } from '../wallet/wallet.module.js';
       { name: Certificate.name, schema: CertificateSchema },
       { name: Counter.name, schema: CounterSchema },
       { name: CertificateTemplate.name, schema: CertificateTemplateSchema },
+      { name: ClubJudge.name, schema: ClubJudgeSchema },
+      { name: ClubJudgeConfig.name, schema: ClubJudgeConfigSchema },
     ]),
     FilesModule,
     UsersModule,
     PaymentsModule,
     WalletModule,
   ],
-  providers: [ProClubsService, MembershipsService, CertificatesService, CertificateTemplatesService],
+  providers: [ProClubsService, MembershipsService, CertificatesService, CertificateTemplatesService, JudgingService],
   controllers: [ProClubsController, AdminProClubsController, AdminCertificateTemplatesController, CertificatesController],
   exports: [ProClubsService, MembershipsService, CertificatesService, CertificateTemplatesService],
 })
