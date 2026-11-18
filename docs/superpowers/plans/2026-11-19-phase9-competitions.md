@@ -100,7 +100,8 @@ Competition: `draft`, `pending_approval`, `rejected`, `registration_open`, `regi
 | `POST /:id/categories/:cid/merge` | `{ intoCategoryId }` | `CategoryDto[]` |
 | `GET /:id/preview` | - | `BracketSummaryDto[]` (nothing is stored) |
 | `POST /:id/brackets/generate` | - | `GenerateReportDto`; needs registration closed, no held payments, weigh-in done when required (409 `WEIGHIN_PENDING`); categories with results are kept (`locked`); 409 `BRACKETS_LOCKED` after the start |
-| `GET /:id/brackets` | - | `BracketDto[]` (active, all results) |
+| `GET /:id/brackets` | - | `BracketDto[]` (active, all results; round-robin brackets carry `standings`) |
+| `GET /:id/standings` | - | `FinalStandingDto[]` (final places per category once complete, regardless of publication) |
 | `GET /:id/brackets/history` | - | `BracketDto[]` including superseded versions, `matches: []` |
 | `PATCH /:id/matches/:mid` | `MatchScheduleInput` `{ court?, scheduledAt?, refereeId? }` | `MatchDto` |
 | `GET /:id/referees`, `POST /:id/referees`, `DELETE /:id/referees/:userId` | `RefereeAssignInput` `{ mobile }` | `RefereeDto[]` |
@@ -109,6 +110,9 @@ Competition: `draft`, `pending_approval`, `rejected`, `registration_open`, `regi
 
 ### Admin (`super_admin`) - prefix `/admin/competitions`
 `GET /?status&q&page&pageSize` (page of `CompetitionDto`), `GET /:id`, `POST /:id/approve` (pending_approval to registration_open), `POST /:id/reject` `{ reason }`. All other management is available to the super admin through the `manage` routes.
+
+### Other error codes
+`ADMIN_APPROVAL_REQUIRED` 403 (weigh-in/data correction after the start, correction of a finished competition: super admin only), `COMPETITION_NOT_STARTED` 409 (results before `start`), `MATCH_ALREADY_CONFIRMED` 409, `RESULT_NOT_SUBMITTED` 409, `MATCH_NOT_READY` 409, `DRAW_NOT_ALLOWED` / `SCORE_MISMATCH` 400, `HOLDS_PENDING` / `CATEGORIZATION_PENDING` / `WEIGHIN_PENDING` / `REGISTRATION_STILL_OPEN` 409 (bracket generation), `DEADLINE_PASSED` 409 (approval), `CAPACITY_BELOW_REGISTERED` 409, `INSUFFICIENT_BALANCE` 402 (wallet payment), `CHILD_NOT_FOUND` / `CATEGORY_NOT_FOUND` / `REFEREE_NOT_FOUND` / `USER_NOT_FOUND` 404.
 
 ### Notes for the UI
 - Eligibility preview has no endpoint: use the exported pure `categorize(...)` from `@seko/shared` with the competition's `ageGroups`, `weightClasses`, `rules.weightModel`, `genders`, `rules.splitBySkill` and `eventDate`.
