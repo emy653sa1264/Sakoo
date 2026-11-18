@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types, isValidObjectId } from 'mongoose';
 import { OfferStatus, SpaceStatus, offerFinalPrice } from '@seko/shared';
-import type { OfferDto, OfferInput, OfferPatch } from '@seko/shared';
+import type { OfferCard, OfferDto, OfferInput, OfferPatch, OfferPublicQuery } from '@seko/shared';
 import { SpaceOffer, type SpaceOfferDocument } from './offer.schema.js';
 import { Space, type SpaceDocument } from '../spaces/space.schema.js';
 import type { UserDocument } from '../users/user.schema.js';
@@ -125,6 +125,68 @@ export class OffersService {
     const found = await this.spaces.find({ _id: { $in: rows.map((r) => r.spaceId) } }).select('name').lean<{ _id: Types.ObjectId; name: string }[]>().exec();
     const names = new Map(found.map((s) => [String(s._id), s.name]));
     return rows.map((o) => this.toDto(o, names.get(String(o.spaceId)) ?? ''));
+  }
+
+  // ── public ─────────────────────────────────────────────────────────────
+
+  private card(o: SpaceOfferDocument, s: SpaceDocument): OfferCard {
+    const first = s.imageFileIds[0];
+    return {
+      id: o.id,
+      spaceId: String(o.spaceId),
+      spaceName: s.name,
+      clubName: s.clubName,
+      sportId: s.sportId,
+      cityId: s.cityId,
+      imageUrl: first ? `/api/v1/public/files/${first}` : undefined,
+      date: o.date,
+      start: o.start,
+      end: o.end,
+      originalPrice: o.originalPrice,
+      discountPercent: o.discountPercent,
+      finalPrice: o.finalPrice,
+      expiresAt: o.expiresAt.toISOString(),
+    };
+  }
+
+  private liveFilter(now = new Date()) {
+    return { status: OfferStatus.Active, expiresAt: { $gt: now } };
+  }
+
+  async publicList(q: OfferPublicQuery) {
+    const spaceFilter: Record<string, unknown> = { status: SpaceStatus.Published };
+    if (q.sportId) spaceFilter.sportId = q.sportId;
+    if (q.cityId) spaceFilter.cityId = q.cityId;
+    const ids = (await this.spaces.find(spaceFilter).select('_id').lean<{ _id: Types.ObjectId }[]>().exec()).map((s) => s._id);
+    const filter = { ...this.liveFilter(), spaceId: { $in: ids } };
+    const [rows, total] = await Promise.all([
+      this.offers.find(filter).sort({ expiresAt: 1, _id: 1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).exec(),
+      this.offers.countDocuments(filter),
+    ]);
+    const spaces = new Map((await this.spaces.find({ _id: { $in: rows.map((r) => r.spaceId) } }).exec()).map((s) => [String(s._id), s]));
+    const items = rows.flatMap((o) => {
+      const s = spaces.get(String(o.spaceId));
+      return s ? [this.card(o, s)] : [];
+    });
+    return { items, total, page: q.page, pageSize: q.pageSize };
+  }
+
+  async publicForSpace(id: string): Promise<OfferCard[]> {
+    const s = isValidObjectId(id) ? await this.spaces.findOne({ _id: id, status: SpaceStatus.Published }).exec() : null;
+    if (!s) throw new AppException('SPACE_NOT_FOUND', 'فضای تمرینی یافت نشد.', 404);
+    const rows = await this.offers.find({ ...this.liveFilter(), spaceId: s._id }).sort({ date: 1, start: 1 }).limit(100).exec();
+    return rows.map((o) => this.card(o, s));
+  }
+
+  /** Marks active/paused offers past `expiresAt`, or whose slot has already started, as expired. Returns how many. */
+  async expireDue(now = new Date()): Promise<number> {
+    const open = [OfferStatus.Active, OfferStatus.Paused];
+    const byTime = await this.offers.updateMany({ status: { $in: open }, expiresAt: { $lte: now } }, { $set: { status: OfferStatus.Expired } });
+    const tomorrow = new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10);
+    const started = await this.offers.find({ status: { $in: open }, date: { $lte: tomorrow } }).select('_id date start').lean<{ _id: Types.ObjectId; date: string; start: string }[]>().exec();
+    const ids = started.filter((o) => slotStartAt(o.date, o.start).getTime() <= now.getTime()).map((o) => o._id);
+    const bySlot = ids.length ? await this.offers.updateMany({ _id: { $in: ids }, status: { $in: open } }, { $set: { status: OfferStatus.Expired } }) : { modifiedCount: 0 };
+    return byTime.modifiedCount + bySlot.modifiedCount;
   }
 
   private conflict(): never {

@@ -4,6 +4,8 @@ import { SpaceOffer, SpaceOfferSchema } from './offer.schema.js';
 import { Space, SpaceSchema } from '../spaces/space.schema.js';
 import { OffersService } from './offers.service.js';
 import { OwnerOffersController } from './owner-offers.controller.js';
+import { PublicOffersController } from './public-offers.controller.js';
+import { OffersExpiryJob } from './offers.expiry.job.js';
 
 @Module({
   imports: [
@@ -12,8 +14,8 @@ import { OwnerOffersController } from './owner-offers.controller.js';
       { name: Space.name, schema: SpaceSchema },
     ]),
   ],
-  providers: [OffersService],
-  controllers: [OwnerOffersController],
+  providers: [OffersService, OffersExpiryJob],
+  controllers: [OwnerOffersController, PublicOffersController],
   exports: [OffersService],
 })
 export class OffersModule {}
