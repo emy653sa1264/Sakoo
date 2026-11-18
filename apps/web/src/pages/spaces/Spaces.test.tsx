@@ -38,8 +38,8 @@ describe('SpacesPage', () => {
 });
 
 describe('SpaceDetailPage', () => {
-  it('shows images, equipment, weekly schedule and a disabled booking button', async () => {
-    mockFetch({ 'GET /spaces/s1': () => detail, 'GET /reference/disciplines': () => sports });
+  it('shows images, equipment, weekly schedule and the booking panel', async () => {
+    mockFetch({ 'GET /spaces/s1': () => detail, 'GET /reference/disciplines': () => sports, 'GET /spaces/s1/availability': () => [] });
     renderPage(<SpaceDetailPage />, { path: '/spaces/s1', pattern: '/spaces/:id' });
     expect(await screen.findByRole('heading', { name: 'سالن تاتامی A' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'تصویر ۲' })).toBeInTheDocument();
@@ -48,8 +48,7 @@ describe('SpaceDetailPage', () => {
     expect(screen.getByText('شنبه')).toBeInTheDocument();
     expect(screen.getByText('دوشنبه')).toBeInTheDocument();
     expect(screen.getByText(/۰۸:۰۰ – ۱۲:۰۰/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'رزرو' })).toBeDisabled();
-    expect(screen.getByText('به‌زودی')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ادامه و پرداخت' })).toBeDisabled();
   });
   it('shows a not-found state', async () => {
     mockFetch({ 'GET /reference/disciplines': () => sports });

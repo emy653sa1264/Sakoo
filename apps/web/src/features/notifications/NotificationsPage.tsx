@@ -64,6 +64,11 @@ const ICONS: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   coach_invited_student: { icon: UserPlus, tone: 'bg-primary-50 text-primary' },
   coach_invite_accepted: { icon: UserPlus, tone: 'bg-success-50 text-success' },
   space_status_changed: { icon: BadgeCheck, tone: 'bg-primary-50 text-primary' },
+  booking_created: { icon: CalendarPlus, tone: 'bg-primary-50 text-primary' },
+  booking_confirmed: { icon: CheckCheck, tone: 'bg-success-50 text-success' },
+  booking_rejected: { icon: FileWarning, tone: 'bg-danger-50 text-danger' },
+  booking_cancelled: { icon: FileWarning, tone: 'bg-warning-50 text-warning' },
+  booking_completed: { icon: CheckCheck, tone: 'bg-primary-50 text-primary' },
 };
 
 function Item({ n, onOpen }: { n: NotificationDto; onOpen: (n: NotificationDto) => void }) {

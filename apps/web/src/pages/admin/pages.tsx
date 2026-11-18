@@ -20,6 +20,7 @@ const ReportsPage = lazy(() => import('./reports/ReportsPage'));
 const SettingsPage = lazy(() => import('./settings/SettingsPage'));
 const RevenueSharesPage = lazy(() => import('./settings/RevenueSharesPage'));
 const AdminSpacesPage = lazy(() => import('./spaces/AdminSpacesPage'));
+const AdminBookingsPage = lazy(() => import('./bookings/AdminBookingsPage'));
 const SpaceFormPage = lazy(() => import('@/pages/spaces/owner/SpaceFormPage'));
 const MyWalletPage = lazy(() => import('@/pages/wallet/WalletPage'));
 
@@ -40,6 +41,7 @@ export const ADMIN_PAGES: Record<string, ReactNode> = {
   'clubs/manage/:clubId': <ClubFormPage />,
   'clubs/templates': <CertificateTemplatesPage />,
   certificates: <CertificatesAdminPage />,
+  bookings: <AdminBookingsPage />,
   spaces: <AdminSpacesPage />,
   'spaces/:id/edit': <SpaceFormPage admin />,
   users: <UsersPage />,
