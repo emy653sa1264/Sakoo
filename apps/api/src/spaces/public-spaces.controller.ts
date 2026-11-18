@@ -1,7 +1,8 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { SpaceSearchQuery } from '@seko/shared';
 import { Public } from '../auth/public.decorator.js';
+import { PublicRateLimitGuard } from '../common/public-rate-limit.guard.js';
 import { parse } from '../common/zod.js';
 import { SpacesService } from './spaces.service.js';
 import { SlotsService } from '../bookings/slots.service.js';
@@ -14,6 +15,7 @@ const AvailabilityQuery = z.object({
 
 /** Token-free marketplace: published spaces only. */
 @Public()
+@UseGuards(PublicRateLimitGuard)
 @Controller('spaces')
 export class PublicSpacesController {
   constructor(

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { normalizePersianText } from './normalize';
+import { normalizePersianText, toAsciiDigits } from './normalize';
 import type { OfferStatus } from './spaces';
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'ساعت را به شکل HH:mm وارد کنید.');
