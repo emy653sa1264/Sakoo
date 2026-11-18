@@ -144,3 +144,8 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - Tests: `apps/api/test/competitions-lifecycle|registration|brackets.e2e-spec.ts`, `competition-helpers.ts`; shared `competition.test.ts`.
 - Web: not built (the `/competitions` page is still the Phase 7 placeholder). The web agent should add the new `CompetitionNotificationType` values to the notification icon map, use `categorize` from shared for the eligibility preview, render the card QR from `qrPayload`, and add admin/organizer pages per designs 07-09 and 12.
 - Not done: group stage and double elimination formats, third-place match, club bulk registration, document uploads, competition revenue in analytics (see the Phase 9 gaps in the decisions file).
+
+## Training spaces — Phase 9 (competitions web, branch `phase9-web`)
+- Built on `phase9-competitions` (shared + API). Web only: `features/competitions/api.ts` (typed client for every contract route), `pages/competitions/*` (public list/detail/register/my/cards/verify/referee, `manage/*` organizer + admin), `routes/competitions.tsx`, nav entries «مسابقات من» (club, coach) and «مدیریت مسابقات» (admin).
+- Tests: `pages/competitions/Competitions.test.tsx` (17) and `manage/Manage.test.tsx` (9); full web suite 107 files / 590 tests green before the referee page, `pnpm -r build` green.
+- Screenshots (API fixtures, no backend) in `docs/design/training-spaces/phase9-shots/`, 390 and 1280 px, zero horizontal overflow. Rulings and gaps: `docs/superpowers/decisions-phase5.md` (Phase 9 web).
