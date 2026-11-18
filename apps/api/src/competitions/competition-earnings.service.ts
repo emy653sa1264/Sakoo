@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types } from 'mongoose';
-import { COMPETITION_FEE_KIND, WalletEntryKind } from '@seko/shared';
+import { COMPETITION_FEE_KIND, CompetitionStatus, WalletEntryKind } from '@seko/shared';
 import type { CompetitionFinanceDto } from '@seko/shared';
 import { Competition, CompetitionEarning, CompetitionRegistration, type CompetitionRegistrationDocument } from './competition.schema.js';
 import { isDup } from './competitions.helpers.js';
@@ -83,6 +83,9 @@ export class CompetitionEarningsService {
     const due = await this.rows.find({ status: 'pending', settleAfter: { $lte: now } }).limit(500).exec();
     let n = 0;
     for (const e of due) {
+      // Only finished competitions pay out: a finished one can no longer be cancelled/refunded, so no double payout.
+      const comp = await this.competitions.findById(e.competitionId).select({ status: 1 }).lean();
+      if (!comp || comp.status !== CompetitionStatus.Finished) continue;
       const reg = await this.regs.findById(e.registrationId).lean();
       if (!reg) continue;
       if (reg.paymentStatus === 'refunded') {

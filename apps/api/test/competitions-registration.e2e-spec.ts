@@ -315,6 +315,10 @@ describe('competitions: registration, payment, capacity, refund, earnings', () =
       expect(await balance(t, w.managerId)).toBe(0);
       await t.mongo.collection('competitions').updateOne({ _id: oid(cid) }, { $set: { endsAt: new Date(Date.now() - 1000) } });
       await t.mongo.collection('competition_earnings').updateMany({}, { $set: { settleAfter: new Date(Date.now() - 1000) } });
+      // time alone is not enough: an unfinished (still cancellable) competition is never paid out
+      expect((await job().run()).settled).toBe(0);
+      expect(await balance(t, w.managerId)).toBe(0);
+      await t.mongo.collection("competitions").updateOne({ _id: oid(cid) }, { $set: { status: "finished" } });
       expect((await job().run()).settled).toBe(3);
       expect((await job().run()).settled).toBe(0);
       expect(await balance(t, w.managerId)).toBe(275000);
