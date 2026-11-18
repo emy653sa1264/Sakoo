@@ -33,7 +33,7 @@ describe('competitions: weigh-in, brackets, referees, results, standings, cards'
     const out: Ath[] = [];
     for (let i = 0; i < n; i++) {
       const mobile = `0912777${String(++seq).padStart(4, '0')}`;
-      const u = await userWithRole(t, mobile, 'student', 0);
+      const u = await userWithRole(t, mobile, 'student', 1_000_000);
       const r = (await register(t, u.token, cid, { declaredWeight: 55, ...over(i) }).expect(201)).body.registration;
       out.push({ token: u.token, id: u.id, regId: r.id, mobile });
     }
@@ -144,7 +144,7 @@ describe('competitions: weigh-in, brackets, referees, results, standings, cards'
       await result(firstMatch.id, 'one', outsider).expect(404);
       await post(`${API}/competitions/matches/${firstMatch.id}/confirm`, outsider).expect(404);
       const mine = (await get(`${API}/competitions/refereeing`, referee.token).expect(200)).body as (M & { competitionTitle: string })[];
-      expect(mine.map((m) => m.id)).toEqual([firstMatch.id]);
+      expect(mine.map((m) => m.id)).toContain(firstMatch.id); // the other ready match is round 2 between two bye winners
       expect(mine[0].competitionTitle).toBeTruthy();
 
       await post(`${API}/competitions/matches/${firstMatch.id}/result`, referee.token, { scoreOne: 5, scoreTwo: 3, winner: 'draw' }).expect(400); // no draws in elimination
@@ -189,7 +189,7 @@ describe('competitions: weigh-in, brackets, referees, results, standings, cards'
       expect(st).toHaveLength(1);
       expect(st[0].complete).toBe(true);
       const ranks = st[0].places.map((p) => p.rank).sort();
-      expect(ranks).toEqual([1, 2, 3, 3]);
+      expect(ranks).toEqual([1, 2, 3, 3, 5]); // champion, finalist, joint third, the quarter-final loser
       const champion = st[0].places.find((p) => p.rank === 1)!.participant.registrationId;
       const champ = list.find((a) => a.regId === champion)!;
 
@@ -198,9 +198,8 @@ describe('competitions: weigh-in, brackets, referees, results, standings, cards'
       const verify = (await t.http().get(`${API}/public/competition-cards/${cards[0].code}`).expect(200)).body;
       expect(Object.keys(verify).sort()).toEqual(['competition', 'name', 'result', 'valid']);
       expect(verify).toMatchObject({ valid: true, name: cards[0].athleteName, competition: expect.any(String), result: { rank: 1 } });
-      const loser = list.find((a) => !st[0].places.some((p) => p.participant.registrationId === a.regId))!;
-      const lc = (await get(`${API}/competitions/cards/mine`, loser.token).expect(200)).body;
-      expect(lc[0].result).toBeUndefined();
+      const fifth = list.find((a) => a.regId === st[0].places.find((p) => p.rank === 5)!.participant.registrationId)!;
+      expect((await get(`${API}/competitions/cards/mine`, fifth.token).expect(200)).body[0].result).toEqual({ rank: 5, label: 'رتبهٔ 5' });
 
       // public bracket is readable without a token and shows results
       const pub = (await t.http().get(`${API}/competitions/${cid}/brackets`).expect(200)).body as B[];
@@ -238,13 +237,13 @@ describe('competitions: weigh-in, brackets, referees, results, standings, cards'
       await addReferee(cid);
       await post(manage(cid, '/start'), w.manager).expect(200);
       const first = (await brackets(cid))[0].matches.find((m) => m.status === 'ready')!;
-      const correct = (mid: string, winner: 'one' | 'two', token = w.manager, reason: string | undefined = 'اشتباه در ثبت امتیاز') =>
+      const correct = (mid: string, winner: 'one' | 'two', token = w.manager, reason = 'اشتباه در ثبت امتیاز') =>
         post(`${API}/competitions/matches/${mid}/correct`, token, { scoreOne: winner === 'one' ? 7 : 2, scoreTwo: winner === 'one' ? 2 : 7, winner, ...(reason ? { reason } : {}) });
       await correct(first.id, 'two').expect(409); // not confirmed yet
       await result(first.id, 'one').expect(200);
       await confirm(first.id).expect(200);
       await correct(first.id, 'two', referee.token).expect(404); // referees cannot rewrite official results
-      await correct(first.id, 'two', w.manager, undefined).expect(400);
+      await correct(first.id, 'two', w.manager, '').expect(400);
       const fixed = (await correct(first.id, 'two').expect(200)).body;
       expect(fixed).toMatchObject({ status: 'confirmed', winner: 'two', scoreOne: 2, scoreTwo: 7, corrections: 1 });
       const [b] = await brackets(cid);
@@ -274,7 +273,7 @@ describe('competitions: weigh-in, brackets, referees, results, standings, cards'
       const final = b.matches.find((m) => m.round === 3)!;
       const oldChampion = final.winner === 'one' ? final.one! : final.two!;
       const other = final.winner === 'one' ? final.two! : final.one!;
-      await post(`${API}/competitions/matches/${final.id}/correct`, w.manager, { scoreOne: final.winner === 'one' ? 1 : 9, scoreTwo: final.winner === 'one' ? 9 : 1, winner: final.winner === 'one' ? 'two' : 'one', reason: 'داور اشتباه برنده را اعلام کرد' }).expect(200);
+      await post(`${API}/competitions/matches/${final.id}/correct`, w.admin, { scoreOne: final.winner === 'one' ? 1 : 9, scoreTwo: final.winner === 'one' ? 9 : 1, winner: final.winner === 'one' ? 'two' : 'one', reason: 'داور اشتباه برنده را اعلام کرد' }).expect(200);
       const st = (await t.http().get(`${API}/competitions/${cid}/standings`).expect(200)).body as { places: { rank: number; participant: { registrationId: string } }[] }[];
       expect(st[0].places.find((p) => p.rank === 1)!.participant.registrationId).toBe(other.registrationId);
       expect(st[0].places.find((p) => p.rank === 2)!.participant.registrationId).toBe(oldChampion.registrationId);
@@ -376,10 +375,23 @@ describe('competitions: weigh-in, brackets, referees, results, standings, cards'
       expect(rep2.generated).toHaveLength(1);
       const [br] = await brackets(cid);
       expect(br.matches.length).toBeGreaterThan(0);
+    });
 
-      // a weigh-in after generation flags the bracket; regeneration clears it
-      await post(manage(cid, `/registrations/${c.regId}/weigh-in`), w.manager, { actualWeight: 56 }).expect(200);
-      expect((await brackets(cid))[0].stale).toBe(true);
+    it('a weigh-in that moves an athlete to another group flags both brackets stale; regenerating clears it', async () => {
+      const light = await athletes(cid, 2, () => ({ declaredWeight: 48 }));
+      const mid = await athletes(cid, 2, () => ({ declaredWeight: 55 }));
+      await weighAll(cid, light, 48);
+      await weighAll(cid, mid, 55);
+      await closeAndGenerate(cid);
+      expect((await brackets(cid)).map((b) => b.stale)).toEqual([false, false]);
+      await post(manage(cid, `/registrations/${light[0].regId}/weigh-in`), w.manager, { actualWeight: 56 }).expect(200);
+      expect((await brackets(cid)).map((b) => b.stale)).toEqual([true, true]);
+      const rep = (await generate(cid).expect(200)).body;
+      expect(rep.generated).toHaveLength(1); // the light group has a single athlete left
+      expect(rep.skipped).toHaveLength(1);
+      const after = await brackets(cid);
+      expect(after).toHaveLength(1);
+      expect(after[0]).toMatchObject({ stale: false, generationVersion: 2 });
     });
 
     it('weigh-in is the organizer\'s: others get 404/403; after the start only the super admin may change data', async () => {

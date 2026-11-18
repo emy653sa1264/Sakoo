@@ -11,7 +11,7 @@ import {
   type WeightClass,
   type WeightModel,
 } from './competition-engine';
-import { CompetitionFormats, DEFAULT_SCORING, DEFAULT_TIE_BREAKERS, TieBreakers, type BracketFormat, type CompetitionFormat, type ScoringRules, type StandingRow, type TieBreaker } from './competition-bracket';
+import { CompetitionFormats, DEFAULT_SCORING, DEFAULT_TIE_BREAKERS, TieBreakers, type BracketFormat, type CompetitionFormat, type StandingRow } from './competition-bracket';
 
 /**
  * draft -> pending_approval -> registration_open (published by the admin) -> registration_closed -> brackets_generated
