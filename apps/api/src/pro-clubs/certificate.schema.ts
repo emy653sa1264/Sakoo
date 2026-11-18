@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { type HydratedDocument, Types } from 'mongoose';
-import type { CertificateStatus } from '@seko/shared';
+import type { CertificateIndicatorValue, CertificateStatus, CertificateTheme } from '@seko/shared';
 
 /** Official SEKO certificate (never a skill badge). Holder data is a snapshot taken at issue time. */
 @Schema({ timestamps: true, collection: 'certificates' })
@@ -18,6 +18,9 @@ export class Certificate {
   @Prop({ required: true }) issuedAt: Date;
   @Prop({ type: Types.ObjectId, required: true }) issuedBy: Types.ObjectId;
   @Prop({ required: true, type: String, default: 'active' }) status: CertificateStatus;
+  /** Template snapshot taken at issue time (absent on certificates issued before templates existed). */
+  @Prop({ type: Object }) theme?: CertificateTheme;
+  @Prop({ type: [Object] }) indicators?: CertificateIndicatorValue[];
   @Prop() revokedAt?: Date;
   @Prop() revokeReason?: string;
 }

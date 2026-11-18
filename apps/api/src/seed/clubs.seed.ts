@@ -16,6 +16,7 @@ import { MembershipsService } from '../pro-clubs/memberships.service.js';
 import { CertificatesService } from '../pro-clubs/certificates.service.js';
 import { ProClub, ProClubDocument } from '../pro-clubs/pro-club.schema.js';
 import { Counter } from '../pro-clubs/certificate.schema.js';
+import { CertificateTemplatesService } from '../pro-clubs/certificate-templates.service.js';
 import { SportClubsService } from '../sport-clubs/sport-clubs.service.js';
 import { MockZibalGateway, PAYMENT_GATEWAY } from '../payments/gateway.js';
 
@@ -66,6 +67,34 @@ export const CLUB_180_SEED = {
   published: true,
 };
 
+/** Example for the certificate templates: a juggling («روپایی») club whose certificate shows two measured indicators. */
+export const CLUB_RUPAYI_SEED = {
+  slug: 'rupayi',
+  title: 'کلوب روپایی',
+  englishTitle: 'Juggling Club',
+  description: 'تعداد روپایی پیاپی خود را با ویدیوی استاندارد ثبت کنید؛ داوران سکو شمارش را بازبینی می‌کنند.',
+  fee: 290000,
+  certificatePrefix: 'SK-RP',
+  level: 'روپایی پیاپی',
+  requirements: ['اجرای روپایی پیاپی بدون افتادن توپ'],
+  videoStandards: ['دوربین ثابت و تمام بدن در کادر', 'MP4 یا MOV، حداقل ۷۲۰p، بین ۱۵ تا ۶۰ ثانیه'],
+  reviewDays: 7,
+  published: true,
+};
+export const RUPAYI_TEMPLATE_SEED = {
+  disciplineId: 'taekwondo',
+  preset: 'modern' as const,
+  primaryColor: '#0F5132',
+  accentColor: '#F59E0B',
+  logoFileId: null,
+  heading: 'گواهی رسمی روپایی',
+  bodyText: '',
+  indicators: [
+    { key: 'juggles', label: 'تعداد روپایی موفق', type: 'number' as const, unit: 'بار', order: 0 },
+    { key: 'camera_angle', label: 'زاویهٔ دوربین', type: 'angle' as const, unit: 'درجه', order: 1 },
+  ],
+};
+
 export async function seedClubs(app: INestApplicationContext, superAdmin: UserDocument): Promise<string> {
   const users = app.get(UsersService);
   const files = app.get(FilesService);
@@ -112,6 +141,13 @@ export async function seedClubs(app: INestApplicationContext, superAdmin: UserDo
   // Professional club.
   const club: ProClubDocument = (await clubModel.findOne({ slug: CLUB_180_SEED.slug }).exec()) ?? (await proClubs.create(CLUB_180_SEED));
 
+  // Example template: «روپایی» (successful juggles count + camera angle). No football discipline exists yet, so it is bound to taekwondo.
+  const rupayi: ProClubDocument = (await clubModel.findOne({ slug: CLUB_RUPAYI_SEED.slug }).exec()) ?? (await proClubs.create(CLUB_RUPAYI_SEED));
+  const templates = app.get(CertificateTemplatesService);
+  if (!(await templates.forClubDiscipline(rupayi._id, RUPAYI_TEMPLATE_SEED.disciplineId))) {
+    await templates.create({ clubId: rupayi.id as string, ...RUPAYI_TEMPLATE_SEED }, superAdmin);
+  }
+
   // سارا: certificate SK-180-0427 (as on board 07).
   if (!(await memberships.findMine(sara, club))) {
     await counterModel.updateOne({ key: `certificate:${club.certificatePrefix}`, seq: { $lt: 426 } }, { $set: { seq: 426 } }, { upsert: true }).catch(() => undefined);
@@ -151,5 +187,5 @@ export async function seedClubs(app: INestApplicationContext, superAdmin: UserDo
     await sportClubs.answerInvite(coach, club.id, true).catch(() => undefined);
   }
 
-  return 'clubs: 180 club, SK-180-0427, 1 under review, club manager + legal entity (fars)';
+  return 'clubs: 180 club, SK-180-0427, روپایی club + certificate template, 1 under review, club manager + legal entity (fars)';
 }

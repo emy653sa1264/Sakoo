@@ -3,10 +3,12 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ProClub, ProClubSchema } from './pro-club.schema.js';
 import { ClubMembership, ClubMembershipSchema } from './membership.schema.js';
 import { Certificate, CertificateSchema, Counter, CounterSchema } from './certificate.schema.js';
+import { CertificateTemplate, CertificateTemplateSchema } from './certificate-template.schema.js';
+import { CertificateTemplatesService } from './certificate-templates.service.js';
 import { ProClubsService } from './pro-clubs.service.js';
 import { MembershipsService } from './memberships.service.js';
 import { CertificatesService } from './certificates.service.js';
-import { AdminProClubsController, CertificatesController, ProClubsController } from './pro-clubs.controller.js';
+import { AdminCertificateTemplatesController, AdminProClubsController, CertificatesController, ProClubsController } from './pro-clubs.controller.js';
 import { FilesModule } from '../files/files.controller.js';
 import { UsersModule } from '../users/users.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
@@ -21,15 +23,16 @@ import { WalletModule } from '../wallet/wallet.module.js';
       { name: ClubMembership.name, schema: ClubMembershipSchema },
       { name: Certificate.name, schema: CertificateSchema },
       { name: Counter.name, schema: CounterSchema },
+      { name: CertificateTemplate.name, schema: CertificateTemplateSchema },
     ]),
     FilesModule,
     UsersModule,
     PaymentsModule,
     WalletModule,
   ],
-  providers: [ProClubsService, MembershipsService, CertificatesService],
-  controllers: [ProClubsController, AdminProClubsController, CertificatesController],
-  exports: [ProClubsService, MembershipsService, CertificatesService],
+  providers: [ProClubsService, MembershipsService, CertificatesService, CertificateTemplatesService],
+  controllers: [ProClubsController, AdminProClubsController, AdminCertificateTemplatesController, CertificatesController],
+  exports: [ProClubsService, MembershipsService, CertificatesService, CertificateTemplatesService],
 })
 export class ProClubsModule implements OnModuleInit {
   constructor(

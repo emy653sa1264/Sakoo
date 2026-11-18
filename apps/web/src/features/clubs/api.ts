@@ -1,9 +1,10 @@
-import type { ClubStatus, ProClubInput } from '@seko/shared';
+import type { CertificateTemplateInput, CertificateTemplatePatch, ClubStatus, ProClubInput } from '@seko/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type {
   AdminProClub,
   Certificate,
+  CertificateTemplate,
   Membership,
   MembershipDetail,
   MembershipList,
@@ -29,6 +30,7 @@ export const clubKeys = {
   admin: ['admin', 'club-memberships'] as const,
   /** Every club, drafts included (management screen). */
   adminClubs: ['admin', 'pro-clubs'] as const,
+  templates: ['admin', 'certificate-templates'] as const,
 };
 
 /* ---------- public + member ---------- */
@@ -74,7 +76,8 @@ export const reviewMembership = (
   body: { decision: 'approve' | 'reject' | 'correction'; scores?: ReviewScores; feedback?: string },
 ) => api<Membership>(`/admin/club-memberships/${enc(id)}/review`, { method: 'POST', body });
 
-export const issueCertificate = (id: string) => api<Certificate>(`/admin/club-memberships/${enc(id)}/certificate`, { method: 'POST' });
+export const issueCertificate = (id: string, indicatorValues: Record<string, number | string> = {}) =>
+  api<Certificate>(`/admin/club-memberships/${enc(id)}/certificate`, { method: 'POST', body: { indicatorValues } });
 
 export const revokeCertificate = (code: string, reason: string) =>
   api<Certificate>(`/admin/certificates/${enc(code)}/revoke`, { method: 'POST', body: { reason } });
@@ -86,3 +89,13 @@ export const createClub = (body: ProClubInput) => api<AdminProClub>('/admin/prof
 /** PATCH: send only the changed fields. */
 export const updateClub = (id: string, body: Partial<ProClubInput>) => api<AdminProClub>(`/admin/professional-clubs/${enc(id)}`, { method: 'PATCH', body });
 export const useAdminClubs = () => useQuery({ queryKey: clubKeys.adminClubs, queryFn: fetchAdminClubs });
+
+/* ---------- admin: certificate templates ---------- */
+
+export const fetchTemplates = () => api<CertificateTemplate[]>('/admin/certificate-templates');
+export const createTemplate = (body: Partial<CertificateTemplateInput> & { clubId: string; disciplineId: string }) =>
+  api<CertificateTemplate>('/admin/certificate-templates', { method: 'POST', body });
+export const updateTemplate = (id: string, body: CertificateTemplatePatch) =>
+  api<CertificateTemplate>(`/admin/certificate-templates/${enc(id)}`, { method: 'PATCH', body });
+export const deleteTemplate = (id: string) => api<{ ok: true }>(`/admin/certificate-templates/${enc(id)}`, { method: 'DELETE' });
+export const useTemplates = () => useQuery({ queryKey: clubKeys.templates, queryFn: fetchTemplates, retry: false });

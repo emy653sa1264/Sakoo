@@ -16,7 +16,11 @@ describe('seed: clubs', () => {
     await seedClubs(t.app, admin);
 
     const clubs = await t.http().get('/api/v1/professional-clubs').expect(200);
-    expect(clubs.body).toEqual([expect.objectContaining({ slug: '180', fee: 490000 })]);
+    expect(clubs.body).toEqual([expect.objectContaining({ slug: '180', fee: 490000 }), expect.objectContaining({ slug: 'rupayi' })]);
+    const { token: adminToken } = await login(t, '09120000000', 'Admin@1234');
+    const tpl = await t.http().get('/api/v1/admin/certificate-templates').set(auth(adminToken)).expect(200);
+    expect(tpl.body).toHaveLength(1);
+    expect(tpl.body[0].indicators.map((i: { key: string }) => i.key)).toEqual(['juggles', 'camera_angle']);
 
     const v = await t.http().get('/api/v1/verify/SK-180-0427').expect(200);
     expect(v.body).toMatchObject({ valid: true, holderName: 'سارا محمدی', discipline: 'تکواندو' });

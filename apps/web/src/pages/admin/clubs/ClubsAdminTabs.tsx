@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 const LINKS = [
   { to: '/admin/clubs', label: 'داوری ویدیو', end: true },
   { to: '/admin/clubs/manage', label: 'مدیریت کلوب‌ها', end: false },
+  { to: '/admin/clubs/templates', label: 'قالب گواهی', end: false },
 ];
 
 /** Links the two «کلوب‌های حرفه‌ای» admin screens (review queue ↔ club management) under the one nav item. */
