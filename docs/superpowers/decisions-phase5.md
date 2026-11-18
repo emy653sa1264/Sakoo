@@ -71,3 +71,9 @@
 - Legacy paid bookings (paid before Phase 5, no stored commission) are priced with the current rules the first time the job back-fills their ledger row, and the result is stored on the booking.
 - Late customer cancellation (no refund, booking stays paid) still settles to the owner after the session end, because the customer forfeited the money; this refines the suggested "not for cancelled bookings".
 - Owner earnings routes are `GET /earnings/mine` (club_manager, coach); web pages `/club/earnings` and `/coach/earnings` (nav «درآمد من»), admin page `/admin/commission` (nav «کارمزد و درآمد»). Overrides are entered by space or owner id in the admin UI (no picker yet).
+**Phase 4 (coupons), Task 5 checkout**
+- A coupon supplied at booking creation that cannot be used is a 409 with code `COUPON_<REASON>` and the Persian reason; a usable code that simply did not apply (club offer better, stacking off) books at the quoted price without redeeming.
+- Order in `create`: reserve slot, quote, claim offer, redeem coupon (booking id as the idempotency key), create booking, pay. Each later failure undoes the earlier steps (slot, offer, coupon).
+- A coupon use is released only when a booking ends unpaid (cancel, hold expiry, failed first payment, admin cancel before payment). After payment it stays used, also after a refund (user ruling).
+- Final price 0: no `wallet.debit`, no gateway, no revert credit; the booking is marked paid with `payWith` wallet. The checkout button reads «ثبت رزرو رایگان».
+- Resolver adapter returns null for unusable codes (the pricing engine then ignores the code); the customer-facing reason comes from `POST /coupons/check` and from the create error.

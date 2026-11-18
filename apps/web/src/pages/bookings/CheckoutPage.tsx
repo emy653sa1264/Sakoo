@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, CreditCard, Wallet } from 'lucide-react';
+import { ArrowRight, CreditCard, Ticket, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { bookingKeys, createBooking, faIsoDate, fetchAvailability, fetchQuote, type PayWith } from '@/features/bookings/api';
+import { bookingKeys, checkCoupon, createBooking, faIsoDate, fetchAvailability, fetchQuote, type PayWith } from '@/features/bookings/api';
 import { goToGateway } from '@/features/commerce/redirect';
 import { commerceKeys, fetchWallet } from '@/features/commerce/api';
 import { fetchSpace, spaceKeys } from '@/features/spaces/api';
@@ -25,6 +26,9 @@ export default function CheckoutPage() {
   const qc = useQueryClient();
   const [payWith, setPayWith] = useState<PayWith>('wallet');
   const [error, setError] = useState<string>();
+  const [codeInput, setCodeInput] = useState('');
+  const [code, setCode] = useState('');
+  const [codeMsg, setCodeMsg] = useState<{ ok: boolean; text: string }>();
 
   const space = useQuery({ queryKey: spaceKeys.detail(id), queryFn: () => fetchSpace(id) });
   const avail = useQuery({ queryKey: bookingKeys.availability(id, date), queryFn: () => fetchAvailability(id, date), enabled: !!date });
@@ -37,8 +41,9 @@ export default function CheckoutPage() {
   const listTotal = covered.reduce((s, x) => s + x.price, 0);
   // The payable amount is the server's quote (offer, coupon); the slot sum is only the fallback while it loads.
   const quote = useQuery({
-    queryKey: bookingKeys.quote(id, date, start, units),
-    queryFn: () => fetchQuote({ spaceId: id, date, start, units }),
+    queryKey: bookingKeys.quote(id, date, start, units, code),
+    queryFn: () => fetchQuote({ spaceId: id, date, start, units, ...(code ? { couponCode: code } : {}) }),
+    placeholderData: (prev) => prev,
     enabled: valid,
   });
   const price = quote.data?.breakdown ?? { originalPrice: listTotal, clubDiscount: 0, couponDiscount: 0, totalDiscount: 0, finalPayable: listTotal };
@@ -47,8 +52,24 @@ export default function CheckoutPage() {
   const balance = wallet.data?.balance ?? 0;
   const short = payWith === 'wallet' && wallet.isSuccess && balance < total;
 
+  const apply = useMutation({
+    mutationFn: () => checkCoupon({ code: codeInput.trim(), spaceId: id, originalPrice: price.originalPrice }),
+    onSuccess: (r) => {
+      if (r.ok) {
+        setCode(codeInput.trim());
+        setCodeMsg({ ok: true, text: 'کد تخفیف اعمال شد.' });
+      } else {
+        setCode('');
+        setCodeMsg({ ok: false, text: r.message });
+      }
+    },
+    onError: (e) => { setCode(''); setCodeMsg({ ok: false, text: (e as Error).message }); },
+  });
+  const removeCode = () => { setCode(''); setCodeInput(''); setCodeMsg(undefined); };
+  const stackingSkipped = !!code && quote.data?.breakdown.couponSkippedReason === 'stacking_disabled';
+
   const pay = useMutation({
-    mutationFn: () => createBooking({ spaceId: id, date, start, units, payWith }),
+    mutationFn: () => createBooking({ spaceId: id, date, start, units, payWith, ...(code ? { couponCode: code } : {}) }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: bookingKeys.all });
       qc.invalidateQueries({ queryKey: commerceKeys.wallet });
@@ -89,6 +110,26 @@ export default function CheckoutPage() {
               <Link to={`/spaces/${encodeURIComponent(id)}`} className="underline">انتخاب ساعت دیگر</Link>
             </p>
           )}
+
+          <section className="mt-4 rounded-card border border-line bg-white p-4" aria-label="اعمال کوپن">
+            <label htmlFor="coupon-code" className="mb-1 flex items-center gap-1 text-sm font-extrabold text-ink">
+              <Ticket className="size-4" aria-hidden="true" />
+              کد تخفیف
+            </label>
+            <div className="flex gap-2">
+              <Input id="coupon-code" dir="ltr" className="h-11 flex-1 font-mono uppercase" placeholder="کد تخفیف را وارد کنید" value={codeInput} disabled={!!code} onChange={(e) => { setCodeInput(e.target.value); setCodeMsg(undefined); }} />
+              {code ? (
+                <Button type="button" variant="outline" className="h-11" onClick={removeCode}>
+                  <X data-icon="inline-start" aria-hidden="true" />
+                  حذف کد
+                </Button>
+              ) : (
+                <Button type="button" className="h-11" disabled={!valid || !codeInput.trim() || apply.isPending} onClick={() => apply.mutate()}>اعمال</Button>
+              )}
+            </div>
+            {codeMsg && <p role={codeMsg.ok ? 'status' : 'alert'} className={cn('mt-2 text-[13px] font-bold', codeMsg.ok ? 'text-success' : 'text-danger')}>{codeMsg.text}</p>}
+            {stackingSkipped && <p role="status" className="mt-2 rounded-control bg-warning/15 px-3 py-1.5 text-[13px] font-bold text-warning">با تخفیف باشگاه قابل ترکیب نیست؛ تخفیف بهتر اعمال شد</p>}
+          </section>
 
           <section className="mt-4 rounded-card border border-line bg-white p-4" aria-label="جزئیات قیمت">
             <dl className="space-y-2 text-sm">
@@ -137,7 +178,7 @@ export default function CheckoutPage() {
           )}
           <p className="mt-3 text-[13px] leading-6 text-ink-2">رزرو پس از ثبت برای مدت کوتاهی برای شما نگه داشته می‌شود. لغو رایگان تا مهلت تعیین‌شده پیش از شروع ممکن است.</p>
           <Button type="button" size="lg" className="mt-4 w-full" disabled={!valid || short || pay.isPending} onClick={() => { setError(undefined); pay.mutate(); }}>
-            پرداخت {faMoney(total)}
+            {total === 0 ? 'ثبت رزرو رایگان' : `پرداخت ${faMoney(total)}`}
           </Button>
         </>
       )}

@@ -96,11 +96,16 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - The competition engine (auto categories, bracket generation, referee results) is design-only: `docs/design/training-spaces/` boards 07-09 and 12.
 - Screenshots: `docs/design/training-spaces/phase7-shots/`.
 
-## Training spaces — Phase 4 (coupons, branch `phase4-coupons`) — in progress
+## Training spaces — Phase 4 (coupons, branch `phase4-coupons`)
 
-- Done (Tasks 1-4): shared schemas (`packages/shared/src/coupon.ts`), API module `apps/api/src/coupons/` (admin CRUD, bulk up to 500, pause/activate, stats, expiry job, `resolve` / atomic `redeem` / `release`, `POST /coupons/check`), admin page `/admin/coupons` (list with usage bars, new/edit form, bulk dialog). Screenshots: `docs/design/training-spaces/phase4-shots/`.
-- Pending: Task 5 (checkout hookup) needs Phases 2 and 3 on main: register `COUPON_RESOLVER`, `couponCode` on booking create, release on unpaid cancel/expiry, web checkout coupon box, stats redemptions with `discount`.
-- Tests: `TEST_MONGO_DB=seko_p4 TEST_REDIS_DB=13 pnpm --filter api test`; coupon suites are `coupons-admin` and `coupons-redeem` (the latter holds the two concurrency tests).
+- Exists: shared schemas (`packages/shared/src/coupon.ts`), API module `apps/api/src/coupons/` (admin CRUD, bulk up to 500, pause/activate, stats with redemptions and revenue impact, expiry job, `resolve` / atomic `redeem` / `release`, `POST /coupons/check` rate-limited 20/min per user), admin page `/admin/coupons`, and the checkout hookup.
+- Checkout: `BookingCreateInput.couponCode` (also `couponCode` on `POST /bookings/quote`). `couponResolverProvider` registers `COUPON_RESOLVER` in `PricingModule`. `BookingsService.create` redeems after the slot is reserved and before payment; any failure (bad code, last use taken, no funds) leaves no hold, no offer claim and no coupon use. `Booking.couponId` records the redemption.
+- Release rules: given back when a booking is cancelled or expires unpaid (also first-payment failure); kept when a paid booking is refunded.
+- Free bookings: a final price of 0 (100% coupon) is settled without wallet debit or gateway, even when `payWith` is gateway; cancelling it credits nothing.
+- Web: checkout coupon box (`/coupons/check`, live `/bookings/quote`, Persian reason, stacking note) in `apps/web/src/pages/bookings/CheckoutPage.tsx`; admin page `apps/web/src/pages/admin/coupons/`.
+- Screenshots: `docs/design/training-spaces/phase4-shots/`.
+- Tests: `TEST_MONGO_DB=seko_p4 TEST_REDIS_DB=13 pnpm --filter api test`; coupon suites are `coupons-admin`, `coupons-redeem` (the two concurrency tests) and `coupons-booking`.
+
 ## Training spaces — Phase 3 (pricing engine and offers, Tasks 1-4)
 
 - Exists: `computePrice` / `offerFinalPrice` and the `PricingCoupon` type in `packages/shared/src/pricing.ts` (the only price arithmetic; integer toman, discounts floored, never below 0). Offers API in `apps/api/src/offers/`: owner `POST/GET /offers/mine`, `PATCH /offers/mine/:id`, `POST /offers/mine/:id/pause|activate`; public `GET /offers?sportId=&cityId=&page=` and `GET /spaces/:id/offers`; `OffersExpiryJob` (every minute, expires overdue offers and offers whose slot has started). Web: owner page «پیشنهادهای تخفیفی» (`/club/offers`, `/coach/offers`), «پیشنهادهای ویژه» strip on `/spaces`, offer slots on the space detail page.

@@ -6,6 +6,7 @@ import type { BookingCreateInput, BookingDto, BookingStatus } from '@seko/shared
 import { Booking, type BookingDocument } from './booking.schema.js';
 import { SlotsService } from './slots.service.js';
 import { PricingService } from '../pricing/pricing.service.js';
+import { CouponsService } from '../coupons/coupons.service.js';
 import { Space, type SpaceDocument } from '../spaces/space.schema.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { PaymentsService } from '../payments/payments.service.js';
@@ -38,6 +39,7 @@ export class BookingsService {
     @InjectModel(Payment.name) private readonly paymentRows: Model<Payment>,
     private readonly slots: SlotsService,
     private readonly pricing: PricingService,
+    private readonly coupons: CouponsService,
     private readonly wallet: WalletService,
     private readonly payments: PaymentsService,
     private readonly settings: SettingsService,
@@ -101,14 +103,26 @@ export class BookingsService {
 
     const { holdMinutes } = (await this.settings.get()).spaces;
     let quote: Awaited<ReturnType<PricingService['quote']>>;
+    let claimedOffer: string | undefined;
     try {
       // The price is always the server's: the client sends no amount, and any extra field is ignored.
-      quote = await this.pricing.quote({ spaceId: input.spaceId, date: input.date, start: input.start, units }, user, now);
-      if (quote.offerId && !(await this.pricing.claimOffer(quote.offerId, now))) {
-        throw new AppException('PRICE_CHANGED', 'پیشنهاد تخفیفی این ساعت دیگر در دسترس نیست. دوباره تلاش کنید.', 409);
+      quote = await this.pricing.quote({ spaceId: input.spaceId, date: input.date, start: input.start, units, couponCode: input.couponCode || undefined }, user, now);
+      if (input.couponCode && !quote.couponId) {
+        // A code that is unusable is an error for the customer (a usable one that simply did not apply, e.g. stacking, is not).
+        const r = await this.coupons.resolve(user, input.couponCode, { service: 'space_booking', spaceId: input.spaceId, sportId: space.sportId, originalPrice: quote.breakdown.originalPrice });
+        if (!r.ok) throw new AppException(`COUPON_${r.reason.toUpperCase()}`, r.message, 409);
       }
+      if (quote.offerId) {
+        if (!(await this.pricing.claimOffer(quote.offerId, now))) {
+          throw new AppException('PRICE_CHANGED', 'پیشنهاد تخفیفی این ساعت دیگر در دسترس نیست. دوباره تلاش کنید.', 409);
+        }
+        claimedOffer = quote.offerId;
+      }
+      // After the slot is reserved and before payment; throws 409 COUPON_EXHAUSTED when the last use was taken meanwhile.
+      if (quote.couponId) await this.coupons.redeem(user, quote.couponId, id.toHexString(), quote.breakdown.couponDiscount);
     } catch (e) {
       await this.slots.release(id);
+      if (claimedOffer) await this.pricing.restoreOffer(claimedOffer, now);
       throw e;
     }
     const { offerId } = quote;
@@ -130,6 +144,7 @@ export class BookingsService {
         endsAt: tehranInstant(input.date, slot.end),
         price: quote.breakdown,
         ...(offerId ? { offerId: new Types.ObjectId(offerId) } : {}),
+        ...(quote.couponId ? { couponId: new Types.ObjectId(quote.couponId) } : {}),
         status: 'pending',
         paymentStatus: 'unpaid',
         payWith: input.payWith,
@@ -138,17 +153,20 @@ export class BookingsService {
     } catch (e) {
       await this.slots.release(id);
       if (offerId) await this.pricing.restoreOffer(offerId, now);
+      await this.coupons.release(id.toHexString());
       throw e;
     }
 
     try {
-      if (input.payWith === 'gateway') return await this.startGateway(user, booking);
+      // A free booking (100% off) has nothing to charge: it is settled without a wallet debit or gateway trip.
+      if (input.payWith === 'gateway' && booking.price.finalPayable > 0) return await this.startGateway(user, booking);
       return this.toDto(await this.payFromWallet(user, booking, now));
     } catch (e) {
       // Placing + paying is one step for the customer: a failed first payment leaves no hold behind.
       await this.slots.release(id);
       await this.bookings.deleteOne({ _id: id, paymentStatus: 'unpaid' });
       if (offerId) await this.pricing.restoreOffer(offerId, now);
+      await this.coupons.release(id.toHexString());
       throw e;
     }
   }
@@ -161,7 +179,7 @@ export class BookingsService {
       await this.releaseExpired(now, { _id: booking._id });
       throw holdExpired();
     }
-    if (payWith === 'gateway') return this.startGateway(user, booking);
+    if (payWith === 'gateway' && booking.price.finalPayable > 0) return this.startGateway(user, booking);
     return this.toDto(await this.payFromWallet(user, booking, now));
   }
 
@@ -176,24 +194,28 @@ export class BookingsService {
   }
 
   private async payFromWallet(user: UserDocument, booking: BookingDocument, now: Date): Promise<BookingDocument> {
-    await this.wallet.debit(user._id, booking.price.finalPayable, {
-      kind: WalletEntryKind.SpaceBooking,
-      description: `رزرو فضای «${booking.spaceName}» — ${booking.date} ساعت ${booking.start}`,
-      idempotencyKey: `booking:${booking.id}:pay`,
-      ref: { type: 'booking', id: booking.id },
-    });
+    if (booking.price.finalPayable > 0) {
+      await this.wallet.debit(user._id, booking.price.finalPayable, {
+        kind: WalletEntryKind.SpaceBooking,
+        description: `رزرو فضای «${booking.spaceName}» — ${booking.date} ساعت ${booking.start}`,
+        idempotencyKey: `booking:${booking.id}:pay`,
+        ref: { type: 'booking', id: booking.id },
+      });
+    }
     const paid = await this.markPaid(booking, { payWith: 'wallet' }, now);
     if (paid) return paid;
     const current = (await this.bookings.findById(booking._id))!;
     // A wallet-paid booking (paidAt, no paymentId) consumed this very debit (same idempotency key): a parallel request won.
     if (current.paidAt && current.paymentStatus === 'paid' && !current.paymentId) return current;
     // Expired, cancelled or paid by the gateway in the meantime: the wallet money goes back.
-    await this.wallet.credit(user._id, booking.price.finalPayable, {
-      kind: WalletEntryKind.SpaceRefund,
-      description: `بازگشت وجه رزرو «${booking.spaceName}»`,
-      idempotencyKey: `booking:${booking.id}:revert`,
-      ref: { type: 'booking', id: booking.id },
-    });
+    if (booking.price.finalPayable > 0) {
+      await this.wallet.credit(user._id, booking.price.finalPayable, {
+        kind: WalletEntryKind.SpaceRefund,
+        description: `بازگشت وجه رزرو «${booking.spaceName}»`,
+        idempotencyKey: `booking:${booking.id}:revert`,
+        ref: { type: 'booking', id: booking.id },
+      });
+    }
     throw current.paymentStatus === 'paid' ? notPayable() : holdExpired();
   }
 
@@ -290,6 +312,8 @@ export class BookingsService {
     if (!moved) return null;
     await this.slots.release(moved._id);
     if (moved.offerId && moved.paymentStatus !== 'paid') await this.pricing.restoreOffer(moved.offerId, now);
+    // The coupon use is given back only when the booking never got paid; after payment it stays used (also on refund).
+    if (moved.couponId && moved.paymentStatus !== 'paid') await this.coupons.release(moved.id);
 
     let result = moved;
     if (moved.paymentStatus === 'paid') {
@@ -454,6 +478,7 @@ export class BookingsService {
       if (!moved) continue;
       await this.slots.release(b._id);
       if (b.offerId) await this.pricing.restoreOffer(b.offerId, now);
+      if (b.couponId) await this.coupons.release(b.id);
       n++;
     }
     return n;

@@ -33,6 +33,8 @@ export class Booking {
   @Prop({ type: PriceEntrySchema, required: true }) price: BookingPrice;
   /** The discount offer this booking used (Phase 3); the price breakdown above is what was charged. */
   @Prop({ type: Types.ObjectId }) offerId?: Types.ObjectId;
+  /** The coupon this booking redeemed (Phase 4); stays used after payment, released only if never paid. */
+  @Prop({ type: Types.ObjectId }) couponId?: Types.ObjectId;
   @Prop({ required: true, type: String, default: 'pending' }) status: BookingStatus;
   @Prop({ required: true, type: String, default: 'unpaid' }) paymentStatus: BookingPaymentStatus;
   @Prop({ type: String }) payWith?: 'wallet' | 'gateway';
