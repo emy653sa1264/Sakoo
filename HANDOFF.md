@@ -123,3 +123,11 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - Web: «درآمد من» (`/club/earnings`, `/coach/earnings`), admin «کارمزد و درآمد» (`/admin/commission`).
 - Tests: `apps/api/test/earnings.e2e-spec.ts`, `packages/shared/src/earnings.test.ts`, web `MyEarnings.test.tsx` and `AdminCommission.test.tsx`. Decisions: `docs/superpowers/decisions-phase5.md`.
 - Not done: refunds after settlement are not supported (logged only); admin override entry is by id (no picker); no payout export.
+
+## Training spaces — Phase 6 (analytics and export, branch `phase6-analytics`)
+
+- Exists: API module `apps/api/src/analytics/` (service, controller, `xlsx.ts`, `pdf.ts`, `rtl.ts`), shared `packages/shared/src/analytics.ts` (`AnalyticsQuery`, DTOs, `EXPORT_ROW_CAP`). New deps in `apps/api`: `exceljs`, `pdfkit`, `vazirmatn` (font), dev `@types/pdfkit`, `pdfjs-dist` (tests read the PDF text layer).
+- Endpoints (super admin): `GET /admin/analytics/financial`, `GET /admin/analytics/marketing`, and `.../financial|marketing/export.xlsx|pdf` with the same query (`from`, `to`, `sportId`, `cityId`, `spaceId`, `ownerId`, `status`, `granularity`).
+- Web: `/admin/analytics/financial` («تحلیل مالی») and `/admin/analytics/marketing` («تحلیل بازاریابی») in the admin nav: filter bar, KPI cards, CSS bar charts, tables, «خروجی Excel» / «خروجی PDF».
+- Tests: `apps/api/test/analytics.e2e-spec.ts`, `analytics-rtl.e2e-spec.ts`, web `pages/admin/analytics/Analytics.test.tsx`. Definitions and rulings: `docs/superpowers/decisions-phase5.md` (Phase 6).
+- Not done: PDF was not rasterised for a visual check (only text-layer order verified); space / owner filters take ids; coupon analytics depend on Phase 4 checkout writing `coupon_redemptions` (stored booking `couponDiscount` is used meanwhile); refunds after settlement are not modelled (Phase 5 limitation).
