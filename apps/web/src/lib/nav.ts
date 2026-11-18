@@ -242,6 +242,7 @@ export function pageTitle(role: Role, pathname: string): string | undefined {
 export const PUBLIC_NAV: { to: string; label: string }[] = [
   { to: '/', label: 'خانه' },
   { to: '/professional-clubs', label: 'کلوب حرفه‌ای‌ها' },
+  { to: '/spaces', label: 'فضاهای تمرینی' },
   { to: '/shop', label: 'فروشگاه' },
   { to: '/blog', label: 'بلاگ' },
   { to: '/terms', label: 'قوانین سایت' },
