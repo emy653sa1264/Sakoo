@@ -34,6 +34,17 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 | User-suggested sports | Done; published when the suggester's application is approved. |
 | Deployment | Done and verified locally (Caddy + api + mongo + redis, backups, smoke test, rollback). **No server yet.** |
 
+## Phase 4 additions (latest)
+
+- **Coach revenue share** (settings `coachShare`): per purchase kind (shop order, club fee), percent or fixed, edited in admin settings. Base is what SEKO keeps; link must be 7+ days active; approved coaches only; split equally. Ledger kind `coach_share`.
+- **Revenue-share beneficiaries** (`/admin/revenue-shares`): business owner or other parties with their own wallet, percent or fixed per purchase kind. Percent total (coach + beneficiaries) is capped at 100% per kind. Ledger kind `revenue_share`.
+- **Judges**: admin keeps a judges list, assigns exactly 3 per video, records and approves/rejects each evaluation; 2+ approvals approve, 2+ rejections reject, otherwise correction. Optional: with no panel the old direct review still works.
+- **Judge fee**: platform default plus per-judge override; credited to the judge's wallet (`judge_fee`) on admin approval of an evaluation; owed-only when the judge has no linked account.
+- **Appeals**: after rejection the student can file one appeal per attempt; admin upholds (approved) or denies (one more upload, then final).
+- **Certificate templates** per club and discipline, with editable indicators.
+- Rulings: see p27, p28, p29 in `docs/superpowers/decisions-phase4.md`.
+- Known: the full API suite had one failure in `trust-proxy.e2e-spec.ts` on an earlier run and `identity-sec-p25` is flaky under load; both pass alone when re-run. Verify before release.
+
 ## Before going live
 
 1. Get a server (ideally in Iran) and a domain; follow `DEPLOY.md`.
