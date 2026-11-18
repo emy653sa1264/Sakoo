@@ -10,6 +10,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { AuditService } from '../audit/audit.service.js';
 import { TUITION_DUE_DAY } from '../tuition/tuition.schema.js';
+import { IntegrityService } from './integrity.service.js';
 
 /** Platform-wide values the super admin can change (one document, key `platform`). */
 @Schema({ collection: 'settings', timestamps: true, minimize: false })
@@ -175,8 +176,8 @@ export class AdminSettingsController {
 @Global()
 @Module({
   imports: [MongooseModule.forFeature([{ name: Setting.name, schema: SettingSchema }])],
-  providers: [SettingsService],
+  providers: [SettingsService, IntegrityService],
   controllers: [AdminSettingsController],
-  exports: [SettingsService],
+  exports: [SettingsService, IntegrityService],
 })
 export class SettingsModule {}
