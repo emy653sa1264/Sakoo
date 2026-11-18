@@ -80,3 +80,10 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - The demo seed refuses to run unless both drivers are mock; it is idempotent.
 - On a machine that cannot reach Docker Hub, use the ArvanCloud mirror images (see `DEPLOY.md`).
 - Tests: run API suites with distinct `TEST_MONGO_DB` / `TEST_REDIS_DB` when running several at once.
+
+## Competitions placeholder — Phase 7
+
+- Exists: public route `/competitions` (page `apps/web/src/pages/competitions/CompetitionsComingSoonPage.tsx`, copy «به‌زودی»), a «مسابقات» item (Trophy icon) in every role menu in `apps/web/src/lib/nav.ts`, and in the public header with a small «به‌زودی» pill. Sidebars show no pill.
+- Not built: no API, database, competition roles, registration, scoring or cards. The `features.competitions` flag is not read yet.
+- The competition engine (auto categories, bracket generation, referee results) is design-only: `docs/design/training-spaces/` boards 07-09 and 12.
+- Screenshots: `docs/design/training-spaces/phase7-shots/`.
