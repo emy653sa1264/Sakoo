@@ -12,6 +12,7 @@ const settings: PlatformSettings = {
   tuitionDueDay: 5,
   supportPhone: '',
   sellerCommissionPercent: 10,
+  coachShare: { shop_order: { enabled: false, mode: 'percent', value: 10 }, club_fee: { enabled: false, mode: 'percent', value: 10 } },
   registrationOpen: { coach: true, student: true, parent: true, club_manager: true, legal_entity: true, seller: true },
 };
 
@@ -48,6 +49,7 @@ describe('/admin/settings', () => {
         tuitionDueDay: 10,
         supportPhone: '02188887777',
         sellerCommissionPercent: 10,
+        coachShare: settings.coachShare,
         registrationOpen: { coach: false, student: true, parent: true, club_manager: true, legal_entity: true, seller: true },
       }),
     );
@@ -69,6 +71,27 @@ describe('/admin/settings', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'ثبت‌نام فروشنده' }));
     await userEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }));
     await waitFor(() => expect(calls(fn, 'PATCH')[0]?.body).toMatchObject({ sellerCommissionPercent: 15, registrationOpen: { seller: false } }));
+  });
+
+  it('edits the coach revenue-share rules and rejects an invalid percent', async () => {
+    const fn = api();
+    render();
+    await screen.findByRole('heading', { name: 'سهم مربی از خرید' });
+    await userEvent.click(screen.getByRole('switch', { name: 'خرید از فروشگاه' }));
+    const [valueInput] = screen.getAllByLabelText('درصد سهم');
+    await userEvent.clear(valueInput!);
+    await userEvent.type(valueInput!, '۱۵۰');
+    await userEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }));
+    expect(await screen.findByText('سهم درصدی حداکثر ۱۰۰٪ است.')).toBeInTheDocument();
+    expect(calls(fn, 'PATCH')).toHaveLength(0);
+    await userEvent.clear(valueInput!);
+    await userEvent.type(valueInput!, '۱۲');
+    await userEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }));
+    await waitFor(() =>
+      expect(calls(fn, 'PATCH')[0]?.body).toMatchObject({
+        coachShare: { shop_order: { enabled: true, mode: 'percent', value: 12 }, club_fee: { enabled: false, mode: 'percent', value: 10 } },
+      }),
+    );
   });
 
   it('explains that the tuition due day is applied (p5 integration)', async () => {

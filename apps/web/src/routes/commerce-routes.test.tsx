@@ -55,4 +55,15 @@ describe('commerce routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'کیف پول' }, { timeout: 8000 })).toBeInTheDocument();
     expect(await screen.findByText('هنوز تراکنشی ندارید')).toBeInTheDocument();
   });
+
+  it('the super admin has an own wallet page too (view-only oversight of others lives under «برداشت‌ها»)', async () => {
+    mockFetch({
+      'GET /wallet': () => ({ balance: 0, currency: 'IRT' }),
+      'GET /wallet/transactions': () => empty,
+      'GET /wallet/withdrawals': () => empty,
+    });
+    const admin = me({ roles: [{ role: 'super_admin', status: 'approved' }], activeRole: 'super_admin' });
+    renderAt('/admin/wallet', fakeAuth({ user: admin }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'کیف پول' }, { timeout: 8000 })).toBeInTheDocument();
+  });
 });

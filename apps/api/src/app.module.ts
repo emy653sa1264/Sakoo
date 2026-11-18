@@ -17,6 +17,7 @@ import { ProClubsModule } from './pro-clubs/pro-clubs.module.js';
 import { SportClubsModule } from './sport-clubs/sport-clubs.module.js';
 import { WalletModule } from './wallet/wallet.module.js';
 import { ShopModule } from './shop/shop.module.js';
+import { CoachShareModule } from './coach-share/coach-share.module.js';
 import { BlogModule } from './blog/blog.module.js';
 import { TuitionModule } from './tuition/tuition.module.js';
 import { FinanceModule } from './finance/finance.module.js';
@@ -42,6 +43,7 @@ import { SettingsModule } from './settings/settings.module.js';
     TrainingModule,
     WalletModule,
     ShopModule,
+    CoachShareModule,
     BlogModule,
     TuitionModule,
     FinanceModule,

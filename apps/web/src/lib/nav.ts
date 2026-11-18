@@ -149,7 +149,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/shop', label: 'فروشگاه', icon: Store },
     { to: '/admin/blog', label: 'بلاگ', icon: BookOpen },
     { to: '/admin/reports', label: 'گزارش‌ها', icon: TrendingUp },
-    { to: '/admin/withdrawals', label: 'برداشت‌ها', icon: Wallet, badgeKey: 'pendingWithdrawals' },
+    { to: '/admin/withdrawals', label: 'برداشت‌ها و کیف پول‌ها', icon: Wallet, badgeKey: 'pendingWithdrawals' },
+    { to: '/admin/wallet', label: 'کیف پول من', icon: Wallet },
   ],
 };
 
@@ -211,7 +212,7 @@ export const MOBILE_TABS: Record<Role, TabItem[]> = {
     { to: '/admin', label: 'نمای کلی', icon: LayoutGrid, end: true },
     { to: '/admin/registrations', label: 'ثبت‌نام', icon: ShieldCheck, badgeKey: 'pendingRegistrations' },
     { to: '/admin/users', label: 'کاربران', icon: Users },
-    { to: '/admin/certificates', label: 'گواهی‌ها', icon: Award, badgeKey: 'pendingCertificates' },
+    { to: '/admin/shop', label: 'فروشگاه', icon: Store },
     more,
   ],
 };

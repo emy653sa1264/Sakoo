@@ -49,6 +49,8 @@ export const WalletEntryKind = {
   /** Gateway money returned to the payer's wallet (duplicate or superseded payment). */
   Refund: 'refund',
   Adjustment: 'adjustment',
+  /** A coach's share of a purchase made by one of their students (or a parent of one), per the admin's rules. */
+  CoachShare: 'coach_share',
 } as const;
 export type WalletEntryKind = (typeof WalletEntryKind)[keyof typeof WalletEntryKind];
 
@@ -64,6 +66,7 @@ export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
   withdrawal_refund: 'بازگشت درخواست برداشت',
   refund: 'بازگشت وجه پرداخت',
   adjustment: 'اصلاح موجودی',
+  coach_share: 'سهم مربی از خرید',
 };
 
 export const WithdrawalStatus = { Pending: 'pending', Approved: 'approved', Rejected: 'rejected' } as const;
@@ -119,3 +122,14 @@ export const SELLER_AUTO_SETTLE_DAYS = 10;
 
 /** Wallet limits in Toman. */
 export const WALLET_LIMITS = { minTopup: 10_000, maxTopup: 50_000_000, minWithdrawal: 50_000 } as const;
+
+/** Purchase kinds on which the admin can define a coach's revenue share (tuition already goes to the coach in full). */
+export const CoachShareKinds = ['shop_order', 'club_fee'] as const;
+export type CoachShareKind = (typeof CoachShareKinds)[number];
+export const CoachShareKindLabels: Record<CoachShareKind, string> = { shop_order: 'خرید از فروشگاه', club_fee: 'هزینه عضویت باشگاه' };
+export interface CoachShareRule {
+  enabled: boolean;
+  mode: 'percent' | 'fixed';
+  /** Whole percent (1-100) or Toman. */
+  value: number;
+}

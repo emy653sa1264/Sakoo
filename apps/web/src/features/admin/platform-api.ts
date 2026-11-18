@@ -1,4 +1,4 @@
-import { toAsciiDigits, type ApplicantRole, type RegistrationStatus, type Role, type WalletEntryKind } from '@seko/shared';
+import { toAsciiDigits, type ApplicantRole, type CoachShareKind, type CoachShareRule, type RegistrationStatus, type Role, type WalletEntryKind } from '@seko/shared';
 import { api } from '@/lib/api';
 
 /* ---------- users ---------- */
@@ -111,10 +111,13 @@ export interface PlatformSettings {
   supportPhone: string;
   /** Whole percent SEKO keeps of each settled seller sale (0–50). */
   sellerCommissionPercent: number;
+  /** Coach revenue share per purchase kind. */
+  coachShare: Record<CoachShareKind, CoachShareRule>;
   updatedAt?: string;
 }
 
-export type SettingsPatch = Partial<Omit<PlatformSettings, 'updatedAt' | 'registrationOpen'>> & {
+export type SettingsPatch = Partial<Omit<PlatformSettings, 'updatedAt' | 'registrationOpen' | 'coachShare'>> & {
+  coachShare?: Partial<Record<CoachShareKind, CoachShareRule>>;
   registrationOpen?: Partial<Record<ApplicantRole, boolean>>;
 };
 

@@ -1,6 +1,6 @@
-import { toAsciiDigits, type ApplicantRole } from '@seko/shared';
+import { CoachShareKindLabels, CoachShareKinds, toAsciiDigits, type ApplicantRole, type CoachShareKind, type CoachShareRule } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Loader2, Settings2, UserPlus, Wallet } from 'lucide-react';
+import { CheckCircle2, Loader2, Settings2, UserPlus, Users, Wallet } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { z } from 'zod';
 import { Field, FormAlert } from '@/components/auth/fields';
@@ -39,6 +39,7 @@ interface Form {
   day: string;
   phone: string;
   sellerFee: string;
+  share: Record<CoachShareKind, { enabled: boolean; mode: CoachShareRule['mode']; value: string }>;
   open: Record<ApplicantRole, boolean>;
 }
 
@@ -55,6 +56,7 @@ const fromSettings = (s: PlatformSettings): Form => ({
   day: faNum(String(s.tuitionDueDay)),
   phone: s.supportPhone ? faNum(s.supportPhone) : '',
   sellerFee: faNum(String(s.sellerCommissionPercent ?? 10)),
+  share: Object.fromEntries(CoachShareKinds.map((k) => [k, { ...s.coachShare[k], value: faNum(String(s.coachShare[k].value)) }])) as Form['share'],
   open: { ...s.registrationOpen },
 });
 
@@ -102,6 +104,7 @@ export default function SettingsPage() {
   const form = edited ?? (q.data ? fromSettings(q.data) : null);
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [saved, setSaved] = useState(false);
+  const [shareErrors, setShareErrors] = useState<Partial<Record<CoachShareKind, string>>>({});
 
   const m = useMutation({
     mutationFn: saveSettings,
@@ -137,8 +140,19 @@ export default function SettingsPage() {
       setErrors(next);
       return;
     }
+    const coachShare: Partial<Record<CoachShareKind, CoachShareRule>> = {};
+    const shareErrors: Partial<Record<CoachShareKind, string>> = {};
+    for (const k of CoachShareKinds) {
+      const row = form.share[k];
+      const value = toNumber(row.value);
+      if (value === undefined || !Number.isInteger(value) || value < 1) shareErrors[k] = 'مقدار سهم باید عدد صحیح و بیشتر از صفر باشد.';
+      else if (row.mode === 'percent' && value > 100) shareErrors[k] = 'سهم درصدی حداکثر ۱۰۰٪ است.';
+      else coachShare[k] = { enabled: row.enabled, mode: row.mode, value };
+    }
+    setShareErrors(shareErrors);
     setErrors({});
-    m.mutate({ ...r.data, registrationOpen: form.open });
+    if (Object.keys(shareErrors).length) return;
+    m.mutate({ ...r.data, coachShare, registrationOpen: form.open });
   };
 
   return (
@@ -184,6 +198,34 @@ export default function SettingsPage() {
                   <Input {...p} inputMode="numeric" dir="ltr" className="h-12 text-end" value={form.day} onChange={(e) => patch({ day: e.target.value })} />
                 )}
               </Field>
+            </Card>
+
+            <Card title="سهم مربی از خرید" icon={Users}>
+              <p className="-mt-2 text-[13px] leading-6 text-ink-2">
+                با هر خرید هنرجو یا والد، سهم تعیین‌شده به کیف پول مربی‌های او واریز می‌شود (بین چند مربی مساوی تقسیم می‌شود) و با شرح کامل در تراکنش‌ها ثبت می‌شود. فقط برای خریدهای بعد از فعال‌سازی. شهریه کلاس از پیش مستقیم به مربی می‌رسد.
+              </p>
+              {CoachShareKinds.map((k) => {
+                const row = form.share[k];
+                const set = (p: Partial<typeof row>) => patch({ share: { ...form.share, [k]: { ...row, ...p } } });
+                return (
+                  <div key={k} className="rounded-control border border-line/70 p-3">
+                    <Switch label={CoachShareKindLabels[k]} checked={row.enabled} onChange={(v) => set({ enabled: v })} />
+                    <div className="mt-2 grid grid-cols-[1fr_1fr] gap-3">
+                      <Field label="نوع سهم">
+                        {(p) => (
+                          <select {...p} className="h-12 w-full rounded-control border border-line bg-white px-3 text-sm" value={row.mode} onChange={(e) => set({ mode: e.target.value as CoachShareRule['mode'] })}>
+                            <option value="percent">درصد از مبلغ خرید</option>
+                            <option value="fixed">مبلغ ثابت (تومان)</option>
+                          </select>
+                        )}
+                      </Field>
+                      <Field label={row.mode === 'percent' ? 'درصد سهم' : 'مبلغ سهم'} error={shareErrors[k]}>
+                        {(p) => <Input {...p} inputMode="numeric" dir="ltr" className="h-12 text-end" value={row.value} onChange={(e) => set({ value: e.target.value })} />}
+                      </Field>
+                    </div>
+                  </div>
+                );
+              })}
             </Card>
 
             <Card title="ثبت‌نام و پشتیبانی" icon={UserPlus}>

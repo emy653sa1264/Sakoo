@@ -2,7 +2,7 @@ import { Body, Controller, Get, Global, Injectable, Module, Patch } from '@nestj
 import { InjectModel, MongooseModule, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { z } from 'zod';
-import { ApplicantRoles, type ApplicantRole, WALLET_LIMITS, toAsciiDigits } from '@seko/shared';
+import { ApplicantRoles, type ApplicantRole, CoachShareKinds, type CoachShareKind, type CoachShareRule, WALLET_LIMITS, toAsciiDigits } from '@seko/shared';
 import { Roles } from '../auth/roles.decorator.js';
 import { parse } from '../common/zod.js';
 import { TUITION_DUE_DAY } from '../tuition/tuition.schema.js';
@@ -31,6 +31,8 @@ export interface PlatformSettings {
   supportPhone: string;
   /** Whole percent SEKO keeps of each settled seller part (the seller is credited the rest, rounded down). */
   sellerCommissionPercent: number;
+  /** Coach revenue share per purchase kind (credited to the buyer's coaches; split equally between several). */
+  coachShare: Record<CoachShareKind, CoachShareRule>;
 }
 
 export const DEFAULT_SETTINGS: PlatformSettings = {
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   registrationOpen: Object.fromEntries(APPLICANT_ROLES.map((r) => [r, true])) as Record<ApplicantRole, boolean>,
   supportPhone: '',
   sellerCommissionPercent: 10,
+  coachShare: Object.fromEntries(CoachShareKinds.map((k) => [k, { enabled: false, mode: 'percent', value: 10 }])) as Record<CoachShareKind, CoachShareRule>,
 };
 
 const digits = (v: unknown) => (typeof v === 'string' ? toAsciiDigits(v).replace(/[\s-]/g, '') : v);
@@ -60,6 +63,26 @@ export const SettingsPatch = z
       .int('کارمزد فروشندگان باید عدد صحیح باشد.')
       .min(0, 'کارمزد نمی‌تواند منفی باشد.')
       .max(50, 'کارمزد حداکثر ۵۰٪ است.'),
+    coachShare: z
+      .object(
+        Object.fromEntries(
+          CoachShareKinds.map((k) => [
+            k,
+            z
+              .object({
+                enabled: z.boolean(),
+                mode: z.enum(['percent', 'fixed']),
+                value: z.number().int('مقدار سهم باید عدد صحیح باشد.').min(1, 'مقدار سهم باید بیشتر از صفر باشد.').max(100_000_000, 'مقدار سهم بیش از حد بزرگ است.'),
+              })
+              .strict()
+              .superRefine((r, ctx) => {
+                if (r.mode === 'percent' && r.value > 100) ctx.addIssue({ code: 'custom', path: ['value'], message: 'سهم درصدی حداکثر ۱۰۰٪ است.' });
+              }),
+          ]),
+        ),
+      )
+      .partial()
+      .strict(),
   })
   .partial()
   .strict();
@@ -75,6 +98,7 @@ export class SettingsService {
       ...DEFAULT_SETTINGS,
       ...v,
       registrationOpen: { ...DEFAULT_SETTINGS.registrationOpen, ...(v.registrationOpen ?? {}) },
+      coachShare: { ...DEFAULT_SETTINGS.coachShare, ...(v.coachShare ?? {}) },
       ...(doc ? { updatedAt: doc.updatedAt } : {}),
     };
   }
@@ -84,6 +108,8 @@ export class SettingsService {
     for (const [k, v] of Object.entries(patch)) {
       if (k === 'registrationOpen') {
         for (const [role, open] of Object.entries(v as Record<string, boolean>)) $set[`value.registrationOpen.${role}`] = open;
+      } else if (k === 'coachShare') {
+        for (const [kind, rule] of Object.entries(v as Record<string, unknown>)) $set[`value.coachShare.${kind}`] = rule;
       } else $set[`value.${k}`] = v;
     }
     if (Object.keys($set).length) await this.settings.updateOne({ key: 'platform' }, { $set }, { upsert: true });
