@@ -20,3 +20,13 @@
 - `/competitions` is public (inside the public layout); signed-in role menus link to the same page, including admin.
 - The «به‌زودی» pill appears only in the public header (the sidebars have no badge slot); the page's heading is «به‌زودی», with «مسابقات» as a subtitle above the card.
 - `/competitions/*` sub-paths fall through to the not-found page.
+
+**Phase 3 (pricing and offers, Tasks 1-4)**
+- Stacking off with both a club offer and a coupon: the coupon is computed on the original price and wins only if strictly larger; on a tie the club offer wins. The losing discount is zeroed (`clubDiscount` 0 when the coupon wins) and `couponSkippedReason` is `stacking_disabled`. A coupon that discounts 0 reports `no_effect`.
+- Percentage coupons: floor, then cap by `maxDiscount`; every coupon is clamped to the price it applies to. Invalid input (negative, NaN, fractional money, percent outside 0-100) throws `RangeError`.
+- Offer `OfferInput` is `.strict()`: a client-sent `originalPrice`/`finalPrice` gets 400. The original price is always space `basePrice x units`; it is recomputed on percent edits and on activate, so a changed base price is picked up when an offer is re-activated.
+- Slot model for offers follows the Phase 2 plan: hourly = 60-minute slots aligned to the window start, 1-4 contiguous slots inside one window; session = exactly the whole window, units 1. Dates are Tehran calendar days, slot start is Tehran time (+03:30).
+- Duplicate rule is stricter than "exact range": any overlap with an `active`/`paused` (unexpired) or `booked` offer of the same space and date gives 409 `OFFER_EXISTS`. Not race-proof (no unique index); two simultaneous creates could both pass.
+- Offers need a `published` space owned by the caller (other owner -> 404, unpublished -> 409). Expiry must be in the future and before the slot start.
+- Public list: `active`, `expiresAt > now`, space `published`; sorted by soonest expiry. Expiry job also expires `paused` offers and offers whose slot already started.
+- Owner UI: expiry is picked as «N ساعت دیگر» (1, 2, 6, 12, 24, 48) instead of a clock time; start times are generated from the space schedule for the chosen day.

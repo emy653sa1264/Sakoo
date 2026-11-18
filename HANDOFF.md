@@ -87,3 +87,9 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - Not built: no API, database, competition roles, registration, scoring or cards. The `features.competitions` flag is not read yet.
 - The competition engine (auto categories, bracket generation, referee results) is design-only: `docs/design/training-spaces/` boards 07-09 and 12.
 - Screenshots: `docs/design/training-spaces/phase7-shots/`.
+
+## Training spaces — Phase 3 (pricing engine and offers, Tasks 1-4)
+
+- Exists: `computePrice` / `offerFinalPrice` and the `PricingCoupon` type in `packages/shared/src/pricing.ts` (the only price arithmetic; integer toman, discounts floored, never below 0). Offers API in `apps/api/src/offers/`: owner `POST/GET /offers/mine`, `PATCH /offers/mine/:id`, `POST /offers/mine/:id/pause|activate`; public `GET /offers?sportId=&cityId=&page=` and `GET /spaces/:id/offers`; `OffersExpiryJob` (every minute, expires overdue offers and offers whose slot has started). Web: owner page «پیشنهادهای تخفیفی» (`/club/offers`, `/coach/offers`), «پیشنهادهای ویژه» strip on `/spaces`, offer slots on the space detail page.
+- Not done (Task 5, waits for Phase 2 bookings): `PricingService.quote`, `POST /bookings/quote`, bookings charging the offer price, offer -> `booked` on payment and back to `active` when a hold expires, `offer` on availability slots. Until then `OffersService.assertSlotFree` only checks the weekly schedule and the future, not existing bookings.
+- Screenshots: `docs/design/training-spaces/phase3-shots/` (1440 and 390).

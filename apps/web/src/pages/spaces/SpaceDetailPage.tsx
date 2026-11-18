@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StoredImage } from '@/features/commerce/ui';
 import { DAY_NAMES, fetchSpace, fileIdOf, PRICING_LABEL, spaceKeys } from '@/features/spaces/api';
-import { faMoney, faNum } from '@/lib/format';
+import { fetchSpaceOffers, offerKeys } from '@/features/offers/api';
+import { faDate, faInt, faMoney, faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { percentBadge, remaining } from './OffersStrip';
 import { useSportName, WRAP } from './parts';
 
 const faTime = (t: string) => faNum(t);
@@ -17,6 +19,7 @@ const faTime = (t: string) => faNum(t);
 export default function SpaceDetailPage() {
   const { id = '' } = useParams();
   const q = useQuery({ queryKey: spaceKeys.detail(id), queryFn: () => fetchSpace(id) });
+  const offers = useQuery({ queryKey: offerKeys.space(id), queryFn: () => fetchSpaceOffers(id), enabled: !!id });
   const sportName = useSportName();
   const [active, setActive] = useState(0);
 
@@ -91,6 +94,27 @@ export default function SpaceDetailPage() {
               ))}
             </ul>
           </section>
+
+          {offers.data && offers.data.length > 0 && (
+            <section className="mt-5" aria-label="پیشنهادهای ویژهٔ این فضا">
+              <h2 className="text-sm font-extrabold text-ink">پیشنهادهای ویژه</h2>
+              <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                {offers.data.map((o) => (
+                  <li key={o.id} className="rounded-control border border-warning/40 bg-warning-50 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-bold text-ink">{faDate(o.date)} · {faTime(o.start)} – {faTime(o.end)}</span>
+                      <span className="rounded-pill bg-danger-50 px-2.5 py-0.5 text-[12px] font-extrabold text-danger">{percentBadge(o.discountPercent)}</span>
+                    </div>
+                    <p className="mt-1 flex items-baseline gap-2">
+                      <s className="text-[12px] text-ink-2">{faInt(o.originalPrice)}</s>
+                      <span className="text-[16px] font-extrabold text-primary">{faMoney(o.finalPrice)}</span>
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-ink-2">{remaining(o.expiresAt)}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <div className="mt-6 rounded-card bg-primary-50 p-4">
             <div className="flex items-baseline justify-between gap-3">
