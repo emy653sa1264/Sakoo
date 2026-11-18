@@ -52,3 +52,10 @@
 - Offers need a `published` space owned by the caller (other owner -> 404, unpublished -> 409). Expiry must be in the future and before the slot start.
 - Public list: `active`, `expiresAt > now`, space `published`; sorted by soonest expiry. Expiry job also expires `paused` offers and offers whose slot already started.
 - Owner UI: expiry is picked as «N ساعت دیگر» (1, 2, 6, 12, 24, 48) instead of a clock time; start times are generated from the space schedule for the chosen day.
+
+**Phase 3 Task 5 (offers in bookings)**
+- The offer is claimed (`active` -> `booked`) when the hold is created, not only on payment, so a held offer cannot be quoted or listed again; it is restored on hold expiry, unpaid cancellation or a failed first payment, but not when the offer has itself expired. If the claim loses a race the booking fails with 409 `PRICE_CHANGED` and the slot is released.
+- An offer applies only when its `units` equal the booking's units and its start equals the slot start. A multi-hour offer therefore prices a booking of that exact length only; availability slots show offers only for one-slot offers.
+- The offer percent is applied to the current base price at quote time (an offer whose space price changed still gives the stated percent off the new price). Stored breakdowns on past bookings never change.
+- The client cannot send a price: `BookingCreateInput` strips unknown fields (so `price`/`finalPayable` are ignored, not 400).
+- `PricingService` is in its own module to avoid a cycle (`OffersModule` -> `BookingsModule` -> `PricingModule`). Coupon redemption and `couponCode` on booking creation are left to Phase 4.

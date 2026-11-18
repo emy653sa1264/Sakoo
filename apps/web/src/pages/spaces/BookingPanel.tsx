@@ -6,7 +6,7 @@ import { JalaliDayPicker } from '@/components/common/JalaliDayPicker';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { bookingKeys, fetchAvailability, MAX_UNITS, shiftIso, tehranToday } from '@/features/bookings/api';
-import { faMoney, faNum } from '@/lib/format';
+import { faInt, faMoney, faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /** Contiguous free hours from `idx` (1–4) — the longest booking that can start at that slot. */
@@ -31,7 +31,8 @@ export function BookingPanel({ space }: { space: Pick<SpaceDto, 'id' | 'pricingT
   const maxUnits = idx === undefined || !hourly ? 1 : runFrom(slots, idx);
   const n = Math.min(units, Math.max(maxUnits, 1));
   const covered = chosen ? slots.slice(idx, idx! + n) : [];
-  const total = covered.reduce((s, x) => s + x.price, 0);
+  // An offer covers exactly one slot, so it only prices a single-hour pick.
+  const total = n === 1 && chosen?.offer ? chosen.offer.finalPrice : covered.reduce((s, x) => s + x.price, 0);
 
   const pick = (i: number) => {
     setPicked({ date, idx: i });
@@ -68,14 +69,20 @@ export function BookingPanel({ space }: { space: Pick<SpaceDto, 'id' | 'pricingT
                   type="button"
                   disabled={!free}
                   aria-pressed={on}
-                  aria-label={`ساعت ${faNum(s.start)} تا ${faNum(s.end)}${free ? '' : s.state === 'booked' ? ' — رزرو شده' : ' — گذشته'}`}
+                  aria-label={`ساعت ${faNum(s.start)} تا ${faNum(s.end)}${free ? (s.offer ? ` — ${faNum(s.offer.percent)}٪ تخفیف` : '') : s.state === 'booked' ? ' — رزرو شده' : ' — گذشته'}`}
                   onClick={() => pick(i)}
                   className={cn(
                     'flex h-14 w-full flex-col items-center justify-center rounded-control border text-[15px] font-extrabold transition-colors focus-visible:ring-3 focus-visible:ring-primary/30 focus-visible:outline-none',
-                    on ? 'border-primary bg-primary text-white' : free ? 'border-line bg-white text-ink hover:border-primary' : 'border-line/60 bg-surface text-ink-2/60 line-through',
+                    on ? 'border-primary bg-primary text-white' : free && s.offer ? 'border-warning/60 bg-warning-50 text-ink hover:border-primary' : free ? 'border-line bg-white text-ink hover:border-primary' : 'border-line/60 bg-surface text-ink-2/60 line-through',
                   )}
                 >
                   {hourly ? faNum(s.start) : `${faNum(s.start)} – ${faNum(s.end)}`}
+                  {free && s.offer && (
+                    <span className="flex items-center gap-1 text-[11px] font-bold">
+                      <s className="opacity-70">{faInt(s.price)}</s>
+                      <span className={on ? 'text-white' : 'text-danger'}>{faNum(s.offer.percent)}٪</span>
+                    </span>
+                  )}
                 </button>
               </li>
             );

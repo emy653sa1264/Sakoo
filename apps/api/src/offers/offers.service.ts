@@ -7,10 +7,9 @@ import { SpaceOffer, type SpaceOfferDocument } from './offer.schema.js';
 import { Space, type SpaceDocument } from '../spaces/space.schema.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { AppException } from '../common/errors.js';
+import { SlotsService } from '../bookings/slots.service.js';
 
 const notFound = () => new AppException('OFFER_NOT_FOUND', 'پیشنهاد یافت نشد.', 404);
-const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 /** Iran has no daylight saving; slot times are Tehran wall-clock. */
 export const slotStartAt = (date: string, start: string) => new Date(`${date}T${start}:00+03:30`);
 
@@ -19,6 +18,7 @@ export class OffersService {
   constructor(
     @InjectModel(SpaceOffer.name) private readonly offers: Model<SpaceOffer>,
     @InjectModel(Space.name) private readonly spaces: Model<Space>,
+    private readonly slots: SlotsService,
   ) {}
 
   toDto(o: SpaceOfferDocument, spaceName: string): OfferDto {
@@ -42,27 +42,11 @@ export class OffersService {
   }
 
   /**
-   * The slot range must be inside the weekly schedule and in the future. (Phase 3 checks the schedule only;
-   * the bookings integration re-implements the "free" part with SlotsService.) Returns the range end.
+   * The slot range must be inside the weekly schedule and booking horizon, in the future, and not already booked or
+   * held (delegates to SlotsService). Returns the range end.
    */
-  assertSlotFree(space: Pick<SpaceDocument, 'schedule' | 'pricingType'>, date: string, start: string, units: number): string {
-    const bad = (msg: string) => new AppException('INVALID_SLOT', msg, 400);
-    const d = new Date(`${date}T00:00:00Z`);
-    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date) throw bad('تاریخ معتبر نیست.');
-    const day = (d.getUTCDay() + 1) % 7;
-    const win = space.schedule.find((w) => w.day === day && mins(start) >= mins(w.start) && mins(start) < mins(w.end));
-    if (!win) throw bad('این ساعت در برنامهٔ هفتگی فضا نیست.');
-    let end: number;
-    if (space.pricingType === 'session') {
-      if (start !== win.start || units !== 1) throw bad('برای فضای جلسه‌ای باید کل بازه انتخاب شود.');
-      end = mins(win.end);
-    } else {
-      if ((mins(start) - mins(win.start)) % 60 !== 0) throw bad('ساعت شروع با بازهٔ فضا هم‌راستا نیست.');
-      end = mins(start) + units * 60;
-      if (end > mins(win.end)) throw bad('بازهٔ انتخاب‌شده از ساعات فضا بیرون می‌زند.');
-    }
-    if (slotStartAt(date, start).getTime() <= Date.now()) throw bad('این ساعت گذشته است.');
-    return hhmm(end);
+  assertSlotFree(space: SpaceDocument, date: string, start: string, units: number): Promise<string> {
+    return this.slots.assertFree(space, date, start, units);
   }
 
   private priceOf(space: SpaceDocument, units: number, percent: number) {
@@ -93,7 +77,7 @@ export class OffersService {
   async create(user: UserDocument, input: OfferInput): Promise<OfferDto> {
     const space = await this.ownSpace(user, input.spaceId);
     if (space.status !== SpaceStatus.Published) throw new AppException('SPACE_NOT_PUBLISHED', 'فقط برای فضای منتشرشده می‌توان پیشنهاد ثبت کرد.', 409);
-    const end = this.assertSlotFree(space, input.date, input.start, input.units);
+    const end = await this.assertSlotFree(space, input.date, input.start, input.units);
     const expiresAt = new Date(input.expiresAt);
     this.assertExpiry(expiresAt, input.date, input.start);
     const clash = await this.offers.exists({
@@ -223,9 +207,9 @@ export class OffersService {
       throw new AppException('OFFER_EXPIRED', 'پیشنهاد منقضی شده است.', 409);
     }
     try {
-      this.assertSlotFree(space, o.date, o.start, o.units);
+      await this.assertSlotFree(space, o.date, o.start, o.units);
     } catch {
-      throw new AppException('INVALID_SLOT', 'این بازه دیگر در برنامهٔ فضا نیست.', 409);
+      throw new AppException('INVALID_SLOT', 'این بازه دیگر آزاد نیست یا در برنامهٔ فضا نیست.', 409);
     }
     const res = await this.offers.updateOne({ _id: o._id, status: OfferStatus.Paused }, { $set: { status: OfferStatus.Active, ...this.priceOf(space, o.units, o.discountPercent) } });
     if (!res.modifiedCount) this.conflict();
