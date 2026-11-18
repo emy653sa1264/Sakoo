@@ -11,5 +11,6 @@ export const CLUB_MANAGER_PAGES: Record<string, ReactNode> = {
   spaces: lazyPage(() => import('@/pages/spaces/owner/MySpacesPage')),
   'spaces/new': lazyPage(() => import('@/pages/spaces/owner/SpaceFormPage')),
   offers: lazyPage(() => import('@/pages/spaces/owner/OffersPage')),
+  earnings: lazyPage(() => import('@/pages/spaces/owner/MyEarningsPage')),
   'spaces/:id': lazyPage(() => import('@/pages/spaces/owner/SpaceFormPage')),
 };

@@ -39,6 +39,10 @@ export class Booking {
   @Prop({ type: Types.ObjectId }) paymentId?: Types.ObjectId;
   @Prop() holdExpiresAt?: Date;
   @Prop() paidAt?: Date;
+  /** Commission fixed at payment time (Phase 5): later percent changes never touch it. */
+  @Prop() commissionPercent?: number;
+  @Prop() commissionAmount?: number;
+  @Prop() ownerEarning?: number;
   @Prop() refundAmount?: number;
   @Prop() cancelledAt?: Date;
   @Prop() cancelReason?: string;

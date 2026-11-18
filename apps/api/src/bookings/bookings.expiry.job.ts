@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { BookingsService } from './bookings.service.js';
+import { EarningsService } from '../earnings/earnings.service.js';
 import { env } from '../config/env.js';
 
 const EVERY_MS = 60_000;
@@ -15,7 +16,10 @@ export class BookingsExpiryJob implements OnApplicationBootstrap, OnModuleDestro
   private readonly log = new Logger(BookingsExpiryJob.name);
   private timer?: NodeJS.Timeout;
 
-  constructor(private readonly bookings: BookingsService) {}
+  constructor(
+    private readonly bookings: BookingsService,
+    private readonly earnings: EarningsService,
+  ) {}
 
   onApplicationBootstrap() {
     if (env().NODE_ENV === 'test') return;
@@ -38,9 +42,12 @@ export class BookingsExpiryJob implements OnApplicationBootstrap, OnModuleDestro
     const holdsReleased = await this.bookings.releaseExpired(now);
     const unconfirmedCancelled = await this.bookings.cancelUnconfirmed(now);
     const completed = await this.bookings.completeEnded(now);
-    if (holdsReleased || unconfirmedCancelled || completed) {
-      this.log.log(`released ${holdsReleased} holds, cancelled ${unconfirmedCancelled} unconfirmed, completed ${completed} bookings`);
+    // Owner earnings: back-fill missing ledger rows, then credit the owners of sessions that have ended.
+    await this.earnings.recordMissing();
+    const settled = await this.earnings.settleDue(now);
+    if (holdsReleased || unconfirmedCancelled || completed || settled) {
+      this.log.log(`released ${holdsReleased} holds, cancelled ${unconfirmedCancelled} unconfirmed, completed ${completed} bookings, settled ${settled} earnings`);
     }
-    return { holdsReleased, unconfirmedCancelled, completed };
+    return { holdsReleased, unconfirmedCancelled, completed, settled };
   }
 }

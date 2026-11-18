@@ -11,3 +11,4 @@ export * from './booking';
 export * from './coupon';
 export * from './pricing';
 export * from './offer-input';
+export * from './earnings';
