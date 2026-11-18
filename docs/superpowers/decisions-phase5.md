@@ -15,3 +15,15 @@
 - Approve/reject only from `pending` (409 otherwise); activate only from `inactive`, deactivate only from `published` (409 otherwise).
 - Public search: `q` is regex-escaped and matched case-insensitively against normalized name + club (or owner) name; `day` matches any weekly window on that day; sort newest published first.
 - Owner notified on approve and reject (type `space_status_changed`).
+
+**Phase 2 (bookings)**
+- Slots: hourly spaces give 60-minute slots from each window start (a trailing partial hour is not bookable); one booking covers 1-4 contiguous hours inside one window; session spaces give one booking per window. A booking occupies the whole space (capacity is not shared).
+- Price = `basePrice x units` (session: `basePrice`), stored with the breakdown `{ originalPrice, clubDiscount: 0, couponDiscount: 0, totalDiscount: 0, finalPayable }`.
+- Horizon today ... +60 days (Asia/Tehran); slots starting in less than 30 minutes are not bookable and are listed as `past`.
+- Hold: `holdMinutes` from settings. An expired unswept hold never blocks the next customer (the create path releases expired holds of that space/date and retries once). Paying an expired hold is 409 `HOLD_EXPIRED` and releases only that booking's own keys.
+- Customer cancellation (pending or confirmed, before start): full wallet refund if `now <= start - freeCancelHours`, otherwise no refund (booking stays `paid`, `refundAmount` 0). An unpaid hold just frees the slot.
+- Owner reject (pending or confirmed, paid, before start) and admin cancel (pending or confirmed) always refund in full. Owners see only paid or refunded bookings (not unpaid holds).
+- A gateway payment that arrives after the hold was released or the booking cancelled is credited to the wallet (`space_refund`), never lost.
+- Extra: paid bookings still `pending` (owner confirmation) when the start passes are cancelled by the job with a full refund. Failed or expired gateway payments mark the released hold `failed`.
+- New wallet entry kinds `space_booking` and `space_refund`; notification types `booking_created|confirmed|rejected|cancelled|completed`.
+- No payout to owners and no commission in this phase (Phase 5). The checkout shows the price from the server's availability slots; the free-cancel and hold durations are described generically in the UI because the settings are admin-only.

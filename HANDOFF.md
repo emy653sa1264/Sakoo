@@ -55,6 +55,14 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - Not yet: bookings, offers, coupons, earnings KPIs, ratings, city name on cards (Phases 2-3). Screenshots: `docs/design/training-spaces/phase1-shots/`.
 - Rulings: see Phase 1 in `docs/superpowers/decisions-phase5.md`.
 
+## Training spaces - Phase 2 (branch `phase2-bookings`)
+
+- **API** (`apps/api/src/bookings/`, collections `bookings` and `booking_slots`): `GET /spaces/:id/availability?from=&days=` (public, published only), customer `POST /bookings`, `GET /bookings/mine?tab=|status=`, `GET /bookings/:id`, `POST /bookings/:id/pay|cancel`, owner `GET /bookings/owner`, `POST /bookings/owner/:id/confirm|reject`, admin `GET /admin/bookings`, `POST /admin/bookings/:id/cancel` (audited `booking.*`).
+- **No double booking**: each booked hour is a row in `booking_slots` with a unique `key` (`spaceId|date|HH:mm`); inserting the keys is the reservation (standalone Mongo, no transactions; a partial insert is rolled back). Covered by the 10-parallel-requests test.
+- **Payment**: wallet (`wallet.debit`, key `booking:<id>:pay`) or Zibal (`payments.start`, purpose `space_booking`, idempotent handler). A booking is `pending/unpaid` with `holdExpiresAt` until paid; `BookingsExpiryJob` (every minute) releases expired holds, completes ended bookings, and cancels paid bookings the owner never confirmed before the start (full refund).
+- **Web**: booking panel on `/spaces/:id`, checkout `/spaces/:id/book`, `/bookings` (mine), owner `/club/bookings` and `/coach/bookings`, admin `/admin/bookings`. Screenshots: `docs/design/training-spaces/phase2-shots/`.
+- Not yet: payout to owners and commission (Phase 5), club discounts and coupons (the price breakdown fields exist and are 0), offers, ratings. Rulings: Phase 2 in `docs/superpowers/decisions-phase5.md`.
+
 ## Before going live
 
 1. Get a server (ideally in Iran) and a domain; follow `DEPLOY.md`.
