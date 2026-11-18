@@ -69,6 +69,18 @@ describe('spaces: admin moderation and public marketplace', () => {
     await t.http().get('/api/v1/admin/spaces').expect(401);
   });
 
+  it('writes an audit entry for every admin action', async () => {
+    const s = await create();
+    await approve(s.id);
+    await t.http().post(`/api/v1/admin/spaces/${s.id}/active`).set(auth(admin)).send({ active: false }).expect(200);
+    await t.http().post(`/api/v1/admin/spaces/${s.id}/active`).set(auth(admin)).send({ active: true }).expect(200);
+    await t.http().patch(`/api/v1/admin/spaces/${s.id}`).set(auth(admin)).send({ capacity: 22 }).expect(200);
+    const s2 = await create({ name: 'سالن رد' });
+    await t.http().post(`/api/v1/admin/spaces/${s2.id}/reject`).set(auth(admin)).send({ reason: 'ناقص است' }).expect(200);
+    const rows = await t.mongo.collection('audit_logs').find({ entity: 'space' }).toArray();
+    expect(rows.map((r) => r.action).sort()).toEqual(['space.activate', 'space.approve', 'space.deactivate', 'space.edit', 'space.reject']);
+  });
+
   it('search: regex metacharacters are safe; filters and pagination work', async () => {
     const a = await create({ name: 'سالن الف', basePrice: 100000, sportId: 'taekwondo', schedule: [{ day: 2, start: '08:00', end: '10:00' }] });
     const b = await create({ name: 'زمین ب', basePrice: 400000, pricingType: 'session', cityId: 'fars-shiraz', schedule: [{ day: 5, start: '08:00', end: '10:00' }] });

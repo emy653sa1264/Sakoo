@@ -46,6 +46,15 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - Known: the full API suite had one failure in `trust-proxy.e2e-spec.ts` on an earlier run and `identity-sec-p25` is flaky under load; both pass alone when re-run. Verify before release.
 - **Training spaces - Phase 0** (branch `phase0-foundation`): shared `spaces.ts` enums and `SpacesSettings`; `spaces` block and `features.competitions` flag in platform settings; global audit log (`GET /admin/audit-logs`, settings changes recorded). Rulings: `docs/superpowers/decisions-phase5.md`.
 
+## Training spaces - Phase 1 (branch `phase1-spaces`)
+
+- **API** (`apps/api/src/spaces/`, collection `spaces`): owner routes `/spaces/mine` (club managers with a club profile, approved coaches), admin queue `/admin/spaces` (approve, reject with reason, activate/deactivate, edit; each writes an audit entry `space.*`), public `GET /spaces` and `/spaces/:id` (published only, no owner contact).
+- **Status flow**: `pending -> published` or `rejected`; `published <-> inactive`. Owner edits of name, description, images, address, sport or equipment send a published space back to `pending`; schedule, price, pricing type and capacity do not. `approved` is unused in this phase.
+- **Web**: public `/spaces` and `/spaces/:id` («رزرو» disabled, «به‌زودی»); owner pages `/club/spaces` and `/coach/spaces` (list, new, edit); admin `/admin/spaces` (queue with pending badge) and `/admin/spaces/:id/edit`.
+- **Shared**: `space-input.ts` (SpaceInput, SpacePatch, SpaceSearchQuery, DTO types), notification type `space_status_changed`.
+- Not yet: bookings, offers, coupons, earnings KPIs, ratings, city name on cards (Phases 2-3). Screenshots: `docs/design/training-spaces/phase1-shots/`.
+- Rulings: see Phase 1 in `docs/superpowers/decisions-phase5.md`.
+
 ## Before going live
 
 1. Get a server (ideally in Iran) and a domain; follow `DEPLOY.md`.

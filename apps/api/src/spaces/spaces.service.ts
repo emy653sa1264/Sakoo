@@ -9,6 +9,7 @@ import type { UserDocument } from '../users/user.schema.js';
 import { FilesService } from '../files/files.service.js';
 import { ReferenceService } from '../reference/reference.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import { AppException } from '../common/errors.js';
 
 const notFound = () => new AppException('SPACE_NOT_FOUND', 'فضای تمرینی یافت نشد.', 404);
@@ -26,7 +27,12 @@ export class SpacesService {
     private readonly files: FilesService,
     private readonly ref: ReferenceService,
     private readonly notifications: NotificationsService,
+    private readonly audit: AuditService,
   ) {}
+
+  private record(actorId: string, action: string, id: string, changes?: Record<string, { before: unknown; after: unknown }>) {
+    return this.audit.record({ actorId, actorRole: 'super_admin', action, entity: 'space', entityId: id, changes });
+  }
 
   // ── dto ────────────────────────────────────────────────────────────────
 
@@ -185,36 +191,39 @@ export class SpacesService {
     return this.toDto(await this.any(id), { owner: true });
   }
 
-  async approve(id: string): Promise<SpaceDto> {
+  async approve(id: string, actorId: string): Promise<SpaceDto> {
     const s = await this.any(id);
     const res = await this.spaces.updateOne(
       { _id: s._id, status: SpaceStatus.Pending },
       { $set: { status: SpaceStatus.Published, publishedAt: new Date() }, $unset: { rejectionReason: '' } },
     );
     if (!res.modifiedCount) throw new AppException('SPACE_STATE_CONFLICT', 'فقط فضای در انتظار تأیید را می‌توان تأیید کرد.', 409);
-    // TODO(audit): record { entity: 'space', action: 'space.approve', entityId: id } once AuditService (Phase 0 Task 3) is on this branch.
+    await this.record(actorId, 'space.approve', id, { status: { before: 'pending', after: 'published' } });
     await this.notifyOwner(s, `فضای «${s.name}» تأیید و منتشر شد.`);
     return this.adminGet(id);
   }
 
-  async reject(id: string, reason: string): Promise<SpaceDto> {
+  async reject(id: string, reason: string, actorId: string): Promise<SpaceDto> {
     const s = await this.any(id);
     const res = await this.spaces.updateOne({ _id: s._id, status: SpaceStatus.Pending }, { $set: { status: SpaceStatus.Rejected, rejectionReason: reason } });
     if (!res.modifiedCount) throw new AppException('SPACE_STATE_CONFLICT', 'فقط فضای در انتظار تأیید را می‌توان رد کرد.', 409);
-    // TODO(audit): record { entity: 'space', action: 'space.reject', entityId: id, meta: { reason } }.
+    await this.record(actorId, 'space.reject', id, { status: { before: 'pending', after: 'rejected' }, rejectionReason: { before: null, after: reason } });
     await this.notifyOwner(s, `فضای «${s.name}» رد شد: ${reason}`);
     return this.adminGet(id);
   }
 
-  async adminSetActive(id: string, active: boolean): Promise<SpaceDto> {
+  async adminSetActive(id: string, active: boolean, actorId: string): Promise<SpaceDto> {
     const dto = await this.toggle(await this.any(id), active);
-    // TODO(audit): record { entity: 'space', action: active ? 'space.activate' : 'space.deactivate', entityId: id }.
+    await this.record(actorId, active ? 'space.activate' : 'space.deactivate', id, { status: { before: active ? 'inactive' : 'published', after: active ? 'published' : 'inactive' } });
     return dto;
   }
 
-  async adminEdit(id: string, patch: SpacePatch): Promise<SpaceDto> {
-    const dto = await this.applyPatch(await this.any(id), patch, true);
-    // TODO(audit): record { entity: 'space', action: 'space.edit', entityId: id, meta: { fields: Object.keys(patch) } }.
+  async adminEdit(id: string, patch: SpacePatch, actorId: string): Promise<SpaceDto> {
+    const s = await this.any(id);
+    const changes: Record<string, { before: unknown; after: unknown }> = {};
+    for (const [k, v] of Object.entries(patch)) if (!same((s as unknown as Record<string, unknown>)[k], v)) changes[k] = { before: (s as unknown as Record<string, unknown>)[k] ?? null, after: v };
+    const dto = await this.applyPatch(s, patch, true);
+    await this.record(actorId, 'space.edit', id, changes);
     return dto;
   }
 
