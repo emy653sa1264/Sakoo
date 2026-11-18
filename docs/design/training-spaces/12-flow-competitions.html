@@ -1,0 +1,32 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="flow.css"></head><body style="width:1700px">
+<div class="title"><div class="n">۱۲</div><div class="h1">جریان کامل مسابقات (فاز آینده)</div><div class="muted">از ساخت مسابقه تا کارت دیجیتال و نتیجه رسمی. در این نسخه فقط صفحه «به‌زودی» فعال است.</div></div>
+<div style="padding:10px 60px 60px" class="col">
+
+<div class="lane l3"><div class="nm">مدیر مسابقه / مدیر کل<small>تنظیم و تأیید</small></div><div class="st">
+<div class="step"><div class="no">۱</div><b>ساخت مسابقه</b><span>نام، رشته، قوانین، تاریخ، مکان، ظرفیت، هزینه، پوستر</span></div>
+<div class="step"><div class="no">۲</div><b>تنظیم قوانین خودکار</b><span>مدل وزنی، سنین، جنسیت، قالب جدول، BYE، تساوی‌شکن</span></div>
+<div class="step"><div class="no">۵</div><b>پیش‌نمایش و تأیید</b><span>گروه‌ها و جدول‌های تولیدشده؛ بازتولید قبل از شروع</span><div class="gate">تولید رسمی فقط با ثبت‌نام کامل</div></div>
+<div class="step"><div class="no">۸</div><b>انتشار نتایج</b><span>دستی یا خودکار (تنظیم‌پذیر)</span></div></div></div>
+
+<div class="lane l2"><div class="nm">ورزشکار / مدیر باشگاه<small>ثبت‌نام</small></div><div class="st">
+<div class="step"><div class="no">۳</div><b>ثبت‌نام فردی یا باشگاهی</b><span>پروفایل تأییدشده، وزن اعلامی، مدارک</span></div>
+<div class="step"><div class="no">۴</div><b>پرداخت هزینه</b><span>کیف پول یا زیبال</span></div>
+<div class="step"><div class="no">۶</div><b>کارت دیجیتال</b><span>پس از تأیید و پرداخت؛ QR، PDF / تصویر، نمایش در پروفایل</span></div>
+<div class="step"><div class="no">۷</div><b>برنامه من</b><span>زمین، ساعت، حریف و نتایج</span></div></div></div>
+
+<div class="lane l4"><div class="nm">سیستم<small>خودکار</small></div><div class="st">
+<div class="step"><div class="no">A</div><b>دسته‌بندی</b><span>سن، جنسیت، وزن تأییدشده، سطح ← گروه</span><div class="gate">بدون «نزدیک‌ترین وزن» اگر شرایط را نقض کند</div></div>
+<div class="step"><div class="no">B</div><b>تولید جدول</b><span>حذفی تکی/دوگانه، دوره‌ای، گروهی؛ محاسبه BYE (۱۳ ← ۱۶ ← ۳ BYE)</span></div>
+<div class="step"><div class="no">C</div><b>صعود برنده</b><span>فقط با نتیجه تأییدشده داور؛ یک‌بار برای هر مسابقه</span></div>
+<div class="step"><div class="no">D</div><b>رتبه‌بندی</b><span>امتیاز، برد/باخت/مساوی، اختلاف، تساوی‌شکن به ترتیب تنظیم‌شده</span></div></div></div>
+
+<div class="lane l5"><div class="nm">داور<small>نتیجه رسمی</small></div><div class="st">
+<div class="step"><div class="no">۱</div><b>ثبت نتیجه</b><span>امتیاز، امتیاز فنی، برنده</span></div>
+<div class="step"><div class="no">۲</div><b>تأیید رسمی</b><span>تراکنش پایگاه داده ← جدول و رتبه‌ها به‌روز می‌شوند</span></div>
+<div class="step"><div class="no">۳</div><b>اصلاح</b><span>نتیجه تأییدشده فقط با گردش اصلاح و تأیید مجاز تغییر می‌کند</span></div></div></div>
+
+<div class="grid" style="grid-template-columns:1fr 1fr">
+<div class="card col"><div class="b">وضعیت مسابقه</div><div class="states"><span class="pill n">پیش‌نویس</span><i>←</i><span class="pill s">ثبت‌نام باز</span><i>←</i><span class="pill w">ثبت‌نام بسته</span><i>←</i><span class="pill i">جدول تولید شد</span><i>←</i><span class="pill y">در حال برگزاری</span><i>←</i><span class="pill n">پایان‌یافته</span></div>
+<div class="b" style="margin-top:6px">نقش‌ها</div><div class="states"><span class="chip">مدیر کل</span><span class="chip">مدیر مسابقه</span><span class="chip">داور</span><span class="chip">مدیر باشگاه</span><span class="chip">ورزشکار</span></div></div>
+<div class="sys"><b>یکپارچگی</b><ul style="margin:6px 18px 0"><li>همه جدول‌ها و دسته‌بندی‌ها قابل ردیابی و ممیزی‌اند؛ نسخه‌ها نگه‌داری می‌شوند</li><li>بازتولید خودکار، مسابقه‌های انجام‌شده را بازنویسی نمی‌کند</li><li>پس از شروع مسابقه، هر تغییر نیازمند تأیید مجاز است</li><li>نیازی به دسته‌بندی یا جدول‌بندی دستی ورزشکار به ورزشکار نیست</li></ul></div></div>
+</div></body></html>

@@ -1,0 +1,33 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="flow.css"></head><body style="width:1700px">
+<div class="title"><div class="n">۱۰</div><div class="h1">جریان کامل: فضای تمرینی ← رزرو ← پرداخت</div><div class="muted">هر ردیف یک نقش است؛ مراحل از راست به چپ پیش می‌روند. کادر زرد = بررسی سمت سرور.</div></div>
+<div style="padding:10px 60px 60px" class="col" >
+
+<div class="lane l1"><div class="nm">مدیر باشگاه / مربی<small>ثبت و انتشار فضا</small></div><div class="st">
+<div class="step"><div class="no">۱</div><b>ثبت‌نام / ورود</b><span>نقش «مدیر باشگاه» یا «مربی» (همان ثبت‌نام فعلی سِکو + تأیید مدیر کل)</span></div>
+<div class="step"><div class="no">۲</div><b>ساخت فضا</b><span>نام، رشته، تصاویر، امکانات، ظرفیت، آدرس و نقشه</span></div>
+<div class="step"><div class="no">۳</div><b>برنامه و قیمت</b><span>روزها و ساعت‌های فعال · قیمت ساعتی یا جلسه‌ای</span><div class="gate">ساعت‌ها بدون همپوشانی</div></div>
+<div class="step"><div class="no">۴</div><b>ارسال برای تأیید</b><span>وضعیت: در انتظار</span></div>
+<div class="step"><div class="no">۷</div><b>تأیید رزرو (اختیاری)</b><span>رد یا تأیید؛ در صورت رد ← بازپرداخت</span></div>
+<div class="step"><div class="no">۹</div><b>درآمد</b><span>سهم پس از کارمزد به کیف پول می‌رود</span></div></div></div>
+
+<div class="lane l3"><div class="nm">مدیر کل<small>کنترل و تأیید</small></div><div class="st">
+<div class="step"><div class="no">۵</div><b>بررسی فضا</b><span>تصاویر، قیمت، مالکیت</span><div class="gate">رد = دلیل اجباری</div></div>
+<div class="step"><div class="no">۶</div><b>تأیید و انتشار</b><span>در بازار نمایش داده می‌شود · امکان توقف / غیرفعال‌سازی هر زمان</span></div>
+<div class="step"><div class="no">•</div><b>کارمزد</b><span>پیش‌فرض ۱۰٪؛ استثنای باشگاه یا فضا</span></div>
+<div class="step"><div class="no">•</div><b>نظارت</b><span>رزروها، پرداخت‌ها، بازپرداخت دستی، گزارش ممیزی</span></div></div></div>
+
+<div class="lane l2"><div class="nm">مشتری<small>دانشجو · ورزشکار · مربی</small></div><div class="st">
+<div class="step"><div class="no">۱</div><b>جستجو و فیلتر</b><span>رشته، محل، تاریخ، قیمت؛ بخش «پیشنهاد ویژه»</span></div>
+<div class="step"><div class="no">۲</div><b>انتخاب ساعت</b><span>ساعت‌های آزاد لحظه‌ای</span><div class="gate">ساعت رزروشده انتخاب‌شدنی نیست</div></div>
+<div class="step"><div class="no">۳</div><b>کد تخفیف</b><span>اعتبارسنجی و ریز قیمت</span></div>
+<div class="step"><div class="no">۴</div><b>پرداخت</b><span>کیف پول یا زیبال</span><div class="gate">نگه‌داشتن ۱۵ دقیقه‌ای ساعت</div></div>
+<div class="step"><div class="no">۵</div><b>رزرو تأیید شد</b><span>اعلان به مشتری و مالک</span></div>
+<div class="step"><div class="no">۶</div><b>لغو (در صورت نیاز)</b><span>طبق مهلت لغو ← بازپرداخت به کیف پول</span></div></div></div>
+
+<div class="grid" style="grid-template-columns:1fr 1fr">
+<div class="card col"><div class="b">وضعیت‌ها</div>
+<div class="muted cap">فضا</div><div class="states"><span class="pill w">در انتظار</span><i>←</i><span class="pill i">تأییدشده</span><i>←</i><span class="pill s">منتشرشده</span><i>|</i><span class="pill r">ردشده</span><span class="pill n">غیرفعال</span></div>
+<div class="muted cap">رزرو</div><div class="states"><span class="pill w">در انتظار</span><i>←</i><span class="pill s">تأییدشده</span><i>←</i><span class="pill n">انجام‌شده</span><i>|</i><span class="pill r">لغوشده / ردشده</span></div>
+<div class="muted cap">پرداخت</div><div class="states"><span class="pill n">پرداخت‌نشده</span><i>←</i><span class="pill s">پرداخت‌شده</span><i>|</i><span class="pill y">بازپرداخت‌شده</span><span class="pill r">ناموفق</span></div></div>
+<div class="sys"><b>تضمین‌های سرور</b><ul style="margin:6px 18px 0"><li>یک ساعت فقط یک‌بار رزرو می‌شود (کلید یکتا + تراکنش پایگاه داده، حتی هم‌زمان)</li><li>مبلغ نهایی فقط در سرور محاسبه می‌شود</li><li>رزرو و پرداخت همیشه هم‌خوان‌اند؛ پرداخت ناموفق، ساعت را آزاد می‌کند</li><li>فقط مالک یا مدیر کل، رزرو را تغییر می‌دهند</li></ul></div></div>
+</div></body></html>
