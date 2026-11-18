@@ -55,6 +55,10 @@ export const WalletEntryKind = {
   RevenueShare: 'revenue_share',
   /** A judge's fee for an evaluation the admin approved. */
   JudgeFee: 'judge_fee',
+  /** A customer's payment for a training-space booking. */
+  SpaceBooking: 'space_booking',
+  /** Money returned for a cancelled or rejected training-space booking. */
+  SpaceRefund: 'space_refund',
 } as const;
 export type WalletEntryKind = (typeof WalletEntryKind)[keyof typeof WalletEntryKind];
 
@@ -73,6 +77,8 @@ export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
   coach_share: 'سهم مربی از خرید',
   revenue_share: 'سهم‌بری از خرید',
   judge_fee: 'حق‌الزحمهٔ داوری',
+  space_booking: 'رزرو فضای تمرینی',
+  space_refund: 'بازگشت وجه رزرو فضا',
 };
 
 export const WithdrawalStatus = { Pending: 'pending', Approved: 'approved', Rejected: 'rejected' } as const;

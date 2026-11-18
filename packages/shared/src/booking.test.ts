@@ -1,5 +1,5 @@
 import { BookingCancelInput, BookingCreateInput, slotKey } from './booking';
-import { PaymentPurpose } from './wallet';
+import { PaymentPurpose, WalletEntryKind, WalletEntryKindLabels } from './wallet';
 
 describe('booking', () => {
   const ok = { spaceId: 's1', date: '2026-11-25', start: '18:00', payWith: 'wallet' };
@@ -23,5 +23,11 @@ describe('booking', () => {
   });
   it('has the space booking payment purpose', () => {
     expect(PaymentPurpose.SpaceBooking).toBe('space_booking');
+  });
+  it('has wallet kinds with labels for bookings', () => {
+    expect(WalletEntryKind.SpaceBooking).toBe('space_booking');
+    expect(WalletEntryKind.SpaceRefund).toBe('space_refund');
+    expect(WalletEntryKindLabels.space_booking).toBeTruthy();
+    expect(WalletEntryKindLabels.space_refund).toBeTruthy();
   });
 });

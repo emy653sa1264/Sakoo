@@ -1,0 +1,423 @@
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { type QueryFilter, type Model, Types, isValidObjectId } from 'mongoose';
+import { NotificationType, WalletEntryKind, normalizePersianText } from '@seko/shared';
+import type { BookingCreateInput, BookingDto, BookingStatus } from '@seko/shared';
+import { Booking, type BookingDocument } from './booking.schema.js';
+import { SlotsService } from './slots.service.js';
+import { Space, type SpaceDocument } from '../spaces/space.schema.js';
+import { WalletService } from '../wallet/wallet.service.js';
+import { PaymentsService } from '../payments/payments.service.js';
+import { Payment, type PaymentDocument } from '../payments/payment.schema.js';
+import { SettingsService } from '../settings/settings.module.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { AuditService } from '../audit/audit.service.js';
+import { AppException } from '../common/errors.js';
+import type { UserDocument } from '../users/user.schema.js';
+import { tehranInstant } from '../training/tehran.js';
+
+export type PayWith = 'wallet' | 'gateway';
+export type BookingTab = 'upcoming' | 'past' | 'cancelled';
+
+const notFound = () => new AppException('BOOKING_NOT_FOUND', 'رزرو یافت نشد.', 404);
+const holdExpired = () => new AppException('HOLD_EXPIRED', 'مهلت پرداخت این رزرو تمام شده است. دوباره رزرو کنید.', 409);
+const notPayable = () => new AppException('BOOKING_NOT_PAYABLE', 'این رزرو در انتظار پرداخت نیست.', 409);
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const HOUR = 3_600_000;
+
+/** Who ended a booking: decides the refund rule and the notification text. */
+export type Actor = { id: Types.ObjectId; role: 'customer' | 'owner' | 'admin' | 'system'; auditRole?: string };
+
+@Injectable()
+export class BookingsService {
+  constructor(
+    @InjectModel(Booking.name) private readonly bookings: Model<Booking>,
+    @InjectModel(Space.name) private readonly spaces: Model<Space>,
+    @InjectModel(Payment.name) private readonly paymentRows: Model<Payment>,
+    private readonly slots: SlotsService,
+    private readonly wallet: WalletService,
+    private readonly payments: PaymentsService,
+    private readonly settings: SettingsService,
+    private readonly notifications: NotificationsService,
+    private readonly audit: AuditService,
+  ) {}
+
+  // ── dto ────────────────────────────────────────────────────────────────
+
+  toDto(b: BookingDocument): BookingDto {
+    return {
+      id: b.id,
+      spaceId: String(b.spaceId),
+      spaceName: b.spaceName,
+      clubName: b.clubName,
+      customerId: String(b.customerId),
+      customerName: b.customerName,
+      date: b.date,
+      start: b.start,
+      end: b.end,
+      durationMinutes: b.durationMinutes,
+      price: {
+        originalPrice: b.price.originalPrice,
+        clubDiscount: b.price.clubDiscount,
+        couponDiscount: b.price.couponDiscount,
+        totalDiscount: b.price.totalDiscount,
+        finalPayable: b.price.finalPayable,
+      },
+      status: b.status,
+      paymentStatus: b.paymentStatus,
+      holdExpiresAt: b.holdExpiresAt?.toISOString(),
+      refundAmount: b.refundAmount,
+      rejectionReason: b.rejectionReason,
+      createdAt: b.createdAt.toISOString(),
+    };
+  }
+
+  // ── create / pay ───────────────────────────────────────────────────────
+
+  /** Reserves the slots, creates the held booking and pays it (wallet) or sends the payer to the gateway. */
+  async create(user: UserDocument, input: BookingCreateInput, now = new Date()) {
+    this.assertCustomer(user);
+    const space = isValidObjectId(input.spaceId) ? await this.spaces.findOne({ _id: input.spaceId, status: 'published' }).exec() : null;
+    if (!space) throw new AppException('SPACE_NOT_FOUND', 'فضای تمرینی یافت نشد.', 404);
+    if (space.ownerId.equals(user._id)) throw new AppException('OWN_SPACE', 'نمی‌توانید فضای خودتان را رزرو کنید.', 403);
+
+    const id = new Types.ObjectId();
+    const units = space.pricingType === 'session' ? 1 : input.units;
+    let slot: { end: string; durationMinutes: number };
+    try {
+      slot = await this.slots.reserve(space, input.date, input.start, units, id, now);
+    } catch (e) {
+      // Holds past their deadline that the sweep has not reached yet must not block the next customer.
+      if (!(e instanceof AppException) || e.code !== 'SLOT_TAKEN') throw e;
+      if (!(await this.releaseExpired(now, { spaceId: space._id, date: input.date }))) throw e;
+      slot = await this.slots.reserve(space, input.date, input.start, units, id, now);
+    }
+
+    const total = space.basePrice * units;
+    const { holdMinutes } = (await this.settings.get()).spaces;
+    let booking: BookingDocument;
+    try {
+      booking = await this.bookings.create({
+        _id: id,
+        spaceId: space._id,
+        spaceName: space.name,
+        clubName: space.clubName,
+        ownerId: space.ownerId,
+        customerId: user._id,
+        customerName: [user.firstName, user.lastName].filter(Boolean).join(' ') || 'کاربر',
+        date: input.date,
+        start: input.start,
+        end: slot.end,
+        durationMinutes: slot.durationMinutes,
+        startsAt: tehranInstant(input.date, input.start),
+        endsAt: tehranInstant(input.date, slot.end),
+        price: { originalPrice: total, clubDiscount: 0, couponDiscount: 0, totalDiscount: 0, finalPayable: total },
+        status: 'pending',
+        paymentStatus: 'unpaid',
+        payWith: input.payWith,
+        holdExpiresAt: new Date(now.getTime() + holdMinutes * 60_000),
+      });
+    } catch (e) {
+      await this.slots.release(id);
+      throw e;
+    }
+
+    try {
+      if (input.payWith === 'gateway') return await this.startGateway(user, booking);
+      return this.toDto(await this.payFromWallet(user, booking, now));
+    } catch (e) {
+      // Placing + paying is one step for the customer: a failed first payment leaves no hold behind.
+      await this.slots.release(id);
+      await this.bookings.deleteOne({ _id: id, paymentStatus: 'unpaid' });
+      throw e;
+    }
+  }
+
+  /** Resumes payment of a held booking. */
+  async pay(user: UserDocument, id: string, payWith: PayWith, now = new Date()) {
+    const booking = await this.findOwned(user, id);
+    if (booking.status !== 'pending' || booking.paymentStatus !== 'unpaid') throw notPayable();
+    if (!booking.holdExpiresAt || booking.holdExpiresAt <= now) {
+      await this.releaseExpired(now, { _id: booking._id });
+      throw holdExpired();
+    }
+    if (payWith === 'gateway') return this.startGateway(user, booking);
+    return this.toDto(await this.payFromWallet(user, booking, now));
+  }
+
+  private async startGateway(user: UserDocument, booking: BookingDocument) {
+    const { redirectUrl } = await this.payments.start(user, {
+      purpose: 'space_booking',
+      amount: booking.price.finalPayable,
+      refId: booking.id,
+      description: `رزرو فضای تمرینی «${booking.spaceName}» — ${booking.date} ساعت ${booking.start}`,
+    });
+    return { booking: this.toDto(booking), redirectUrl };
+  }
+
+  private async payFromWallet(user: UserDocument, booking: BookingDocument, now: Date): Promise<BookingDocument> {
+    await this.wallet.debit(user._id, booking.price.finalPayable, {
+      kind: WalletEntryKind.SpaceBooking,
+      description: `رزرو فضای «${booking.spaceName}» — ${booking.date} ساعت ${booking.start}`,
+      idempotencyKey: `booking:${booking.id}:pay`,
+      ref: { type: 'booking', id: booking.id },
+    });
+    const paid = await this.markPaid(booking, { payWith: 'wallet' }, now);
+    if (paid) return paid;
+    const current = (await this.bookings.findById(booking._id))!;
+    // A wallet-paid booking (paidAt, no paymentId) consumed this very debit (same idempotency key): a parallel request won.
+    if (current.paidAt && current.paymentStatus === 'paid' && !current.paymentId) return current;
+    // Expired, cancelled or paid by the gateway in the meantime: the wallet money goes back.
+    await this.wallet.credit(user._id, booking.price.finalPayable, {
+      kind: WalletEntryKind.SpaceRefund,
+      description: `بازگشت وجه رزرو «${booking.spaceName}»`,
+      idempotencyKey: `booking:${booking.id}:revert`,
+      ref: { type: 'booking', id: booking.id },
+    });
+    throw current.paymentStatus === 'paid' ? notPayable() : holdExpired();
+  }
+
+  /** pending/unpaid → paid (confirmed, or pending when the owner must confirm). One winner under concurrency. */
+  private async markPaid(booking: BookingDocument, extra: { payWith: PayWith; paymentId?: Types.ObjectId }, now: Date): Promise<BookingDocument | null> {
+    const { ownerConfirmation } = (await this.settings.get()).spaces;
+    const filter: QueryFilter<Booking> = { _id: booking._id, status: 'pending', paymentStatus: 'unpaid' };
+    // A wallet payer is on the page and may not use an expired hold; a gateway payment already took the money.
+    if (extra.payWith === 'wallet') filter.holdExpiresAt = { $gt: now };
+    const paid = await this.bookings.findOneAndUpdate(
+      filter,
+      {
+        $set: { paymentStatus: 'paid', status: ownerConfirmation ? 'pending' : 'confirmed', paidAt: now, payWith: extra.payWith, ...(extra.paymentId ? { paymentId: extra.paymentId } : {}) },
+        $unset: { holdExpiresAt: '' },
+      },
+      { returnDocument: 'after' },
+    );
+    if (!paid) return null;
+    const link = '/bookings';
+    const when = `${paid.date} ساعت ${paid.start}`;
+    this.notifications.notifyQuietly([paid.customerId], {
+      type: NotificationType.BookingCreated,
+      title: ownerConfirmation ? `رزرو «${paid.spaceName}» پرداخت شد و منتظر تأیید است.` : `رزرو «${paid.spaceName}» برای ${when} ثبت شد.`,
+      link,
+      data: { bookingId: paid.id },
+    });
+    this.notifications.notifyQuietly([paid.ownerId], {
+      type: NotificationType.BookingCreated,
+      title: `رزرو جدید برای «${paid.spaceName}» — ${when}`,
+      link: '/club/bookings',
+      data: { bookingId: paid.id },
+    });
+    return paid;
+  }
+
+  /** Payment handler for purpose `space_booking` (idempotent). */
+  async onPaymentPaid(payment: PaymentDocument) {
+    const booking = payment.refId && isValidObjectId(payment.refId) ? await this.bookings.findById(payment.refId) : null;
+    if (!booking) return;
+    const paid = await this.markPaid(booking, { payWith: 'gateway', paymentId: payment._id }, new Date());
+    if (paid) return;
+    const current = await this.bookings.findById(booking._id);
+    if (current?.paymentId?.equals(payment._id)) return;
+    // The hold was released or the booking paid another way: the money must not be lost.
+    await this.wallet.credit(payment.userId, payment.amount, {
+      kind: WalletEntryKind.SpaceRefund,
+      description: `بازگشت وجه پرداخت رزرو «${booking.spaceName}»`,
+      idempotencyKey: `payment-refund:${payment.id}`,
+      ref: { type: 'booking', id: booking.id },
+    });
+  }
+
+  // ── cancel / reject ────────────────────────────────────────────────────
+
+  /** Customer cancellation: free until `freeCancelHours` before the start, no refund after that, never after the start. */
+  async cancel(user: UserDocument, id: string, reason?: string, now = new Date()): Promise<BookingDto> {
+    const booking = await this.findOwned(user, id);
+    const { freeCancelHours } = (await this.settings.get()).spaces;
+    const done = await this.end(
+      { _id: booking._id, status: { $in: ['pending', 'confirmed'] }, startsAt: { $gt: now } },
+      'cancelled',
+      { id: user._id, role: 'customer' },
+      (b) => (now.getTime() <= b.startsAt.getTime() - freeCancelHours * HOUR ? b.price.finalPayable : 0),
+      reason,
+      now,
+    );
+    if (!done) {
+      throw new AppException(
+        'BOOKING_NOT_CANCELLABLE',
+        booking.startsAt <= now && ['pending', 'confirmed'].includes(booking.status) ? 'زمان رزرو شروع شده است و دیگر قابل لغو نیست.' : 'این رزرو قابل لغو نیست.',
+        409,
+      );
+    }
+    return this.toDto(done);
+  }
+
+  /**
+   * Moves a booking to `cancelled`/`rejected` with a conditional update (one winner), frees its slots, refunds
+   * `refund(booking)` to the wallet when it was paid, and notifies the other side. Returns null when it did not match.
+   */
+  async end(
+    filter: QueryFilter<Booking>,
+    to: 'cancelled' | 'rejected',
+    actor: Actor,
+    refund: (b: BookingDocument) => number,
+    reason?: string,
+    now = new Date(),
+  ): Promise<BookingDocument | null> {
+    const set: Record<string, unknown> = { status: to, cancelledAt: now };
+    if (reason) set[to === 'rejected' ? 'rejectionReason' : 'cancelReason'] = reason;
+    const moved = await this.bookings.findOneAndUpdate(filter, { $set: set, $unset: { holdExpiresAt: '' } }, { returnDocument: 'after' });
+    if (!moved) return null;
+    await this.slots.release(moved._id);
+
+    let result = moved;
+    if (moved.paymentStatus === 'paid') {
+      const amount = Math.min(refund(moved), moved.price.finalPayable);
+      if (amount > 0) {
+        await this.wallet.credit(moved.customerId, amount, {
+          kind: WalletEntryKind.SpaceRefund,
+          description: `بازگشت وجه رزرو «${moved.spaceName}»`,
+          idempotencyKey: `booking:${moved.id}:refund`,
+          ref: { type: 'booking', id: moved.id },
+        });
+      }
+      result = (await this.bookings.findOneAndUpdate(
+        { _id: moved._id },
+        { $set: { refundAmount: amount, ...(amount > 0 ? { paymentStatus: 'refunded' } : {}) } },
+        { returnDocument: 'after' },
+      ))!;
+    }
+
+    const when = `${moved.date} ساعت ${moved.start}`;
+    if (actor.role === 'customer') {
+      this.notifications.notifyQuietly([moved.ownerId], {
+        type: NotificationType.BookingCancelled,
+        title: `رزرو «${moved.spaceName}» (${when}) توسط مشتری لغو شد.`,
+        link: '/club/bookings',
+        data: { bookingId: moved.id },
+      });
+    } else if (actor.role !== 'system' || moved.paymentStatus === 'paid') {
+      const text = to === 'rejected' ? 'رد شد' : 'لغو شد';
+      this.notifications.notifyQuietly([moved.customerId], {
+        type: to === 'rejected' ? NotificationType.BookingRejected : NotificationType.BookingCancelled,
+        title: `رزرو «${moved.spaceName}» (${when}) ${text}.${result.refundAmount ? ' مبلغ پرداختی به کیف پول برگشت.' : ''}${reason ? ` دلیل: ${reason}` : ''}`,
+        link: '/bookings',
+        data: { bookingId: moved.id },
+      });
+    }
+    return result;
+  }
+
+  // ── reads ──────────────────────────────────────────────────────────────
+
+  async findOwned(user: UserDocument, id: string): Promise<BookingDocument> {
+    const b = isValidObjectId(id) ? await this.bookings.findOne({ _id: id, customerId: user._id }).exec() : null;
+    if (!b) throw notFound();
+    return b;
+  }
+
+  async get(user: UserDocument, id: string) {
+    return this.toDto(await this.findOwned(user, id));
+  }
+
+  async listMine(user: UserDocument, q: { status?: BookingStatus; tab?: BookingTab; page: number; pageSize: number }, now = new Date()) {
+    const filter: QueryFilter<Booking> = { customerId: user._id };
+    if (q.status) filter.status = q.status;
+    if (q.tab === 'upcoming') Object.assign(filter, { status: { $in: ['pending', 'confirmed'] }, endsAt: { $gte: now } });
+    if (q.tab === 'past') Object.assign(filter, { $or: [{ status: 'completed' }, { status: { $in: ['pending', 'confirmed'] }, endsAt: { $lt: now } }] });
+    if (q.tab === 'cancelled') filter.status = { $in: ['cancelled', 'rejected'] };
+    const sort = q.tab === 'upcoming' ? { startsAt: 1 as const } : { startsAt: -1 as const };
+    return this.page(filter, sort, q);
+  }
+
+  async page(filter: QueryFilter<Booking>, sort: Record<string, 1 | -1>, q: { page: number; pageSize: number }) {
+    const [rows, total] = await Promise.all([
+      this.bookings.find(filter).sort({ ...sort, _id: -1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).exec(),
+      this.bookings.countDocuments(filter),
+    ]);
+    return { items: rows.map((b) => this.toDto(b)), total, page: q.page, pageSize: q.pageSize };
+  }
+
+  // ── expiry (called by the job) ─────────────────────────────────────────
+
+  /**
+   * Cancels unpaid holds past their deadline and frees their slots. `extra` narrows it (one space/date, one booking).
+   * Every booking is a conditional update, so overlapping runs are safe. Returns how many holds were released.
+   */
+  async releaseExpired(now: Date, extra: QueryFilter<Booking> = {}): Promise<number> {
+    const due = await this.bookings.find({ status: 'pending', paymentStatus: 'unpaid', holdExpiresAt: { $lte: now }, ...extra }).limit(500).exec();
+    let n = 0;
+    for (const b of due) {
+      // A failed gateway payment for this booking is remembered on the booking.
+      const failed = b.payWith === 'gateway' && !!(await this.paymentRows.exists({ refId: b.id, status: { $in: ['failed', 'expired'] } }));
+      const moved = await this.bookings.findOneAndUpdate(
+        { _id: b._id, status: 'pending', paymentStatus: 'unpaid', holdExpiresAt: { $lte: now } },
+        { $set: { status: 'cancelled', cancelledAt: now, ...(failed ? { paymentStatus: 'failed' } : {}) }, $unset: { holdExpiresAt: '' } },
+      );
+      if (!moved) continue;
+      await this.slots.release(b._id);
+      n++;
+    }
+    return n;
+  }
+
+  /** Confirmed bookings whose end time has passed become `completed`. Returns how many. */
+  async completeEnded(now: Date): Promise<number> {
+    const due = await this.bookings.find({ status: 'confirmed', endsAt: { $lte: now } }).limit(500).exec();
+    let n = 0;
+    for (const b of due) {
+      const moved = await this.bookings.findOneAndUpdate({ _id: b._id, status: 'confirmed', endsAt: { $lte: now } }, { $set: { status: 'completed' } });
+      if (!moved) continue;
+      n++;
+      this.notifications.notifyQuietly([b.customerId], {
+        type: NotificationType.BookingCompleted,
+        title: `رزرو «${b.spaceName}» (${b.date} ساعت ${b.start}) انجام شد.`,
+        link: '/bookings',
+        data: { bookingId: b.id },
+      });
+    }
+    return n;
+  }
+
+  /** Paid bookings the owner never confirmed before the start are cancelled with a full refund. Returns how many. */
+  async cancelUnconfirmed(now: Date): Promise<number> {
+    const due = await this.bookings.find({ status: 'pending', paymentStatus: 'paid', startsAt: { $lte: now } }).limit(500).exec();
+    let n = 0;
+    for (const b of due) {
+      const done = await this.end(
+        { _id: b._id, status: 'pending', paymentStatus: 'paid', startsAt: { $lte: now } },
+        'cancelled',
+        { id: b.ownerId, role: 'system' },
+        (x) => x.price.finalPayable,
+        'مالک پیش از شروع رزرو را تأیید نکرد.',
+        now,
+      );
+      if (done) n++;
+    }
+    return n;
+  }
+
+  // ── helpers shared with the owner / admin services ─────────────────────
+
+  assertCustomer(user: UserDocument) {
+    if (user.roles.some((r) => r.role === 'super_admin' && r.status === 'approved')) {
+      throw new AppException('FORBIDDEN', 'مدیر کل نمی‌تواند رزرو انجام دهد.', 403);
+    }
+  }
+
+  record(actor: Actor, action: string, id: string, changes: Record<string, { before: unknown; after: unknown }>) {
+    return this.audit.record({ actorId: String(actor.id), actorRole: actor.auditRole ?? actor.role, action, entity: 'booking', entityId: id, changes });
+  }
+
+  searchFilter(q?: string): QueryFilter<Booking> {
+    if (!q) return {};
+    const rx = { $regex: escapeRegex(normalizePersianText(q)), $options: 'i' };
+    return { $or: [{ spaceName: rx }, { customerName: rx }] };
+  }
+
+  get bookingModel() {
+    return this.bookings;
+  }
+
+  space(id: Types.ObjectId): Promise<SpaceDocument | null> {
+    return this.spaces.findById(id).exec();
+  }
+}
