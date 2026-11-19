@@ -22,7 +22,10 @@ describe('seed: clubs', () => {
     expect(tpl.body).toHaveLength(1);
     expect(tpl.body[0].indicators.map((i: { key: string }) => i.key)).toEqual(['juggles', 'camera_angle']);
 
-    const v = await t.http().get('/api/v1/verify/SK-180-0427').expect(200);
+    // the demo holder has a national id, so her number follows the standard SITE-CLUB-NATIONALID-YEAR format
+    const cert = await t.mongo.collection('certificates').findOne({ holderName: 'سارا محمدی' });
+    expect(cert!.code).toMatch(/^SK-180-\d{10}-\d{4}$/);
+    const v = await t.http().get(`/api/v1/verify/${cert!.code}`).expect(200);
     expect(v.body).toMatchObject({ valid: true, holderName: 'سارا محمدی', discipline: 'تکواندو' });
 
     const { token } = await login(t, '09120000000', 'Admin@1234');
