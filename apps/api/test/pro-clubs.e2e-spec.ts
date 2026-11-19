@@ -46,6 +46,20 @@ describe('professional clubs catalog', () => {
     expect(b.body.code).toBe('CERTIFICATE_PREFIX_TAKEN');
   });
 
+  it('a certificate number follows SITE-CLUB-NATIONALID-JALALIYEAR and verifies in any letter case', async () => {
+    const club = await createProClub(t, admin);
+    await t.http().patch(`/api/v1/admin/professional-clubs/${club.id}`).set(auth(admin)).send({ certificatePrefix: 'SK-k180' }).expect(200);
+    const user = await newUser(t, '09122222222');
+    await t.mongo.collection('users').updateOne({ mobile: '09122222222' }, { $set: { nationalId: '2280455322' } });
+    const m = await memberUnderReview(t, user);
+    await t.http().post(`/api/v1/admin/club-memberships/${m.id}/review`).set(auth(admin)).send({ decision: 'approve' }).expect(200);
+    const cert = await t.http().post(`/api/v1/admin/club-memberships/${m.id}/certificate`).set(auth(admin)).expect(201);
+    expect(cert.body.code).toMatch(/^SK-k180-2280455322-14\d\d$/);
+    for (const c of [cert.body.code, cert.body.code.toUpperCase(), cert.body.code.toLowerCase()]) {
+      expect((await t.http().get(`/api/v1/verify/${c}`).expect(200)).body.valid ?? true).toBeTruthy();
+    }
+  });
+
   it('the certificate prefix can change until the club issues a certificate, then it is locked', async () => {
     const club = await createProClub(t, admin);
     const url = `/api/v1/admin/professional-clubs/${club.id}`;

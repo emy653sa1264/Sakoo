@@ -1,4 +1,5 @@
 import { Module, OnModuleInit } from '@nestjs/common';
+import { User, UserSchema } from '../users/user.schema.js';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ProClub, ProClubSchema } from './pro-club.schema.js';
 import { ClubMembership, ClubMembershipSchema } from './membership.schema.js';
@@ -25,6 +26,7 @@ import { WalletModule } from '../wallet/wallet.module.js';
       { name: ClubMembership.name, schema: ClubMembershipSchema },
       { name: Certificate.name, schema: CertificateSchema },
       { name: Counter.name, schema: CounterSchema },
+      { name: User.name, schema: UserSchema },
       { name: CertificateTemplate.name, schema: CertificateTemplateSchema },
       { name: ClubJudge.name, schema: ClubJudgeSchema },
       { name: ClubJudgeConfig.name, schema: ClubJudgeConfigSchema },

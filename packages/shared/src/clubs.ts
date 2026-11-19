@@ -19,7 +19,7 @@ const proClubFields = {
   /** Membership fee in Toman. */
   fee: z.number().int().min(0).max(1_000_000_000),
   /** e.g. `SK-180` → certificates `SK-180-0427`. */
-  certificatePrefix: z.string().regex(/^[A-Z]{2,4}-[A-Z0-9]{1,6}$/, 'پیشوند گواهی معتبر نیست.'),
+  certificatePrefix: z.string().regex(/^[A-Z]{2,4}-[A-Za-z0-9]{1,6}$/, 'پیشوند گواهی معتبر نیست.'),
   /** Achievement level written on the certificate, e.g. «اسپلیت کامل ۱۸۰ درجه». */
   level: text(2, 80),
   requirements: z.array(text(2, 200)).max(10),
@@ -100,15 +100,26 @@ export type SportClubProfileInput = z.infer<typeof SportClubProfileInput>;
 export const AddClubCoachInput = z.object({ coachCode: digitsSchema(4) });
 
 const CODE_RE = /^[A-Z]{2,4}-[A-Z0-9]{1,6}-\d{4,8}$/;
+/** Standard: SITE-CLUB-NATIONALID-JALALIYEAR (SK-k180-2280455322-1405); `-2`, `-3`… only for a second certificate of one person in the same club and year. */
+const STANDARD_CODE_RE = /^[A-Z]{2,4}-[A-Z0-9]{1,6}-\d{10}-\d{4}(-\d{1,3})?$/;
 
 /** Canonical certificate code (uppercase, ASCII digits, plain dashes) or null when malformed. */
 export function normalizeCertificateCode(raw: string): string | null {
   const s = toAsciiDigits(raw).replace(/[‐-―−]/g, '-').replace(/\s+/g, '').toUpperCase();
-  return CODE_RE.test(s) ? s : null;
+  return CODE_RE.test(s) || STANDARD_CODE_RE.test(s) ? s : null;
 }
 
 export function formatCertificateCode(prefix: string, seq: number): string {
   return `${prefix}-${String(seq).padStart(4, '0')}`;
+}
+
+/**
+ * Club certificate number: site id, club short title, national id, Jalali year of issue, joined by dashes.
+ * `prefix` is the club certificate prefix (`SK-k180` = site `SK` + club `k180`); `nth` > 1 adds a `-n` suffix.
+ */
+export function buildCertificateCode(prefix: string, nationalId: string, jalaliYear: number, nth = 1): string {
+  const [site, ...club] = prefix.split('-');
+  return `${site}-${club.join('-')}-${toAsciiDigits(nationalId)}-${jalaliYear}${nth > 1 ? `-${nth}` : ''}`;
 }
 
 /* ---------- certificate templates (admin) ---------- */

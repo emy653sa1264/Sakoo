@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { Model, Types } from 'mongoose';
-import { checkIndicatorValue, formatCertificateCode, normalizeCertificateCode, type CertificateIndicatorValue, type CertificateIssueInput, type CertificateTheme } from '@seko/shared';
+import { buildCertificateCode, checkIndicatorValue, formatCertificateCode, normalizeCertificateCode, type CertificateIndicatorValue, type CertificateIssueInput, type CertificateTheme } from '@seko/shared';
 import { Certificate, CertificateDocument, Counter } from './certificate.schema.js';
 import { ClubEvents } from './membership.schema.js';
 import { MembershipsService, invalidStatus } from './memberships.service.js';
@@ -11,6 +11,8 @@ import { ReferenceService } from '../reference/reference.service.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { AppException } from '../common/errors.js';
 import { env } from '../config/env.js';
+import { User } from '../users/user.schema.js';
+import { jalali, tehranDate } from '../training/tehran.js';
 
 const notFound = () => new AppException('CERTIFICATE_NOT_FOUND', 'گواهی با این شماره یافت نشد.', 404);
 
@@ -38,6 +40,7 @@ export class CertificatesService {
   constructor(
     @InjectModel(Certificate.name) private readonly certificates: Model<Certificate>,
     @InjectModel(Counter.name) private readonly counters: Model<Counter>,
+    @InjectModel(User.name) private readonly users: Model<User>,
     private readonly memberships: MembershipsService,
     private readonly ref: ReferenceService,
     private readonly events: EventEmitter2,
@@ -51,14 +54,16 @@ export class CertificatesService {
     if (!club) throw invalidStatus();
     const { theme, indicators } = await this.snapshotTemplate(club._id, m.disciplineId, input.indicatorValues);
 
+    // Standard number SITE-CLUB-NATIONALID-JALALIYEAR; a holder without a national id keeps the legacy sequence number.
+    const holder = await this.users.findById(m.userId).select({ nationalId: 1 }).lean();
+    const nid = holder?.nationalId && /^\d{10}$/.test(holder.nationalId) ? holder.nationalId : null;
+    const year = jalali(tehranDate()).y;
     let cert: CertificateDocument | undefined;
     for (let attempt = 0; !cert && attempt < 5; attempt++) {
-      const counter = await this.counters
-        .findOneAndUpdate({ key: `certificate:${club.certificatePrefix}` }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after' })
-        .exec();
+      const counter = nid ? null : await this.counters.findOneAndUpdate({ key: `certificate:${club.certificatePrefix}` }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after' }).exec();
       try {
         cert = await this.certificates.create({
-          code: formatCertificateCode(club.certificatePrefix, counter!.seq),
+          code: nid ? buildCertificateCode(club.certificatePrefix, nid, year, attempt + 1) : formatCertificateCode(club.certificatePrefix, counter!.seq),
           membershipId: m._id,
           userId: m.userId,
           clubId: club._id,
@@ -157,7 +162,8 @@ export class CertificatesService {
 
   private async find(raw: string) {
     const code = normalizeCertificateCode(String(raw));
-    const c = code ? await this.certificates.findOne({ code }).exec() : null;
+    // codes keep the admin's letter case (SK-k180-…), so the lookup ignores case
+    const c = code ? await this.certificates.findOne({ code: { $regex: '^' + code.replace(/[^A-Z0-9-]/g, '') + '$', $options: 'i' } }).exec() : null;
     if (!c) throw notFound();
     return c;
   }

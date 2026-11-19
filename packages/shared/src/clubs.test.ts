@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   normalizeCertificateCode,
   formatCertificateCode,
+  buildCertificateCode,
   checkIndicatorValue,
   CertificateTemplateInput,
   CertificateTemplatePatch,
@@ -79,5 +80,16 @@ describe('certificate templates', () => {
     expect(checkIndicatorValue({ type: 'angle', label: 'ز' }, 361)).toHaveProperty('error');
     expect(checkIndicatorValue({ type: 'text', label: 'م' }, '  خوب  ')).toEqual({ value: 'خوب' });
     expect(checkIndicatorValue({ type: 'text', label: 'م' }, 5)).toHaveProperty('error');
+  });
+});
+
+describe("standard certificate number", () => {
+  it("builds SITE-CLUB-NATIONALID-YEAR", () => {
+    expect(buildCertificateCode("SK-k180", "2280455322", 1405)).toBe("SK-k180-2280455322-1405");
+    expect(buildCertificateCode("SK-k180", "۲۲۸۰۴۵۵۳۲۲", 1405, 2)).toBe("SK-k180-2280455322-1405-2");
+  });
+  it("is accepted by the verifier in any letter case", () => {
+    expect(normalizeCertificateCode("sk-k180-۲۲۸۰۴۵۵۳۲۲-۱۴۰۵")).toBe("SK-K180-2280455322-1405");
+    expect(normalizeCertificateCode("SK-K180-228045532-1405")).toBeNull();
   });
 });
