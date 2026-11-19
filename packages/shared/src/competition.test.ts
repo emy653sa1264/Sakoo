@@ -284,3 +284,17 @@ describe('elimination placements', () => {
     expect(ranks.get(s2.one!)).toBe(3);
   });
 });
+
+describe('club separation with byes', () => {
+  it('5 athletes (3 clubmates, 2 from another club): the only real match is never between clubmates, for any draw', () => {
+    const clubs = ['B', 'A', 'B', 'A', 'B'];
+    for (let k = 0; k < 200; k++) {
+      const es = clubs.map((club, i) => ({ id: `r${i}`, club }));
+      const plan = generateSingleElimination(es, { shuffleSeed: `seed-${k}` });
+      const real = plan.matches.filter((m) => m.round === 1 && m.one && m.two);
+      expect(real).toHaveLength(1);
+      const club = (id?: string) => clubs[Number(id!.slice(1))];
+      expect(club(real[0].one)).not.toBe(club(real[0].two));
+    }
+  });
+});

@@ -114,12 +114,15 @@ export function generateSingleElimination(entries: BracketEntry[], opts: { shuff
     for (let p = 0; p < pairs; p++) {
       if (!real(p) || !sameClub(slots[2 * p], slots[2 * p + 1])) continue;
       outer: for (let q = pairs - 1; q >= 0; q--) {
-        if (q === p || !real(q)) continue;
+        if (q === p) continue;
         for (const [a, b] of [[2 * p + 1, 2 * q], [2 * p + 1, 2 * q + 1]] as const) {
           const mine = slots[a]!;
-          const theirs = slots[b]!;
-          const partnerOfB = slots[b % 2 === 0 ? b + 1 : b - 1]!;
+          const theirs = slots[b];
+          if (!theirs) continue;
+          const partnerOfB = slots[b % 2 === 0 ? b + 1 : b - 1];
           const partnerOfA = slots[2 * p]!;
+          // A bye pair may also be used (the bye then passes to the other athlete) but never at the cost of a seeded athlete.
+          if (!partnerOfB && (mine.seed !== undefined || theirs.seed !== undefined)) continue;
           if (!sameClub(theirs, partnerOfA) && !sameClub(mine, partnerOfB)) {
             slots[a] = theirs;
             slots[b] = mine;
