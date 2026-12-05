@@ -118,6 +118,8 @@ export class Order {
   /** Set when the order is paid: one part per seller (SEKO = sellerId null). Empty while unpaid. */
   @Prop({ type: [SchemaFactory.createForClass(OrderPart)], default: [] }) parts: OrderPart[];
   @Prop() paidAt?: Date;
+  /** The coach whose store link brought this order. */
+  @Prop({ type: Types.ObjectId }) referrerId?: Types.ObjectId;
   /** Set when stock went back to the shelf (cancel), so it is released only once. */
   @Prop() restockedAt?: Date;
   createdAt: Date;

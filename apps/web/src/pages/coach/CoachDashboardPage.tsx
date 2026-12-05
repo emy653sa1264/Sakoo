@@ -20,6 +20,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { CoachStoreLink } from '@/features/commerce/CoachStoreLink';
 import { CoachAdBox } from '@/features/engagement/CoachAds';
 import { coachKeys, fetchDashboard, fetchInvites, openSession, type CoachDashboard } from '@/features/coach/api';
 import { RevenueLine, WeeklyBars } from '@/features/coach/charts';
@@ -630,6 +631,7 @@ export default function CoachDashboardPage() {
         <Attention d={d} />
       </div>
       <CoachAdBox />
+      <CoachStoreLink className="mt-5" />
       <Button asChild size="lg" className="mt-5 w-full sm:hidden">
         <Link to="/coach/classes/new">
           <Plus aria-hidden="true" />

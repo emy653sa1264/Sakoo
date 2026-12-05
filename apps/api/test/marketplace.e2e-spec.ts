@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { createTestApp, TestApp } from './test-app.js';
 import { adminLogin, auth, createUser, login, nationalIdFor, uploadFile } from './helpers.js';
-import { eventually } from './training-helpers.js';
+import { eventually, makeCoach } from './training-helpers.js';
 import { WalletService } from '../src/wallet/wallet.service.js';
 import { ExpiryJob } from '../src/shop/expiry.job.js';
 
@@ -79,6 +79,36 @@ describe('marketplace (sellers)', () => {
     (await t.http().post('/api/v1/admin/shop/products').set(auth(admin)).send(product(over)).expect(201)).body as { id: string; slug: string };
   const order = (items: { productId: string; qty: number }[], payWith: 'wallet' | 'gateway' = 'wallet') =>
     t.http().post('/api/v1/shop/orders').set(auth(buyer)).send({ items, payWith, shipping: SHIPPING });
+
+  describe('contracts and coach store links', () => {
+    it('each store has its contracted commission, and the coach link pays the coach 10% of the price out of it', async () => {
+      const coach = await makeCoach(t, '09121600040', '4318');
+      await t.mongo.collection('users').updateOne({ _id: buyerId }, { $push: { roles: { role: 'student', status: 'approved' } } as never });
+      await t.mongo.collection('coach_links').insertOne({ studentId: buyerId, coachId: new Types.ObjectId(coach.id), status: 'active', source: 'student', createdAt: new Date(Date.now() - 8 * DAY) });
+      const s = await makeSeller('09121600030', 'فروشگاه قراردادی');
+      const stores = (await t.http().get('/api/v1/admin/shop/stores').set(auth(admin)).expect(200)).body.items;
+      const pdf = await uploadFile(t, admin, 'document');
+      await t.http().patch(`/api/v1/admin/shop/stores/${stores[0].id}`).set(auth(admin)).send({ commissionPercent: 150 }).expect(400);
+      const saved = await t.http().patch(`/api/v1/admin/shop/stores/${stores[0].id}`).set(auth(admin))
+        .send({ commissionPercent: 15, contractNumber: 'S-12', contractDate: '۱۴۰۵/۰۹/۰۱', contractFileId: pdf }).expect(200);
+      expect(saved.body).toMatchObject({ commissionPercent: 15, contractNumber: 'S-12', contractFileId: pdf, active: true });
+      const pub = (await t.http().get(`/api/v1/shop/stores/${s.store.slug}`).expect(200)).body.store;
+      expect(pub).not.toHaveProperty('commissionPercent');
+      expect(pub).not.toHaveProperty('contractNumber');
+
+      const p = await sellerProduct(s, { price: 1_000_000 });
+      await fund(buyerId, 2_000_000);
+      const o = await t.http().post('/api/v1/shop/orders').set(auth(buyer)).send({ items: [{ productId: p.id, qty: 1 }], payWith: 'wallet', shipping: SHIPPING, ref: '4318' }).expect(201);
+      // a later change of the contract does not touch a paid order
+      await t.http().patch(`/api/v1/admin/shop/stores/${stores[0].id}`).set(auth(admin)).send({ commissionPercent: 50 }).expect(200);
+      await t.http().post(`/api/v1/seller/orders/${o.body.order.id}/ship`).set(auth(s.token)).send({ trackingCode: '123' }).expect(200);
+      await t.http().post(`/api/v1/shop/orders/${o.body.order.id}/parts/${s.userId}/confirm`).set(auth(buyer)).expect(200);
+      expect(await wallet().balance(s.userId)).toBe(850_000);
+      await eventually(async () => expect(await wallet().balance(coach.id)).toBe(100_000));
+      const a = (await t.http().get('/api/v1/coach/analytics').set(auth(coach.token)).expect(200)).body;
+      expect(a.transactions[0]).toMatchObject({ source: 'store', gross: 1_000_000, coach: 100_000, platform: 50_000 });
+    });
+  });
 
   describe('application and store', () => {
     it('suspending a seller hides their store and products; reactivating the account does not reopen the store', async () => {
@@ -355,19 +385,21 @@ describe('marketplace (sellers)', () => {
       const r = await confirm(a.userId).expect(200);
       expect(r.body.parts.find((p: { key: string }) => p.key === a.userId)).toMatchObject({ status: 'delivered', deliveredAt: expect.any(String) });
       await confirm(a.userId).expect(200);
-      expect(await wallet().balance(a.userId)).toBe(340_000);
+      // the 15% set after payment does not touch this order: the rate is fixed when paid
+      expect(await wallet().balance(a.userId)).toBe(360_000);
       const entries = await t.mongo.collection('wallet_entries').find({ userId: new Types.ObjectId(a.userId) }).toArray();
       expect(entries).toHaveLength(1);
-      expect(entries[0]).toMatchObject({ kind: 'shop_sale', amount: 340_000 });
+      expect(entries[0]).toMatchObject({ kind: 'shop_sale', amount: 360_000 });
       const seller = await sellerOrder(a).expect(200);
-      expect(seller.body.part).toMatchObject({ status: 'delivered', payout: 340_000, settledAt: expect.any(String) });
+      expect(seller.body.part).toMatchObject({ status: 'delivered', payout: 360_000, settledAt: expect.any(String) });
       expect(await wallet().balance(b.userId)).toBe(0);
     });
 
     it('commission rounds down to whole Toman', async () => {
       await t.http().patch('/api/v1/admin/settings').set(auth(admin)).send({ sellerCommissionPercent: 7 }).expect(200);
-      await act(b, 'ship', { trackingCode: '9' }).expect(200);
-      await confirm(b.userId).expect(200);
+      const later = (await order([{ productId: pb.id, qty: 1 }]).expect(201)).body.order.id;
+      await t.http().post(`/api/v1/seller/orders/${later}/ship`).set(auth(b.token)).send({ trackingCode: '9' }).expect(200);
+      await t.http().post(`/api/v1/shop/orders/${later}/parts/${b.userId}/confirm`).set(auth(buyer)).expect(200);
       expect(await wallet().balance(b.userId)).toBe(139_500); // 150 000 × 0.93
       await t.http().patch('/api/v1/admin/settings').set(auth(admin)).send({ sellerCommissionPercent: 51 }).expect(400);
       await t.http().patch('/api/v1/admin/settings').set(auth(admin)).send({ sellerCommissionPercent: 7.5 }).expect(400);

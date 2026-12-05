@@ -23,6 +23,14 @@ export interface StorePatch {
   cityId?: string;
 }
 
+export interface StoreTerms {
+  active?: boolean;
+  commissionPercent?: number | null;
+  contractNumber?: string;
+  contractDate?: string;
+  contractFileId?: string;
+}
+
 const notFound = () => new AppException('STORE_NOT_FOUND', 'فروشگاه یافت نشد.', 404);
 const isDup = (e: unknown) => (e as { code?: number })?.code === 11000;
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -102,8 +110,18 @@ export class StoresService {
     await this.stores.updateOne({ ownerId }, { $set: { active: false } });
   }
 
-  async setActive(id: string, active: boolean): Promise<StoreDocument> {
-    const s = isValidObjectId(id) ? await this.stores.findByIdAndUpdate(id, { $set: { active } }, { returnDocument: 'after' }) : null;
+  /** The admin's record of the signed contract. The commission applies to orders paid from now on. */
+  async setTerms(id: string, terms: StoreTerms, adminId: Types.ObjectId): Promise<StoreDocument> {
+    const { commissionPercent, contractFileId, ...rest } = terms;
+    const set: Record<string, unknown> = { ...rest };
+    const unset: Record<string, 1> = {};
+    if (commissionPercent === null) unset.commissionPercent = 1;
+    else if (commissionPercent !== undefined) set.commissionPercent = commissionPercent;
+    if (contractFileId) {
+      await this.files.assertOwned([contractFileId], adminId);
+      set.contractFileId = new Types.ObjectId(contractFileId);
+    }
+    const s = isValidObjectId(id) ? await this.stores.findByIdAndUpdate(id, { $set: set, $unset: unset }, { returnDocument: 'after' }) : null;
     if (!s) throw notFound();
     return s;
   }

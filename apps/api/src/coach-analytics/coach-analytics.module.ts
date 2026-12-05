@@ -7,6 +7,7 @@ import { Roles } from '../auth/roles.decorator.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
+import { deliveredTotal, platformKept } from '../coach-share/coach-share.module.js';
 import { JALALI_MONTHS, jalali, jalaliMonthStart, tehranDate, tehranInstant } from '../training/tehran.js';
 
 const Q = z.object({ months: z.enum(['1', '3', '6', '12']).default('6') });
@@ -69,7 +70,11 @@ export class CoachAnalyticsController {
       const gross = (r?.payment as { amount?: number } | undefined)?.amount;
       return gross ? { gross, platform: gross - e.amount } : unknown;
     }
-    // Store orders mix several sellers and challenge refs are composite: only the coach's amount is certain.
+    if (e.kind === 'coach_share' && e.refType === 'order') {
+      const parts = (await this.col('orders').findOne({ _id: oid }))?.parts as Parameters<typeof platformKept>[0];
+      return parts ? { gross: deliveredTotal(parts), platform: platformKept(parts) - e.amount } : unknown;
+    }
+    // A seller's own sales mix several parts and challenge refs are composite: only the coach's amount is certain.
     return unknown;
   }
 

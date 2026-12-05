@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { commerceKeys, fetchProduct } from '@/features/commerce/api';
 import { cart } from '@/features/commerce/cart';
+import { CoachStoreLink } from '@/features/commerce/CoachStoreLink';
 import { StoredImage } from '@/features/commerce/ui';
 import { faMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -92,6 +93,7 @@ export default function ProductPage() {
                 </Button>
               </div>
             )}
+            <CoachStoreLink path={`/shop/${p.slug}`} className="mt-4" />
             <p className="mt-6 flex items-center gap-2 text-[13px] text-ink-2">
               <Truck className="size-4" aria-hidden="true" />
               ارسال به سراسر ایران؛ پرداخت با کیف پول یا درگاه بانکی.

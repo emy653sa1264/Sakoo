@@ -24,6 +24,7 @@ export interface OrderInput {
   items: { productId: string; qty: number }[];
   payWith: PayWith;
   shipping: Shipping;
+  ref?: string;
 }
 
 /** Allowed part transitions (admin on any part; sellers on their own, except delivered — that is the buyer's). */
@@ -108,7 +109,12 @@ export class OrdersService {
         ...(p.sellerId ? { sellerId: p.sellerId } : {}),
       };
     });
+    // Whether the buyer is really this coach's student (or a student's parent) is checked when the share is paid.
+    const referrer = input.ref
+      ? await this.connection.collection('users').findOne({ roles: { $elemMatch: { role: 'coach', status: 'approved', coachCode: input.ref } } }, { projection: { _id: 1 } })
+      : null;
     const order = await this.orders.create({
+      ...(referrer ? { referrerId: referrer._id as Types.ObjectId } : {}),
       number: await this.nextNumber(),
       userId: user._id,
       items,
@@ -165,7 +171,10 @@ export class OrdersService {
 
   /** pending_payment → paid, splitting the order into parts; sellers hear about it. */
   private async markPaid(order: OrderDocument, by: Types.ObjectId | undefined, extra: Partial<Order>) {
-    const paid = await this.transition(order._id, 'pending_payment', 'paid', by, { ...extra, parts: this.partsOf(order) });
+    const parts = this.partsOf(order);
+    // Each seller's commission is fixed when the order is paid.
+    for (const p of parts) if (p.sellerId) p.commissionPercent = await this.commissionOf(p.sellerId);
+    const paid = await this.transition(order._id, 'pending_payment', 'paid', by, { ...extra, parts });
     if (paid) {
       for (const p of paid.parts) {
         if (!p.sellerId) continue;
@@ -326,11 +335,17 @@ export class OrdersService {
     return (await this.orders.findById(id))!;
   }
 
+  /** The seller's contracted commission, else the general one. */
+  private async commissionOf(sellerId: Types.ObjectId): Promise<number> {
+    const store = await this.connection.collection('stores').findOne({ ownerId: sellerId }, { projection: { commissionPercent: 1 } });
+    return (store?.commissionPercent as number | undefined) ?? (await this.settings.get()).sellerCommissionPercent;
+  }
+
   /** Credits the seller their part minus the commission (once per order and seller). */
   private async settle(order: OrderDocument, sellerId: Types.ObjectId) {
     const part = order.parts.find((p) => sameSeller(p.sellerId, sellerId));
     if (!part || part.settledAt) return;
-    const commissionPercent = (await this.settings.get()).sellerCommissionPercent;
+    const commissionPercent = part.commissionPercent ?? (await this.commissionOf(sellerId));
     const payout = percentOf(part.subtotal, 100 - commissionPercent);
     if (payout > 0) {
       await this.wallet.credit(sellerId, payout, {
@@ -484,8 +499,8 @@ export class OrdersService {
       { $set: { status: to, ...extra }, $push: { history: { status: to, at: new Date(), ...(by ? { by } : {}) } } },
       { returnDocument: 'after' },
     );
-    if (o && !quiet) {
-      const e: OrderStatusChangedEvent = { orderId: o.id, number: o.number, userId: String(o.userId), status: to };
+    if (o) {
+      const e: OrderStatusChangedEvent = { orderId: o.id, number: o.number, userId: String(o.userId), status: to, quiet };
       this.events.emit(DomainEvents.OrderStatusChanged, e);
     }
     return o;

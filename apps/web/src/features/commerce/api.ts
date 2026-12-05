@@ -214,6 +214,7 @@ export interface OrderInput {
   items: { productId: string; qty: number }[];
   payWith: PayWith;
   shipping: ShippingDto;
+  ref?: string;
 }
 export type OrderResult = { order: OrderDto; redirectUrl?: string };
 export const createOrder = (body: OrderInput) => api<OrderResult>('/shop/orders', { method: 'POST', body });
@@ -290,7 +291,15 @@ export interface ProductInput {
 export const adminFetchProducts = (q?: string, page = 1, seller?: string) =>
   api<Page<AdminProductDto>>('/admin/shop/products', { query: { q, page, limit: ADMIN_LIST_LIMIT, seller } });
 
-export type AdminStoreDto = StoreDto & { ownerId: string; owner?: UserSummary; productCount: number };
+export interface StoreTerms {
+  commissionPercent: number | null;
+  contractNumber: string;
+  contractDate: string;
+  contractFileId: string | null;
+}
+export type AdminStoreDto = StoreDto & StoreTerms & { ownerId: string; owner?: UserSummary; productCount: number };
+export const adminSetStoreTerms = (id: string, body: { commissionPercent: number | null; contractNumber: string; contractDate: string; contractFileId?: string }) =>
+  api<AdminStoreDto>(`/admin/shop/stores/${id}`, { method: 'PATCH', body });
 export const adminFetchStores = (page = 1) => api<Page<AdminStoreDto>>('/admin/shop/stores', { query: { page, limit: ADMIN_LIST_LIMIT } });
 export const adminSetStoreActive = (id: string, active: boolean) => api<StoreDto>(`/admin/shop/stores/${id}`, { method: 'PATCH', body: { active } });
 export const adminCreateProduct = (body: ProductInput) => api<AdminProductDto>('/admin/shop/products', { method: 'POST', body });

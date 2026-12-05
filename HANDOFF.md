@@ -166,4 +166,6 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - **Coach income dashboard** (`/coach/analytics`): by source and Jalali month, per-transaction coach / platform split where the purchase is known (not for store orders or challenge shares).
 - **Onboarding:** «شروع کار» checklist on coach, student, parent, club and seller homes (`GET /onboarding/:role`, derived from data); progress bars on courses and challenges; stage bars on course approval and bookings.
 - **Open decisions:** who gets the store 10%, league step rules, judges 30% vs flat fee. Leagues are not built.
+- **Store links:** a coach is paid on a store order only when their own student (or a student's parent) bought through the coach's link (`?ref=<code>`, kept 7 days; the link must also be over 7 days old, as before). Rule «سهم مربی از خرید» (default 10% of the full price, never above what SEKO keeps). This also fixed: orders with seller parts never paid any coach / beneficiary share.
+- **Store contracts:** admin «فروشگاه‌ها» records each store's commission %, contract number, date and signed copy; the rate is fixed on each order when paid. Contracts are recorded, not signed in the platform.
 - **Tuition cut:** coach keeps 100% by default; admin sets the coach percent in «کارمزد و درآمد» (`revenue.tuitionCoachPercent`). Fixed per payment, new payments only.

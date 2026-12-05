@@ -53,7 +53,8 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   registrationOpen: Object.fromEntries(APPLICANT_ROLES.map((r) => [r, true])) as Record<ApplicantRole, boolean>,
   supportPhone: '',
   sellerCommissionPercent: 10,
-  coachShare: Object.fromEntries(CoachShareKinds.map((k) => [k, { enabled: false, mode: 'percent', value: 10 }])) as Record<CoachShareKind, CoachShareRule>,
+  // Store purchases pay a coach only through their store link, so that rule starts on.
+  coachShare: Object.fromEntries(CoachShareKinds.map((k) => [k, { enabled: k === 'shop_order', mode: 'percent', value: 10 }])) as Record<CoachShareKind, CoachShareRule>,
   spaces: { ...DEFAULT_SPACES_SETTINGS },
   features: { competitions: false },
   revenue: { ...DEFAULT_REVENUE_SETTINGS },

@@ -9,6 +9,7 @@ import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { storeRef } from '@/features/commerce/ref';
 import { commerceKeys, createOrder, fetchWallet, type PayWith, type ShippingDto } from '@/features/commerce/api';
 import { cart, useCart } from '@/features/commerce/cart';
 import { goToGateway } from '@/features/commerce/redirect';
@@ -100,7 +101,7 @@ function Checkout({ total }: { total: number }) {
     const { value, errors } = validateShipping(s);
     setErrors(errors);
     if (!value) return;
-    order.mutate({ items: items.map((l) => ({ productId: l.productId, qty: l.qty })), payWith, shipping: value });
+    order.mutate({ items: items.map((l) => ({ productId: l.productId, qty: l.qty })), payWith, shipping: value, ...(storeRef() ? { ref: storeRef() } : {}) });
   };
   const set = (patch: Partial<ShippingDto>) => setS((cur) => ({ ...cur, ...patch }));
   const opts = (l?: { id: string; name: string }[]) => (l ?? []).map((i) => ({ value: i.id, label: i.name }));

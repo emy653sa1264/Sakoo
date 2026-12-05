@@ -165,6 +165,7 @@ export class DomainNotificationsListener {
 
   @OnEvent(DomainEvents.OrderStatusChanged, { async: true })
   onOrder(e: OrderStatusChangedEvent) {
+    if (e.quiet) return;
     return this.safely('order', () =>
       this.notifications.notify(e.userId, {
         type: 'order_status_changed',

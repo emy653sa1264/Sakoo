@@ -23,6 +23,8 @@ export interface OrderStatusChangedEvent {
   number: string;
   userId: string;
   status: OrderStatus;
+  /** The buyer already gets per-shipment notices; other listeners still act. */
+  quiet?: boolean;
 }
 
 /** An order containing this seller's items was paid. */

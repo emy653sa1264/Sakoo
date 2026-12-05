@@ -8,7 +8,7 @@ import {
 import { ProductsService, type SellerScope } from './products.service.js';
 import { OrdersService } from './orders.service.js';
 import { StoresService } from './stores.service.js';
-import { toStoreDto } from './store.schema.js';
+import { toStoreDto, toStoreTerms } from './store.schema.js';
 import { toOrderDto, toProductDto, type OrderDocument, type ProductDocument } from './shop.schema.js';
 import { User } from '../users/user.schema.js';
 import { Public } from '../auth/public.decorator.js';
@@ -55,6 +55,8 @@ const OrderBody = z.object({
     .min(1, 'سبد خرید خالی است.')
     .max(20),
   payWith: PayWith,
+  /** The coach code from a «store link», kept by the browser for a week. */
+  ref: z.string().regex(/^\d{4}$/).optional(),
   shipping: z.object({
     fullName: text(3, 80),
     mobile: mobileSchema,
@@ -77,7 +79,16 @@ const StatusBody = z.object({
   trackingCode: trackingCodeSchema.optional(),
 });
 const AdminProductsQuery = CatalogueQuery.extend({ seller: z.string().max(40).optional() });
-const ActiveBody = z.object({ active: z.boolean() });
+const StoreTermsBody = z
+  .object({
+    active: z.boolean(),
+    commissionPercent: z.number().int('درصد باید عدد صحیح باشد.').min(0).max(100).nullable(),
+    contractNumber: z.string().trim().max(60),
+    contractDate: z.string().trim().max(20),
+    contractFileId: z.string().max(40),
+  })
+  .partial()
+  .strict();
 
 /** Order DTO with the store names of its sellers' parts. */
 async function orderDto(products: ProductsService, o: OrderDocument, admin = false) {
@@ -239,6 +250,7 @@ export class AdminShopController {
       ...r,
       items: r.items.map((s) => ({
         ...toStoreDto(s, this.stores.cityName(s.cityId)),
+        ...toStoreTerms(s),
         ownerId: String(s.ownerId),
         owner: users.get(String(s.ownerId)),
         productCount: countOf.get(String(s.ownerId)) ?? 0,
@@ -248,10 +260,9 @@ export class AdminShopController {
 
   /** Deactivating a store hides all its products from the shop (they stay as they are for the seller). */
   @Patch('stores/:id')
-  async setStoreActive(@Param('id') id: string, @Body() body: unknown) {
-    const { active } = parse(ActiveBody, body);
-    const s = await this.stores.setActive(id, active);
-    return toStoreDto(s, this.stores.cityName(s.cityId));
+  async updateStore(@CurrentUser() admin: UserDocument, @Param('id') id: string, @Body() body: unknown) {
+    const s = await this.stores.setTerms(id, parse(StoreTermsBody, body), admin._id);
+    return { ...toStoreDto(s, this.stores.cityName(s.cityId)), ...toStoreTerms(s) };
   }
 
   @Get('orders')

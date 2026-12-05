@@ -26,6 +26,7 @@ import { faDate, faInt, faMoney, faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { OrderTimeline, ShippingBlock } from '@/pages/shop/OrderPage';
 import { Switch } from './ImagesField';
+import { StoreContract } from './StoreContract';
 import { AdminCard, AdminSearch, ConfirmDialog, errText, FilterSelect, LoadMore, TabBar, tableCls, Thumb, usePagedList, useTab } from './parts';
 
 /* ---------- products ---------- */
@@ -358,6 +359,7 @@ function Orders() {
 
 function Stores() {
   const qc = useQueryClient();
+  const [editing, setEditing] = useState<string>();
   const q = usePagedList(adminCommerceKeys.stores, (page) => adminFetchStores(page));
   const toggle = useMutation({
     mutationFn: (s: AdminStoreDto) => adminSetStoreActive(s.id, !s.active),
@@ -379,6 +381,7 @@ function Stores() {
               <th>فروشگاه</th>
               <th>فروشنده</th>
               <th>محصولات</th>
+              <th>قرارداد</th>
               <th>فعال</th>
             </tr>
           </thead>
@@ -403,6 +406,11 @@ function Stores() {
                   )}
                 </td>
                 <td className="whitespace-nowrap text-ink">{faInt(s.productCount)}</td>
+                <td className="whitespace-nowrap">
+                  <Button variant="outline" aria-expanded={editing === s.id} aria-label={`قرارداد ${s.name}`} onClick={() => setEditing(editing === s.id ? undefined : s.id)}>
+                    {s.commissionPercent === null ? 'کارمزد عمومی' : `کارمزد ${faNum(String(s.commissionPercent))}٪`}
+                  </Button>
+                </td>
                 <td>
                   <Switch checked={s.active} onChange={() => toggle.mutate(s)} label={`فعال بودن ${s.name}`} disabled={toggle.isPending} />
                 </td>
@@ -411,6 +419,7 @@ function Stores() {
           </tbody>
         </table>
       )}
+      {q.data?.items.filter((s) => s.id === editing).map((s) => <StoreContract key={s.id} store={s} onDone={() => setEditing(undefined)} />)}
       {toggle.error && <p className="px-4 pb-3 text-[13px] text-danger">{errText(toggle.error)}</p>}
       <LoadMore list={q} />
     </AdminCard>

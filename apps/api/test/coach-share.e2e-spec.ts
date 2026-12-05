@@ -34,13 +34,13 @@ describe('coach revenue share', () => {
 
   it('validates and saves rules (super-admin only), disabled by default', async () => {
     const d = await t.http().get('/api/v1/admin/settings').set(auth(admin)).expect(200);
-    expect(d.body.coachShare.shop_order).toMatchObject({ enabled: false });
+    expect(d.body.coachShare.shop_order).toMatchObject({ enabled: true, mode: 'percent', value: 10 });
     await rules({ shop_order: { enabled: true, mode: 'percent', value: 150 } }).expect(400);
     await rules({ shop_order: { enabled: true, mode: 'fixed', value: 0 } }).expect(400);
     await rules({ nope: { enabled: true, mode: 'fixed', value: 5 } }).expect(400);
     const ok = await rules({ club_fee: { enabled: true, mode: 'fixed', value: 20_000 } }).expect(200);
     expect(ok.body.coachShare.club_fee).toEqual({ enabled: true, mode: 'fixed', value: 20_000 });
-    expect(ok.body.coachShare.shop_order.enabled).toBe(false);
+    expect(ok.body.coachShare.shop_order.enabled).toBe(true);
   });
 
   it('credits every coach of the buyer (student or parent), once, with a descriptive ledger line', async () => {
@@ -55,10 +55,10 @@ describe('coach revenue share', () => {
     await t.mongo.collection('coach_links').updateMany({}, { $set: { createdAt: new Date(Date.now() - 8 * 86_400_000) } });
     const svc = t.app.get(CoachShareService);
     const purchase = (payerId: string, refId: string) =>
-      svc.onPurchase({ kind: 'shop_order', payerId: new Types.ObjectId(payerId), refId, refType: 'order', title: 'سفارش ۱۰۰۱ فروشگاه', amount: 1_000_010 });
+      svc.onPurchase({ kind: 'club_fee', payerId: new Types.ObjectId(payerId), refId, refType: 'order', title: 'سفارش ۱۰۰۱ فروشگاه', amount: 1_000_010 });
 
     expect(await purchase(sara.id, 'o1')).toBe(0); // rule disabled → nothing
-    await rules({ shop_order: { enabled: true, mode: 'percent', value: 10 } }).expect(200);
+    await rules({ club_fee: { enabled: true, mode: 'percent', value: 10 } }).expect(200);
 
     expect(await purchase(sara.id, 'o1')).toBe(2);
     expect(await purchase(sara.id, 'o1')).toBe(2); // replay is idempotent
@@ -84,5 +84,24 @@ describe('coach revenue share', () => {
     const loner = await makeStudent(t, '09121600031', c1.id);
     await t.mongo.collection('coach_links').deleteMany({ studentId: new Types.ObjectId(loner.id) });
     expect(await purchase(loner.id, 'o3')).toBe(0);
+  }, 120_000);
+
+  it('a shop order pays only the coach whose link was used: percent of the full price, capped by what SEKO keeps', async () => {
+    const c1 = await makeCoach(t, '09121600001', '4318');
+    const c2 = await makeCoach(t, '09121600002', '5318', 'مهدی', 'کریمی');
+    const sara = await makeStudent(t, '09121600011', c1.id);
+    await t.mongo.collection('coach_links').updateMany({}, { $set: { createdAt: new Date(Date.now() - 8 * 86_400_000) }, $unset: { activatedAt: 1 } });
+    const svc = t.app.get(CoachShareService);
+    const buy = (refId: string, kept: number, referrer?: string) =>
+      svc.onPurchase({
+        kind: 'shop_order', payerId: new Types.ObjectId(sara.id), refId, refType: 'order', title: 'سفارش',
+        amount: kept, gross: 1_000_000, ...(referrer ? { referrerId: new Types.ObjectId(referrer) } : {}),
+      });
+    expect(await buy('direct', 1_000_000)).toBe(0);
+    expect(await buy('stranger', 1_000_000, c2.id)).toBe(0); // not their student
+    expect(await buy('own', 1_000_000, c1.id)).toBe(1);
+    expect(await t.app.get(WalletService).balance(c1.id)).toBe(100_000);
+    expect(await buy('thin', 50_000, c1.id)).toBe(1); // SEKO keeps only 5%
+    expect(await t.app.get(WalletService).balance(c1.id)).toBe(150_000);
   }, 120_000);
 });

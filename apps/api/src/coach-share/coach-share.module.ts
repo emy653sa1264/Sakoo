@@ -37,6 +37,11 @@ export function platformKept(parts: { subtotal: number; status: string; sellerId
   return kept;
 }
 
+type OrderPartSum = { subtotal: number; status: string; sellerId?: unknown; payout?: number };
+
+/** The price of the delivered parts of an order. */
+export const deliveredTotal = (parts: OrderPartSum[] | undefined) => (parts ?? []).filter((p) => p.status === 'delivered').reduce((n, p) => n + p.subtotal, 0);
+
 /** Splits `total` equally between `n` people; the remainder goes to the first ones, one Toman each. */
 export function splitEqually(total: number, n: number): number[] {
   const base = Math.floor(total / n);
@@ -62,6 +67,10 @@ export interface PurchaseInfo {
   refType: string;
   title: string;
   amount: number;
+  /** Shop orders: the full price delivered. The coach's percent is of this, never more than `amount`. */
+  gross?: number;
+  /** Shop orders pay only the coach whose store link brought the buyer. */
+  referrerId?: Types.ObjectId;
 }
 
 /**
@@ -123,8 +132,9 @@ export class CoachShareService {
   async onPurchase(p: PurchaseInfo): Promise<number> {
     const settings = await this.settings.get();
     const coachRule = settings.coachShare[p.kind];
-    const coachRaw = coachRule ? shareOf(coachRule, p.amount) : 0;
-    const coachIds = coachRaw ? await this.eligibleCoaches(p.payerId) : [];
+    const coachRaw = coachRule ? shareOf(coachRule, p.gross ?? p.amount) : 0;
+    let coachIds = coachRaw ? await this.eligibleCoaches(p.payerId) : [];
+    if (p.kind === 'shop_order') coachIds = coachIds.filter((c) => !!p.referrerId?.equals(c));
     const bens = (await this.model.find({ active: true }).sort({ createdAt: 1, _id: 1 }).lean())
       .map((b) => ({ b, raw: b.rules?.[p.kind] ? shareOf(b.rules[p.kind]!, p.amount) : 0 }))
       .filter((x) => x.raw > 0);
@@ -164,7 +174,7 @@ export class CoachShareService {
       if (!amount) continue;
       await this.wallet.credit(coachId, amount, {
         kind: 'coach_share',
-        description: `سهم مربی از «${p.title}» — مبلغ خرید ${faToman(p.amount)}، سهم شما ${faToman(amount)}`,
+        description: `سهم مربی از «${p.title}» — مبلغ خرید ${faToman(p.gross ?? p.amount)}، سهم شما ${faToman(amount)}`,
         idempotencyKey: `coach-share:${p.kind}:${p.refId}:${String(coachId)}`,
         ref: { type: p.refType, id: p.refId },
       });
@@ -201,7 +211,9 @@ export class CoachShareService {
         refId: e.orderId,
         refType: 'order',
         title: `سفارش ${e.number} فروشگاه`,
-        amount: platformKept(order.parts as { subtotal: number; status: string; sellerId?: unknown; payout?: number }[] | undefined),
+        amount: platformKept(order.parts as OrderPartSum[] | undefined),
+        gross: deliveredTotal(order.parts as OrderPartSum[] | undefined),
+        referrerId: order.referrerId as Types.ObjectId | undefined,
       });
     });
   }

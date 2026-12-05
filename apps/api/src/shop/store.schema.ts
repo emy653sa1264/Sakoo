@@ -14,11 +14,23 @@ export class Store {
   @Prop({ required: true }) cityId: string;
   /** false = deactivated by the admin: its products disappear from the shop. */
   @Prop({ required: true, default: true, index: true }) active: boolean;
+  /** From the contract signed with this seller; absent = the general seller commission. Never public. */
+  @Prop() commissionPercent?: number;
+  @Prop({ default: '' }) contractNumber: string;
+  @Prop({ default: '' }) contractDate: string;
+  @Prop({ type: Types.ObjectId }) contractFileId?: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
 export type StoreDocument = HydratedDocument<Store>;
 export const StoreSchema = SchemaFactory.createForClass(Store);
+
+export const toStoreTerms = (s: StoreDocument) => ({
+  commissionPercent: s.commissionPercent ?? null,
+  contractNumber: s.contractNumber ?? '',
+  contractDate: s.contractDate ?? '',
+  contractFileId: s.contractFileId ? String(s.contractFileId) : null,
+});
 
 export const toStoreDto = (s: StoreDocument, cityName?: string) => ({
   id: s.id,
