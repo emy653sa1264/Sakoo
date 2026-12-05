@@ -1,4 +1,6 @@
-import { NavLink } from 'react-router';
+import { ChevronDown } from 'lucide-react';
+import { useState } from 'react';
+import { NavLink, useLocation } from 'react-router';
 import { faNum } from '@/lib/format';
 import type { NavItem } from '@/lib/nav';
 import { cn } from '@/lib/utils';
@@ -34,15 +36,20 @@ export function NavList({
   dark?: boolean;
   onNavigate?: () => void;
 }) {
-  return (
-    <ul className="flex flex-col gap-1">
-      {items.map((item) => (
+  const { pathname } = useLocation();
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const groups: { name?: string; items: NavItem[] }[] = [];
+  for (const item of items) {
+    if (item.section || !groups.length) groups.push({ name: item.section, items: [] });
+    groups[groups.length - 1]!.items.push(item);
+  }
+  const holds = (g: { items: NavItem[] }) => g.items.some((i) => pathname === i.to || (!i.end && pathname.startsWith(`${i.to}/`)));
+  const named = groups.filter((g) => g.name);
+  // The group of the current page is open; elsewhere (home) the first one, so a new user sees where to start.
+  const current = named.find(holds) ?? named[0];
+
+  const link = (item: NavItem) => (
         <li key={item.to + item.label}>
-          {item.section && (
-            <div className={cn('mt-5 mb-2 px-4 text-caption font-medium', dark ? 'text-white/45' : 'text-ink-2/70')}>
-              {item.section}
-            </div>
-          )}
           <NavLink
             to={item.to}
             end={item.end}
@@ -71,7 +78,31 @@ export function NavList({
             )}
           </NavLink>
         </li>
-      ))}
+  );
+
+  return (
+    <ul className="flex flex-col gap-1">
+      {groups.map((g) => {
+        if (!g.name) return g.items.map(link);
+        const name = g.name;
+        const open = toggled[name] ?? g === current;
+        const waiting = g.items.reduce((n, i) => n + (i.badgeKey ? (badges?.[i.badgeKey] ?? 0) : 0), 0);
+        return (
+          <li key={name} className="mt-1">
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => setToggled({ ...toggled, [name]: !open })}
+              className={cn('flex h-10 w-full items-center gap-2 rounded-control px-4 text-[13px] font-bold', dark ? 'text-white/55 hover:bg-white/5' : 'text-ink-2 hover:bg-surface')}
+            >
+              <span className="flex-1 text-start">{name}</span>
+              {!open && <CountBadge n={waiting} tone={dark ? 'saffron' : 'danger'} />}
+              <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+            </button>
+            {open && <ul className="mt-1 flex flex-col gap-1">{g.items.map(link)}</ul>}
+          </li>
+        );
+      })}
     </ul>
   );
 }

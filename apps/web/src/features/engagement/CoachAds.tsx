@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/features/coach/ui';
+import { CoachStoreLink } from '@/features/commerce/CoachStoreLink';
 import { engagementKeys, fetchCoachAds, fetchMyAd, saveMyAd } from './api';
 
 function AdForm({ ad }: { ad: CoachAdDto | null }) {
@@ -30,13 +31,28 @@ function AdForm({ ad }: { ad: CoachAdDto | null }) {
   );
 }
 
-/** The coach's own advertisement box. */
-export function CoachAdBox() {
+/** Coach home «ابزارهای رشد»: the store link and the coach's own ad; the ad form opens on demand. */
+export function CoachGrowthTools() {
   const q = useQuery({ queryKey: engagementKeys.myAd, queryFn: fetchMyAd });
-  if (!q.data) return null;
+  const [editing, setEditing] = useState(false);
+  const ad = q.data?.ad;
   return (
-    <Panel title="باکس تبلیغاتی من" subtitle={q.data.ad?.blocked ? 'این تبلیغ توسط مدیر سکو پنهان شده است.' : 'برای شاگردان و والدین آن‌ها نمایش داده می‌شود.'} className="mt-5">
-      <AdForm ad={q.data.ad} />
+    <Panel title="ابزارهای رشد" subtitle="شاگردان بیشتر و درآمد از فروشگاه" className="mt-5">
+      <CoachStoreLink />
+      {q.data && (
+        <div className="mt-4 border-t border-line pt-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-ink">تبلیغ من{ad ? `: ${ad.title}` : ''}</p>
+              <p className="text-[13px] text-ink-2">{ad?.blocked ? 'این تبلیغ توسط مدیر سکو پنهان شده است.' : !ad ? 'هنوز تبلیغی ندارید.' : ad.active ? 'به شاگردان و والدین نمایش داده می‌شود.' : 'خاموش است.'}</p>
+            </div>
+            <Button type="button" variant="outline" size="sm" aria-expanded={editing} onClick={() => setEditing(!editing)}>
+              {editing ? 'بستن' : ad ? 'ویرایش' : 'ساخت تبلیغ'}
+            </Button>
+          </div>
+          {editing && <div className="mt-3"><AdForm ad={q.data.ad} /></div>}
+        </div>
+      )}
     </Panel>
   );
 }

@@ -1,6 +1,8 @@
 import { STAGES_PER_BADGE, type LeagueDto } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Lock, Medal } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
@@ -10,32 +12,61 @@ import { ProgressLine } from '@/features/onboarding/GettingStarted';
 import { faDate, faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
+/** Where a student goes to do an automatically counted mission. */
+const ACTION = { attendance: ['/student/classes', 'کلاس‌های من'], checkin: ['/challenges', 'ثبت تمرین'], lesson: ['/courses', 'دوره‌ها'] } as const;
+
+/** One stage in full (the current one unless another is picked) above the whole path. */
 function Stages({ league }: { league: LeagueDto }) {
+  const progress = league.me?.progress;
+  const open = progress?.findIndex((p) => !p.done) ?? 0;
+  const current = open < 0 ? league.stages.length - 1 : open;
+  const [picked, setPicked] = useState<number>();
+  const i = picked ?? current;
+  const stage = league.stages[i]!;
+  const p = progress?.[i];
+  const live = !!league.me && !league.ended && league.active;
   return (
-    <ol className="grid gap-2 sm:grid-cols-2">
-      {league.stages.map((s, i) => {
-        const p = league.me?.progress[i];
-        return (
-          <li key={i} className={cn('rounded-control border p-3', p?.done ? 'border-success/40 bg-success-50' : p && !p.locked ? 'border-primary bg-primary-50' : 'border-line')}>
-            <div className="flex items-center gap-2">
-              <span className={cn('grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-bold', p?.done ? 'bg-success text-white' : 'border border-line bg-white text-ink-2')}>
-                {p?.done ? <Check className="size-3.5" aria-label="کامل شد" /> : p?.locked ? <Lock className="size-3" aria-label="قفل" /> : faNum(i + 1)}
-              </span>
-              <span className="text-sm font-bold text-ink">{s.title}</span>
-            </div>
-            <ul className="mt-2 space-y-1 text-[13px] text-ink-2">
-              {s.missions.map((m, j) => (
-                <li key={j}>
-                  {m.title}
-                  {m.kind === 'coach' ? ' · تأیید مربی' : ` · ${faNum(p?.missions[j]?.have ?? 0)} از ${faNum(m.target)}`}
-                  {p?.missions[j]?.done && ' ✓'}
-                </li>
-              ))}
-            </ul>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="space-y-4">
+      <section aria-label="مرحلهٔ انتخاب‌شده" className="rounded-card border border-primary bg-primary-50 p-4">
+        <p className="text-[13px] text-ink-2">{p?.done ? 'کامل شده' : p?.locked ? 'هنوز قفل است' : i === current && league.me ? 'الان این مرحله' : 'پیش‌نمایش'}</p>
+        <h3 className="text-[18px] font-extrabold text-ink">{stage.title}</h3>
+        <ul className="mt-3 space-y-2">
+          {stage.missions.map((m, j) => {
+            const done = p?.missions[j]?.done;
+            const action = m.kind !== 'coach' && live && !done && !p?.locked ? ACTION[m.kind] : undefined;
+            return (
+              <li key={j} className="flex items-center justify-between gap-3 rounded-control bg-white p-3">
+                <div>
+                  <p className="text-sm font-bold text-ink">{m.title}</p>
+                  <p className="text-[13px] text-ink-2">{done ? 'انجام شد ✓' : m.kind === 'coach' ? 'مربی شما تأیید می‌کند' : `${faNum(p?.missions[j]?.have ?? 0)} از ${faNum(m.target)}`}</p>
+                </div>
+                {action && (
+                  <Button asChild size="sm"><Link to={action[0]}>{action[1]}</Link></Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <ol aria-label="مسیر مرحله‌ها" className="flex flex-wrap gap-2">
+        {league.stages.map((s, n) => {
+          const q = progress?.[n];
+          return (
+            <li key={n}>
+              <button
+                type="button"
+                aria-label={`${s.title}${q?.done ? '، کامل شد' : q?.locked ? '، قفل' : ''}`}
+                aria-pressed={n === i}
+                onClick={() => setPicked(n)}
+                className={cn('grid size-10 place-items-center rounded-full border text-[13px] font-bold', q?.done ? 'border-success bg-success text-white' : n === current ? 'border-primary bg-primary text-white' : 'border-line bg-white text-ink-2', n === i && 'ring-2 ring-primary ring-offset-2')}
+              >
+                {q?.done ? <Check className="size-4" aria-hidden="true" /> : q?.locked ? <Lock className="size-3.5" aria-hidden="true" /> : faNum(n + 1)}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
