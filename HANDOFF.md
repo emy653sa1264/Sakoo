@@ -165,4 +165,5 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - **Courses** (`/courses`, `/coach/courses`, `/admin/courses`): lessons with text / video (100 MB); coach courses need approval, admin courses publish at once and name a teaching coach; wallet or gateway; videos are downloaded whole before playing.
 - **Coach income dashboard** (`/coach/analytics`): by source and Jalali month, per-transaction coach / platform split where the purchase is known (not for store orders or challenge shares).
 - **Onboarding:** «شروع کار» checklist on coach, student, parent, club and seller homes (`GET /onboarding/:role`, derived from data); progress bars on courses and challenges; stage bars on course approval and bookings.
-- **Open decisions:** platform cut of tuition (today 0%), who gets the store 10%, league step rules, judges 30% vs flat fee. Leagues are not built.
+- **Open decisions:** who gets the store 10%, league step rules, judges 30% vs flat fee. Leagues are not built.
+- **Tuition cut:** coach keeps 100% by default; admin sets the coach percent in «کارمزد و درآمد» (`revenue.tuitionCoachPercent`). Fixed per payment, new payments only.

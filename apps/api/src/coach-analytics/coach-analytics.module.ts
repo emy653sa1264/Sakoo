@@ -45,10 +45,13 @@ export class CoachAnalyticsController {
   /** The gross of the purchase behind a credit and what the platform kept; null when unknown. */
   private async split(e: Entry): Promise<{ gross: number | null; platform: number | null }> {
     const unknown = { gross: null, platform: null };
-    if (e.kind === 'tuition_income') return { gross: e.amount, platform: 0 };
     const id = e.refId;
     if (!id || !isValidObjectId(id)) return unknown;
     const oid = new Types.ObjectId(id);
+    if (e.kind === 'tuition_income') {
+      const r = await this.col('tuition_payments').findOne({ _id: oid });
+      return r ? { gross: r.amount as number, platform: (r.amount as number) - e.amount } : unknown;
+    }
     if (e.refType === 'course_enrollment') {
       const r = await this.col('course_enrollments').findOne({ _id: oid });
       return r ? { gross: r.price as number, platform: (r.price as number) - e.amount } : unknown;

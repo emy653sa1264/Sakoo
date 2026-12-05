@@ -7,7 +7,7 @@ import SettingsPage from './SettingsPage';
 afterEach(() => vi.unstubAllGlobals());
 
 const settings: PlatformSettings = {
-  revenue: { competitionCoachPercent: null, challengeCoachPercent: 0, platformCourseCoachPercent: 5, coachCourseCoachPercent: 85 },
+  revenue: { competitionCoachPercent: null, challengeCoachPercent: 0, platformCourseCoachPercent: 5, coachCourseCoachPercent: 85, tuitionCoachPercent: 100 },
   platformFeePercent: 0,
   withdrawalMin: 50_000,
   tuitionDueDay: 5,

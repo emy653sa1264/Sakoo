@@ -17,6 +17,8 @@ export class TuitionPayment {
   @Prop({ type: Types.ObjectId }) payerId?: Types.ObjectId;
   @Prop() paymentId?: string;
   @Prop() paidAt?: Date;
+  /** The coach's share, fixed when paid; absent on older payments (they got the full amount). */
+  @Prop() coachAmount?: number;
   createdAt: Date;
 }
 export type TuitionPaymentDocument = HydratedDocument<TuitionPayment>;

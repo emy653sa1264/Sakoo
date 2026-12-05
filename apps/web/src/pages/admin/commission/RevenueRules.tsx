@@ -14,8 +14,9 @@ function Form({ rules }: { rules: Rules }) {
   const [challenge, setChallenge] = useState(String(rules.challengeCoachPercent));
   const [platformCourse, setPlatformCourse] = useState(String(rules.platformCourseCoachPercent));
   const [coachCourse, setCoachCourse] = useState(String(rules.coachCourseCoachPercent));
+  const [tuition, setTuition] = useState(String(rules.tuitionCoachPercent));
   const save = useMutation({
-    mutationFn: () => saveSettings({ revenue: { competitionCoachPercent: competition.trim() ? parseFaNumber(competition) : null, challengeCoachPercent: parseFaNumber(challenge), platformCourseCoachPercent: parseFaNumber(platformCourse), coachCourseCoachPercent: parseFaNumber(coachCourse) } }),
+    mutationFn: () => saveSettings({ revenue: { competitionCoachPercent: competition.trim() ? parseFaNumber(competition) : null, challengeCoachPercent: parseFaNumber(challenge), platformCourseCoachPercent: parseFaNumber(platformCourse), coachCourseCoachPercent: parseFaNumber(coachCourse), tuitionCoachPercent: parseFaNumber(tuition) } }),
     onSuccess: () => { toast.success('قوانین تقسیم درآمد ذخیره شد.'); return qc.invalidateQueries({ queryKey: ['revenue-rules'] }); },
     onError: (e) => toast.error((e as Error).message),
   });
@@ -38,6 +39,10 @@ function Form({ rules }: { rules: Rules }) {
       <label className="block text-sm font-bold text-ink">
         دوره‌های اختصاصی مربی
         <Input inputMode="numeric" required value={coachCourse} onChange={(e) => setCoachCourse(e.target.value)} />
+      </label>
+      <label className="block text-sm font-bold text-ink">
+        شهریه (سهم مربی؛ ۱۰۰ یعنی بدون کسر)
+        <Input inputMode="numeric" required value={tuition} onChange={(e) => setTuition(e.target.value)} />
       </label>
       <Button type="submit" disabled={save.isPending}>ذخیرهٔ سهم‌ها</Button>
     </form>

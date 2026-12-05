@@ -1,3 +1,4 @@
+import { adminLogin } from './helpers.js';
 import { createTestApp, TestApp } from './test-app.js';
 import { makeCoach, makeStudent, makeParent, classBody, auth, eventually } from './training-helpers.js';
 import { payOnMockGateway } from './club-helpers.js';
@@ -50,6 +51,22 @@ describe('tuition (class fee → coach wallet)', () => {
       expect(n.filter((x: { type: string }) => x.type === 'tuition_received')).toHaveLength(1);
       expect(n[0].body).toContain('سارا محمدی');
     });
+  });
+
+  it('the admin can take a cut: the payer pays the fee, the coach gets the configured percent, once', async () => {
+    const admin = (await adminLogin(t)).token;
+    await t.http().patch('/api/v1/admin/settings').set(auth(admin)).send({ revenue: { tuitionCoachPercent: 85 } }).expect(200);
+    await fund(sara.id, 5_000_000);
+    await pay(sara.token, { classId, payWith: 'wallet' }).expect(201);
+    await pay(sara.token, { classId, payWith: 'wallet' }).expect(200);
+    expect(await balance(sara.token)).toBe(5_000_000 - FEE);
+    expect(await balance(coach.token)).toBe(1_530_000);
+    await t.http().post(`/api/v1/coach/classes/${classId}/students`).set(auth(coach.token)).send({ studentIds: [amir.id] }).expect(200);
+    const g = await pay(amir.token, { classId, payWith: 'gateway' }).expect(201);
+    await t.http().get(await payOnMockGateway(t, g.body.redirectUrl.split('/').pop())).expect(302);
+    expect(await balance(coach.token)).toBe(3_060_000);
+    const a = (await t.http().get('/api/v1/coach/analytics').set(auth(coach.token)).expect(200)).body;
+    expect(a.transactions[0]).toMatchObject({ gross: FEE, coach: 1_530_000, platform: 270_000 });
   });
 
   it('parallel first payments debit once', async () => {

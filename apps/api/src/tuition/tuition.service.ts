@@ -10,6 +10,7 @@ import type { PaymentDocument } from '../payments/payment.schema.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { toPersianDigits } from '@seko/shared';
+import { splitGross } from '@seko/shared';
 import { AppException } from '../common/errors.js';
 import { SettingsService } from '../settings/settings.module.js';
 import { addDays, jalaliMonthStart, tehranDate } from '../training/tehran.js';
@@ -87,7 +88,7 @@ export class TuitionService {
     // Wallet: claim the fee first so a parallel request (or a gateway callback) cannot pay it a second time.
     const claimed = await this.tuition.findOneAndUpdate(
       { _id: doc._id, status: 'pending' },
-      { $set: { status: 'paid', method: 'wallet', payerId: user._id, paidAt: new Date() } },
+      { $set: { status: 'paid', method: 'wallet', payerId: user._id, paidAt: new Date(), coachAmount: await this.coachShare(doc.amount) } },
       { returnDocument: 'after' },
     );
     if (!claimed) {
@@ -96,31 +97,30 @@ export class TuitionService {
     }
     try {
       await this.transfer(claimed, user._id, cls.title);
-      await this.notifyCoach(claimed, claimed.amount);
+      await this.notifyCoach(claimed, claimed.coachAmount!);
     } catch (e) {
       await this.tuition.updateOne(
         { _id: doc._id, status: 'paid', method: 'wallet', payerId: user._id },
-        { $set: { status: 'pending' }, $unset: { method: 1, payerId: 1, paidAt: 1 } },
+        { $set: { status: 'pending' }, $unset: { method: 1, payerId: 1, paidAt: 1, coachAmount: 1 } },
       );
       throw e;
     }
     return { created: true, body: { tuition: toTuitionDto(claimed), balance: await this.wallet.balance(user._id) } };
   }
 
+  private async coachShare(amount: number) {
+    return splitGross(amount, (await this.settings.get()).revenue.tuitionCoachPercent).coachAmount;
+  }
+
   private async transfer(doc: TuitionPaymentDocument, payerId: Types.ObjectId, classTitle: string) {
     const [payer, student] = await Promise.all([this.roster.person(payerId, 'parent'), this.roster.person(doc.studentId, 'student')]);
     const label = `${classTitle} — ${periodName(doc.period)}`;
-    await this.wallet.transfer({
-      fromUserId: payerId,
-      toUserId: doc.coachId,
-      amount: doc.amount,
-      debitKind: 'tuition_payment',
-      creditKind: 'tuition_income',
-      description: `پرداخت شهریهٔ ${label}`,
-      creditDescription: `دریافت شهریهٔ ${student.name || payer.name} — ${label}`,
-      idempotencyKey: `tuition:${doc.id}`,
-      ref: { type: 'tuition', id: doc.id },
-    });
+    const ref = { type: 'tuition', id: doc.id };
+    await this.wallet.debit(payerId, doc.amount, { kind: 'tuition_payment', description: `پرداخت شهریهٔ ${label}`, idempotencyKey: `tuition:${doc.id}:debit`, ref });
+    const share = doc.coachAmount ?? doc.amount;
+    if (share > 0) {
+      await this.wallet.credit(doc.coachId, share, { kind: 'tuition_income', description: `دریافت شهریهٔ ${student.name || payer.name} — ${label}`, idempotencyKey: `tuition:${doc.id}:credit`, ref });
+    }
   }
 
   /** The (class, student, period) fee record, created on first use; a pending one follows the current class fee. */
@@ -154,17 +154,20 @@ export class TuitionService {
         : await this.tuition.findOneAndUpdate(
             { _id: doc._id, status: 'pending' },
             // The amount actually paid wins: the class fee may have changed while this payment was pending.
-            { $set: { status: 'paid', method: 'gateway', paymentId: p.id, payerId: p.userId, paidAt: new Date(), amount: p.amount } },
+            { $set: { status: 'paid', method: 'gateway', paymentId: p.id, payerId: p.userId, paidAt: new Date(), amount: p.amount, coachAmount: await this.coachShare(p.amount) } },
             { returnDocument: 'after' },
           );
     if (mine) {
-      await this.wallet.credit(mine.coachId, p.amount, {
-        kind: 'tuition_income',
-        description: `دریافت شهریهٔ ${periodName(mine.period)} از درگاه`,
-        idempotencyKey: `payment:${p.id}`,
-        ref: { type: 'tuition', id: mine.id },
-      });
-      if (doc.paymentId !== p.id) await this.notifyCoach(mine, p.amount);
+      const share = mine.coachAmount ?? p.amount;
+      if (share > 0) {
+        await this.wallet.credit(mine.coachId, share, {
+          kind: 'tuition_income',
+          description: `دریافت شهریهٔ ${periodName(mine.period)} از درگاه`,
+          idempotencyKey: `payment:${p.id}`,
+          ref: { type: 'tuition', id: mine.id },
+        });
+      }
+      if (doc.paymentId !== p.id) await this.notifyCoach(mine, share);
       return;
     }
     // Already paid another way: the gateway money goes back to the payer's wallet.
