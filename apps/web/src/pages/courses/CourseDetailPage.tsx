@@ -1,3 +1,4 @@
+import { ProgressLine } from '@/features/onboarding/GettingStarted';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
@@ -39,7 +40,8 @@ export default function CourseDetailPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4">
       <h1 className="text-[26px] font-extrabold text-ink">{c.title}</h1>
-      <p className="text-sm text-ink-2">مدرس: {c.teacherName} · {faNum(c.lessonCount)} درس{c.enrolled ? ` · ${faNum(finished)} درس گذرانده` : ''}</p>
+      <p className="text-sm text-ink-2">مدرس: {c.teacherName} · {faNum(c.lessonCount)} درس</p>
+      {c.enrolled && <ProgressLine done={finished} total={c.lessonCount} label="درس‌های گذرانده" />}
       {c.description && <p className="text-sm leading-7 text-ink">{c.description}</p>}
       {!c.canView && (
         <div className="flex flex-wrap items-center gap-3 rounded-card bg-white p-5 shadow-card">

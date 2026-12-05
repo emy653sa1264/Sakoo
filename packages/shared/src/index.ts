@@ -15,6 +15,7 @@ export * from './earnings';
 export * from './revenue';
 export * from './engagement';
 export * from './courses';
+export * from './onboarding';
 export * from './analytics';
 export * from './competition-engine';
 export * from './competition-bracket';

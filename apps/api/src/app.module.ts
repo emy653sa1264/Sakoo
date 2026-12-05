@@ -33,6 +33,7 @@ import { AnalyticsModule } from './analytics/analytics.module.js';
 import { CompetitionsModule } from './competitions/competitions.module.js';
 
 import { ChallengesModule } from './challenges/challenges.module.js';
+import { OnboardingModule } from './onboarding/onboarding.module.js';
 import { CoursesModule } from './courses/courses.module.js';
 import { CoachAnalyticsModule } from './coach-analytics/coach-analytics.module.js';
 import { CoachAdsModule } from './coach-ads/coach-ads.module.js';
@@ -71,6 +72,7 @@ import { CoachAdsModule } from './coach-ads/coach-ads.module.js';
     ChallengesModule,
     CoachAdsModule,
     CoursesModule,
+    OnboardingModule,
     CoachAnalyticsModule,
   ],
   controllers: [HealthController, AdminPingController],

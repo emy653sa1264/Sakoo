@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import type { BookingStatus } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck } from 'lucide-react';
@@ -88,7 +89,7 @@ export default function OwnerBookingsPage() {
       ) : q.isError ? (
         <p className="text-sm text-danger">{(q.error as Error).message}</p>
       ) : q.data && q.data.items.length === 0 ? (
-        <EmptyState className="bg-white" icon={CalendarCheck} title="رزروی ثبت نشده است" description="وقتی مشتری‌ها ساعتی از فضای شما را رزرو و پرداخت کنند، اینجا می‌بینید." />
+        <EmptyState className="bg-white" icon={CalendarCheck} title="رزروی ثبت نشده است" description="وقتی مشتری‌ها ساعتی از فضای شما را رزرو و پرداخت کنند، اینجا می‌بینید." action={<Button asChild><Link to="../offers" relative="path">ساخت پیشنهاد تخفیفی</Link></Button>} />
       ) : (
         <ul className="divide-y divide-line rounded-card border border-line bg-white">{q.data?.items.map((b) => <Row key={b.id} b={b} />)}</ul>
       )}

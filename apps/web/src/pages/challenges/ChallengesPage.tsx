@@ -1,3 +1,7 @@
+import { ProgressLine } from '@/features/onboarding/GettingStarted';
+import { EmptyState } from '@/components/common/EmptyState';
+import { Flame } from 'lucide-react';
+import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -18,13 +22,14 @@ export default function ChallengesPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4">
       <h1 className="text-[26px] font-extrabold text-ink">چالش‌ها</h1>
-      {!q.data.items.length && <p className="text-sm text-ink-2">فعلاً چالشی فعال نیست.</p>}
+      {!q.data.items.length && <EmptyState className="bg-white" icon={Flame} title="فعلاً چالشی فعال نیست" description="دوره‌های آموزشی را ببینید." action={<Button asChild><Link to="/courses">دوره‌ها</Link></Button>} />}
       {q.data.items.map((c) => (
         <Panel key={c.id} title={c.title} subtitle={`${faDate(c.startDate)} تا ${faDate(c.endDate)} · هدف ${faNum(c.target)} روز`}>
           {c.description && <p className="mb-3 text-sm text-ink-2">{c.description}</p>}
+          {c.entry && <div className="mb-3"><ProgressLine done={c.entry.days.length} total={c.target} label="روزهای تمرین" /></div>}
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-bold text-ink">
-              {c.entry ? (c.entry.completed ? 'تکمیل شد' : `${faNum(c.entry.days.length)} از ${faNum(c.target)} روز`) : c.fee ? faMoney(c.fee) : 'رایگان'}
+              {c.entry ? (c.entry.completed ? 'تکمیل شد' : 'در حال انجام') : c.fee ? faMoney(c.fee) : 'رایگان'}
             </p>
             {!c.entry?.completed && (
               <Button disabled={act.isPending} onClick={() => act.mutate({ id: c.id, join: !c.entry })}>

@@ -1,3 +1,4 @@
+import { GettingStarted } from '@/features/onboarding/GettingStarted';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ExternalLink, HandCoins, Package, Store, TrendingUp, Truck } from 'lucide-react';
 import { Link } from 'react-router';
@@ -35,6 +36,7 @@ export default function SellerHomePage() {
           </Button>
         )}
       </section>
+      <GettingStarted role="seller" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard icon={TrendingUp} label="فروش این ماه" value={faMoney(d.data.salesThisMonth)} tone="primary" />
         <StatCard icon={Truck} label="آمادهٔ ارسال" value={d.data.toShip} tone={d.data.toShip ? 'saffron' : 'success'} />

@@ -115,7 +115,7 @@ export default function ParentProfilePage() {
               ))}
             </ul>
           ) : (
-            <EmptyState icon={UserPlus} title="هنوز فرزندی متصل نشده" description="کد ۶ رقمی را از حساب هنرجویی فرزندتان بگیرید." />
+            <EmptyState icon={UserPlus} title="هنوز فرزندی متصل نشده" description="کد ۶ رقمی را از حساب هنرجویی فرزندتان بگیرید." action={<Button asChild><Link to="/parent/link">اتصال فرزند</Link></Button>} />
           )}
         </QueryGate>
       </Panel>

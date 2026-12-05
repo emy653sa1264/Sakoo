@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CalendarX, Check, Clock3 } from 'lucide-react';
 import { useState } from 'react';
@@ -34,7 +35,7 @@ export default function AttendancePage() {
       ) : q.isError ? (
         <LoadError error={q.error} />
       ) : !q.data?.items.length ? (
-        <EmptyState icon={CalendarX} className="bg-white" title="کلاسی در این روز ندارید" description="روزهای تمرین هر کلاس در صفحهٔ کلاس‌ها تنظیم می‌شود." />
+        <EmptyState icon={CalendarX} className="bg-white" title="کلاسی در این روز ندارید" description="روزهای تمرین هر کلاس در صفحهٔ کلاس‌ها تنظیم می‌شود." action={<Button asChild><Link to="/coach/classes">رفتن به کلاس‌ها</Link></Button>} />
       ) : (
         <ul className="flex flex-col gap-3">
           {q.data.items.map((it) => (

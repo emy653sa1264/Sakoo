@@ -1,3 +1,4 @@
+import { GettingStarted } from '@/features/onboarding/GettingStarted';
 import { ArrowLeft, Building2, MapPin, Phone, UserCog, Users } from 'lucide-react';
 import { Link } from 'react-router';
 import { FormAlert } from '@/components/auth/fields';
@@ -52,6 +53,8 @@ export default function ClubHomePage() {
           ))}
         </div>
       </section>
+
+      <GettingStarted role="club_manager" />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <StatCard icon={UserCog} label="مربیان فعال" value={p.coachCount} tone="primary" />

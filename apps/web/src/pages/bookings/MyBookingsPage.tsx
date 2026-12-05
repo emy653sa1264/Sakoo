@@ -1,3 +1,4 @@
+import { Stepper } from '@/components/common/Stepper';
 import type { BookingDto } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck } from 'lucide-react';
@@ -41,6 +42,10 @@ function BookingCard({ b, tab }: { b: BookingDto; tab: BookingTab }) {
       <p className="mt-1.5 text-[13px] text-ink-2">{bookingLine(b)}</p>
       {note && <p className="mt-1 text-[13px] text-ink-2">{note}</p>}
       {b.rejectionReason && <p className="mt-1 text-[13px] text-danger">دلیل: {b.rejectionReason}</p>}
+
+      {tab === 'upcoming' && (
+        <Stepper variant="bar" className="mt-3" steps={['پرداخت', 'تأیید مالک', 'برگزاری جلسه']} current={held ? 0 : b.status === 'pending' ? 1 : 2} />
+      )}
 
       {tab === 'upcoming' && !confirming && (
         <div className="mt-3 flex flex-wrap gap-2">

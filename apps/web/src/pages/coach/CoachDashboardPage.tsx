@@ -1,3 +1,4 @@
+import { GettingStarted } from '@/features/onboarding/GettingStarted';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -612,6 +613,9 @@ export default function CoachDashboardPage() {
       <Header d={d} />
       <InvitesBanner />
       <MessagesBanner />
+      <div className="mb-4 empty:hidden lg:mb-5">
+        <GettingStarted role="coach" />
+      </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,2fr)] lg:gap-5">
         <NextClassCard d={d} />
         <Kpis d={d} />

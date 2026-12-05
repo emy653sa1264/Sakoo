@@ -156,3 +156,13 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - Built on `phase9-competitions` (shared + API). Web only: `features/competitions/api.ts` (typed client for every contract route), `pages/competitions/*` (public list/detail/register/my/cards/verify/referee, `manage/*` organizer + admin), `routes/competitions.tsx`, nav entries «مسابقات من» (club, coach) and «مدیریت مسابقات» (admin).
 - Tests: `pages/competitions/Competitions.test.tsx` (17) and `manage/Manage.test.tsx` (9); full web suite 107 files / 590 tests green before the referee page, `pnpm -r build` green.
 - Screenshots (API fixtures, no backend) in `docs/design/training-spaces/phase9-shots/`, 390 and 1280 px, zero horizontal overflow. Rulings and gaps: `docs/superpowers/decisions-phase5.md` (Phase 9 web).
+
+## Revenue split, challenges, ads, courses, coach income, onboarding (2026-12)
+
+- **Split arithmetic:** `packages/shared/src/revenue.ts` (`percentOf`, `splitGross`). Admin rules in settings `revenue` (screen «کارمزد و درآمد»): competition organizer % (empty = booking commission), challenge coach % (0), platform course teaching-coach % (5), coach course % (85). Percent of gross.
+- **Challenges** (`/challenges`, admin `/admin/challenges`): wallet payment, one self-reported check-in per Tehran day, no refunds.
+- **Coach ad box:** one per coach (text + https link), shown to their students and parents; admin hides at `/admin/coach-ads`.
+- **Courses** (`/courses`, `/coach/courses`, `/admin/courses`): lessons with text / video (100 MB); coach courses need approval, admin courses publish at once and name a teaching coach; wallet or gateway; videos are downloaded whole before playing.
+- **Coach income dashboard** (`/coach/analytics`): by source and Jalali month, per-transaction coach / platform split where the purchase is known (not for store orders or challenge shares).
+- **Onboarding:** «شروع کار» checklist on coach, student, parent, club and seller homes (`GET /onboarding/:role`, derived from data); progress bars on courses and challenges; stage bars on course approval and bookings.
+- **Open decisions:** platform cut of tuition (today 0%), who gets the store 10%, league step rules, judges 30% vs flat fee. Leagues are not built.

@@ -1,3 +1,6 @@
+import { Stepper } from '@/components/common/Stepper';
+import { EmptyState } from '@/components/common/EmptyState';
+import { GraduationCap } from 'lucide-react';
 import { CourseInput, CourseStatusLabels, type CourseDto } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
@@ -103,7 +106,7 @@ export function CourseManager({ admin }: { admin: boolean }) {
       </div>
       {editing && <CourseForm key={editing === 'new' ? 'new' : editing.id} admin={admin} course={editing === 'new' ? undefined : editing} onDone={() => setEditing(undefined)} />}
       <Panel title="فهرست">
-        {q.data && !q.data.items.length && <p className="text-sm text-ink-2">هنوز دوره‌ای ثبت نشده است.</p>}
+        {q.data && !q.data.items.length && <EmptyState icon={GraduationCap} title="هنوز دوره‌ای ثبت نشده است" description="اولین دوره را با چند درس بسازید." action={<Button onClick={() => setEditing('new')}>ساخت دوره</Button>} />}
         <ul className="divide-y divide-line">
           {q.data?.items.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center gap-2 py-3 text-sm">
@@ -119,6 +122,9 @@ export function CourseManager({ admin }: { admin: boolean }) {
                 )}
                 {admin && c.status === 'published' && <Button variant="outline" onClick={() => review.mutate({ id: c.id, status: 'hidden' })}>پنهان</Button>}
               </span>
+              {!admin && (c.status === 'pending' || c.status === 'rejected') && (
+                <Stepper className="mt-2 basis-full" steps={['ارسال شد', c.status === 'rejected' ? 'رد شد؛ ویرایش کنید' : 'در حال بررسی', 'منتشر می‌شود']} current={1} />
+              )}
             </li>
           ))}
         </ul>

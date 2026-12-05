@@ -73,6 +73,7 @@ headless helper `node apps/web/scripts/shot.mjs <url> <out.png> [w] [h] [--full]
 - **Sellers («فروشنده»):** approved sellers get a store page and their own products in the shop; a cart may mix
   sellers and is paid once, each seller ships their part, and is paid (minus the commission) when the buyer confirms
   receipt or 10 days after shipping.
+- **Courses, challenges, coach ads:** content courses (coach or platform), paid challenges with daily check-ins, one ad box per coach; a coach income dashboard and a «شروع کار» checklist for new users.
 - Applicants can suggest their own sport («رشتهٔ من در فهرست نیست»); it is published when their application is approved.
 
 ## Tests

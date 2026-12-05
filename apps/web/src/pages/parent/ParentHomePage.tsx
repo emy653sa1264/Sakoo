@@ -1,3 +1,4 @@
+import { GettingStarted } from '@/features/onboarding/GettingStarted';
 import type { AttendanceStatus } from '@seko/shared';
 import { CalendarCheck, CalendarClock, Check, ClipboardList, Clock, MessageSquare, TrendingUp, X } from 'lucide-react';
 import { CoachAdsStrip } from '@/features/engagement/CoachAds';
@@ -63,6 +64,8 @@ function ChildOverview({ child }: { child: ChildSummary }) {
   const first = child.name.split(' ')[0];
 
   return (
+    <div className="space-y-4">
+    <GettingStarted role="parent" />
     <QueryGate isLoading={q.isLoading} error={q.error} retry={() => q.refetch()}>
       {d && (
         <div className="space-y-4">
@@ -157,6 +160,7 @@ function ChildOverview({ child }: { child: ChildSummary }) {
         </div>
       )}
     </QueryGate>
+    </div>
   );
 }
 

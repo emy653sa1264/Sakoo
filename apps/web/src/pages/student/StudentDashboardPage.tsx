@@ -1,3 +1,4 @@
+import { GettingStarted } from '@/features/onboarding/GettingStarted';
 import { CoachAdsStrip } from '@/features/engagement/CoachAds';
 import { CalendarClock, ClipboardList, Link2, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router';
@@ -70,6 +71,7 @@ export default function StudentDashboardPage() {
             </section>
           </div>
 
+          <GettingStarted role="student" />
           <CoachAdsStrip />
 
           <div className="grid gap-4 lg:grid-cols-3">
