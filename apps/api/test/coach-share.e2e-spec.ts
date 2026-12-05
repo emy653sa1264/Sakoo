@@ -41,6 +41,7 @@ describe('coach revenue share', () => {
     const ok = await rules({ club_fee: { enabled: true, mode: 'fixed', value: 20_000 } }).expect(200);
     expect(ok.body.coachShare.club_fee).toEqual({ enabled: true, mode: 'fixed', value: 20_000 });
     expect(ok.body.coachShare.shop_order.enabled).toBe(true);
+    expect(d.body.coachShare.club_fee).toMatchObject({ enabled: true, value: 10 });
   });
 
   it('credits every coach of the buyer (student or parent), once, with a descriptive ledger line', async () => {
@@ -57,6 +58,7 @@ describe('coach revenue share', () => {
     const purchase = (payerId: string, refId: string) =>
       svc.onPurchase({ kind: 'club_fee', payerId: new Types.ObjectId(payerId), refId, refType: 'order', title: 'سفارش ۱۰۰۱ فروشگاه', amount: 1_000_010 });
 
+    await rules({ club_fee: { enabled: false, mode: 'percent', value: 10 } }).expect(200);
     expect(await purchase(sara.id, 'o1')).toBe(0); // rule disabled → nothing
     await rules({ club_fee: { enabled: true, mode: 'percent', value: 10 } }).expect(200);
 

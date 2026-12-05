@@ -2,12 +2,13 @@ import { Controller, Get, Module, Query } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { type Connection, Types, isValidObjectId } from 'mongoose';
 import { z } from 'zod';
-import { CoachIncomeSources, type CoachAnalyticsDto, type CoachIncomeSource } from '@seko/shared';
+import { CoachIncomeSources, percentOf, type CoachAnalyticsDto, type CoachIncomeSource } from '@seko/shared';
 import { Roles } from '../auth/roles.decorator.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 import { deliveredTotal, platformKept } from '../coach-share/coach-share.module.js';
+import { SettingsService } from '../settings/settings.module.js';
 import { JALALI_MONTHS, jalali, jalaliMonthStart, tehranDate, tehranInstant } from '../training/tehran.js';
 
 const Q = z.object({ months: z.enum(['1', '3', '6', '12']).default('6') });
@@ -37,7 +38,10 @@ const zero = () => Object.fromEntries(CoachIncomeSources.map((s) => [s, 0])) as 
 @Controller('coach/analytics')
 @Roles('coach')
 export class CoachAnalyticsController {
-  constructor(@InjectConnection() private readonly connection: Connection) {}
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    private readonly settings: SettingsService,
+  ) {}
 
   private col(name: string) {
     return this.connection.collection(name);
@@ -68,7 +72,9 @@ export class CoachAnalyticsController {
     if (e.refType === 'club_membership') {
       const r = await this.col('clubmemberships').findOne({ _id: oid });
       const gross = (r?.payment as { amount?: number } | undefined)?.amount;
-      return gross ? { gross, platform: gross - e.amount } : unknown;
+      // The judges' share comes out of the platform's side.
+      const judges = percentOf(gross ?? 0, (r?.judging as { percent?: number } | undefined)?.percent ?? (await this.settings.get()).revenue.clubJudgesPercent);
+      return gross ? { gross, platform: gross - e.amount - judges } : unknown;
     }
     if (e.kind === 'coach_share' && e.refType === 'order') {
       const parts = (await this.col('orders').findOne({ _id: oid }))?.parts as Parameters<typeof platformKept>[0];

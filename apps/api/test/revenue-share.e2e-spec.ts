@@ -133,6 +133,6 @@ describe('revenue shares (business owner and other beneficiaries)', () => {
 
   it('the coachShare settings shape stays backward compatible', async () => {
     const d = await t.http().get('/api/v1/admin/settings').set(auth(admin)).expect(200);
-    expect(d.body.coachShare.club_fee).toMatchObject({ enabled: false, mode: 'percent' });
+    expect(d.body.coachShare.club_fee).toMatchObject({ enabled: true, mode: 'percent' });
   });
 });

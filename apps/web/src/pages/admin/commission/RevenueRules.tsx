@@ -15,8 +15,9 @@ function Form({ rules }: { rules: Rules }) {
   const [platformCourse, setPlatformCourse] = useState(String(rules.platformCourseCoachPercent));
   const [coachCourse, setCoachCourse] = useState(String(rules.coachCourseCoachPercent));
   const [tuition, setTuition] = useState(String(rules.tuitionCoachPercent));
+  const [judges, setJudges] = useState(String(rules.clubJudgesPercent));
   const save = useMutation({
-    mutationFn: () => saveSettings({ revenue: { competitionCoachPercent: competition.trim() ? parseFaNumber(competition) : null, challengeCoachPercent: parseFaNumber(challenge), platformCourseCoachPercent: parseFaNumber(platformCourse), coachCourseCoachPercent: parseFaNumber(coachCourse), tuitionCoachPercent: parseFaNumber(tuition) } }),
+    mutationFn: () => saveSettings({ revenue: { competitionCoachPercent: competition.trim() ? parseFaNumber(competition) : null, challengeCoachPercent: parseFaNumber(challenge), platformCourseCoachPercent: parseFaNumber(platformCourse), coachCourseCoachPercent: parseFaNumber(coachCourse), tuitionCoachPercent: parseFaNumber(tuition), clubJudgesPercent: parseFaNumber(judges) } }),
     onSuccess: () => { toast.success('قوانین تقسیم درآمد ذخیره شد.'); return qc.invalidateQueries({ queryKey: ['revenue-rules'] }); },
     onError: (e) => toast.error((e as Error).message),
   });
@@ -44,6 +45,11 @@ function Form({ rules }: { rules: Rules }) {
         شهریه (سهم مربی؛ ۱۰۰ یعنی بدون کسر)
         <Input inputMode="numeric" required value={tuition} onChange={(e) => setTuition(e.target.value)} />
       </label>
+      <label className="block text-sm font-bold text-ink">
+        داوران کلوب (از هر عضویت، بین سه داور؛ ۰ = مبلغ ثابت هر ارزیابی)
+        <Input inputMode="numeric" required value={judges} onChange={(e) => setJudges(e.target.value)} />
+      </label>
+      <p className="text-[13px] text-ink-2">سهم مربی از عضویت کلوب در «تنظیمات» ← «سهم مربی از خرید» تعیین می‌شود.</p>
       <Button type="submit" disabled={save.isPending}>ذخیرهٔ سهم‌ها</Button>
     </form>
   );

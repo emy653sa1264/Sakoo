@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type Model, Types, isValidObjectId } from 'mongoose';
-import { WalletEntryKind, type ClubReviewInput, type JudgeInput, type JudgePatch } from '@seko/shared';
+import { WalletEntryKind, percentOf, type ClubReviewInput, type JudgeInput, type JudgePatch } from '@seko/shared';
 import { z } from 'zod';
 import { ClubEvents, ClubMembership, type ClubAppealEvent, type ClubMembershipDocument } from './membership.schema.js';
 import { ClubJudge, ClubJudgeConfig, type ClubJudgeDocument, toJudgeDto } from './judge.schema.js';
@@ -10,6 +10,7 @@ import { MembershipsService, invalidStatus } from './memberships.service.js';
 import type { ProClubDocument } from './pro-club.schema.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { UsersService } from '../users/users.service.js';
+import { SettingsService } from '../settings/settings.module.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { AppException } from '../common/errors.js';
 
@@ -43,6 +44,7 @@ export class JudgingService {
     private readonly users: UsersService,
     private readonly wallet: WalletService,
     private readonly events: EventEmitter2,
+    private readonly platform: SettingsService,
   ) {}
 
   // ── judges list ────────────────────────────────────────────────────────
@@ -104,6 +106,7 @@ export class JudgingService {
     if (found.some((j) => !j.active)) throw new AppException('JUDGE_INACTIVE', 'یکی از داوران انتخاب‌شده غیرفعال است.', 409);
     const byId = new Map(found.map((j) => [j.id as string, j]));
     const now = new Date();
+    const percent = (await this.platform.get()).revenue.clubJudgesPercent;
     const updated = await this.memberships
       .findOneAndUpdate(
         { _id: m._id, status: 'under_review', 'judging.judges': { $not: { $elemMatch: { evaluation: { $exists: true } } } } },
@@ -112,6 +115,7 @@ export class JudgingService {
             judging: {
               assignedBy: admin._id,
               assignedAt: now,
+              percent,
               judges: judgeIds.map((jid) => ({ judgeId: new Types.ObjectId(jid), name: byId.get(jid)!.name })),
             },
           },
@@ -169,12 +173,15 @@ export class JudgingService {
   }
 
   /**
-   * Records the judge's fee on the just-approved evaluation (judge override, else the platform default) and credits the
-   * linked wallet. Idempotent per evaluation (ledger key); a failed credit leaves the fee `owed`.
+   * Records the judge's fee on the just-approved evaluation and credits the linked wallet. The fee is a third of the
+   * judges' percent of the paid club fee; with the percent at 0, the judge's own flat fee, else the default one.
+   * Idempotent per evaluation (ledger key); a failed credit leaves the fee `owed`.
    */
   private async payFee(m: ClubMembershipDocument, judgeId: Types.ObjectId) {
     const judge = await this.judges.findById(judgeId).exec();
-    const fee = judge ? (judge.fee ?? (await this.defaultFee())) : 0;
+    const percent = m.judging!.percent ?? 0;
+    const paid = m.payment?.status === 'paid' ? m.payment.amount : 0;
+    const fee = !judge ? 0 : percent ? Math.floor(percentOf(paid, percent) / 3) : (judge.fee ?? (await this.defaultFee()));
     if (!fee) return;
     const where = { _id: m._id, 'judging.judges.judgeId': judgeId };
     await this.memberships.updateOne(where, { $set: { 'judging.judges.$.approval.fee': fee, 'judging.judges.$.approval.feeStatus': 'owed' } }).exec();

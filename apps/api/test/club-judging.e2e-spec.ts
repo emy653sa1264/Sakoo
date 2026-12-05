@@ -56,7 +56,21 @@ describe('judges panel and student appeals (p28)', () => {
     });
   });
 
+  describe('judge percent', () => {
+    it('by default the three judges share 30% of the paid club fee', async () => {
+      const m = await memberUnderReview(t, user);
+      await panel(m.id, [GOOD, GOOD, GOOD]);
+      const d = await detail(m.id);
+      const share = Math.floor(Math.floor((d.payment.amount * 30) / 100) / 3);
+      expect(share).toBeGreaterThan(0);
+      expect(d.judging.judges.map((j: { approval: { fee: number } }) => j.approval.fee)).toEqual([share, share, share]);
+    });
+  });
+
   describe('judge fees', () => {
+    // flat fees apply only while the judges' percent is 0
+    beforeEach(async () => { await t.http().patch(`${A}/settings`).set(auth(admin)).send({ revenue: { clubJudgesPercent: 0 } }).expect(200); });
+
     const balance = async (token: string) => (await t.http().get('/api/v1/wallet').set(auth(token)).expect(200)).body.balance as number;
 
     it('the default fee is an admin-only setting; a judge can override it and be linked to an account by mobile', async () => {

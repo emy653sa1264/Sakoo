@@ -35,7 +35,7 @@ function DefaultFee() {
       <h2 id="fee-h" className="text-base font-extrabold text-ink">
         حق‌الزحمهٔ پیش‌فرض هر ارزیابی
       </h2>
-      <p className="mt-1 text-[13px] text-ink-2">با تأیید مدیر بر ارزیابی هر داور، این مبلغ (یا مبلغ اختصاصی همان داور) ثبت می‌شود؛ از هنرجو کسر نمی‌شود.</p>
+      <p className="mt-1 text-[13px] text-ink-2">داوران درصدی از هر عضویت می‌گیرند («کارمزد و درآمد»). این مبلغ (یا مبلغ اختصاصی همان داور) فقط وقتی آن درصد ۰ باشد پرداخت می‌شود.</p>
       <form
         className="mt-3 flex flex-wrap items-end gap-3"
         onSubmit={(e) => {

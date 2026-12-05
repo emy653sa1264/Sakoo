@@ -56,6 +56,8 @@ export class JudgingPanel {
   @Prop({ type: [SchemaFactory.createForClass(PanelJudge)], default: [] }) judges: PanelJudge[];
   @Prop({ type: Types.ObjectId, required: true }) assignedBy: Types.ObjectId;
   @Prop({ required: true }) assignedAt: Date;
+  /** The judges' share of the club fee when this panel was assigned; 0 = flat fees. */
+  @Prop() percent?: number;
   @Prop({ type: String }) outcome?: 'approved' | 'rejected' | 'correction_required';
   @Prop() decidedAt?: Date;
 }
