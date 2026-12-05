@@ -48,7 +48,7 @@ export function CoachAdsStrip() {
   return (
     <section aria-label="تبلیغات مربیان" className="grid gap-3 sm:grid-cols-2">
       {q.data.items.map((a) => (
-        <article key={a.id} className="rounded-card border border-line/70 bg-white p-4 shadow-card">
+        <article key={a.id} className="sm:only:col-span-2 rounded-card border border-line/70 bg-white p-4 shadow-card">
           <p className="text-caption font-normal text-ink-2">تبلیغ · {a.coachName}</p>
           <h3 className="mt-1 font-extrabold text-ink">{a.title}</h3>
           {a.body && <p className="mt-1 text-sm text-ink-2">{a.body}</p>}
