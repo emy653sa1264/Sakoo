@@ -1,3 +1,4 @@
+import { CoachAdsStrip } from '@/features/engagement/CoachAds';
 import { CalendarClock, ClipboardList, Link2, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router';
 import { SkillArc } from '@/components/brand/SkillArc';
@@ -68,6 +69,8 @@ export default function StudentDashboardPage() {
               </p>
             </section>
           </div>
+
+          <CoachAdsStrip />
 
           <div className="grid gap-4 lg:grid-cols-3">
             <Panel

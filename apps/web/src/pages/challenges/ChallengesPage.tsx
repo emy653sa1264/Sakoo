@@ -1,0 +1,39 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { LoadError, Loading, Panel } from '@/features/coach/ui';
+import { checkInChallenge, engagementKeys, fetchChallenges, joinChallenge } from '@/features/engagement/api';
+import { faDate, faMoney, faNum } from '@/lib/format';
+
+export default function ChallengesPage() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: engagementKeys.challenges, queryFn: fetchChallenges });
+  const act = useMutation({
+    mutationFn: (v: { id: string; join: boolean }) => (v.join ? joinChallenge(v.id) : checkInChallenge(v.id)),
+    onSuccess: (_, v) => { toast.success(v.join ? 'ثبت‌نام شدید.' : 'امروز ثبت شد.'); return qc.invalidateQueries({ queryKey: engagementKeys.challenges }); },
+    onError: (e) => toast.error((e as Error).message),
+  });
+  if (q.isLoading) return <Loading />;
+  if (!q.data) return <LoadError error={q.error} />;
+  return (
+    <div className="mx-auto max-w-3xl space-y-4 p-4">
+      <h1 className="text-[26px] font-extrabold text-ink">چالش‌ها</h1>
+      {!q.data.items.length && <p className="text-sm text-ink-2">فعلاً چالشی فعال نیست.</p>}
+      {q.data.items.map((c) => (
+        <Panel key={c.id} title={c.title} subtitle={`${faDate(c.startDate)} تا ${faDate(c.endDate)} · هدف ${faNum(c.target)} روز`}>
+          {c.description && <p className="mb-3 text-sm text-ink-2">{c.description}</p>}
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-bold text-ink">
+              {c.entry ? (c.entry.completed ? 'تکمیل شد' : `${faNum(c.entry.days.length)} از ${faNum(c.target)} روز`) : c.fee ? faMoney(c.fee) : 'رایگان'}
+            </p>
+            {!c.entry?.completed && (
+              <Button disabled={act.isPending} onClick={() => act.mutate({ id: c.id, join: !c.entry })}>
+                {c.entry ? 'ثبت تمرین امروز' : c.fee ? 'پرداخت از کیف پول و ثبت‌نام' : 'ثبت‌نام'}
+              </Button>
+            )}
+          </div>
+        </Panel>
+      ))}
+    </div>
+  );
+}

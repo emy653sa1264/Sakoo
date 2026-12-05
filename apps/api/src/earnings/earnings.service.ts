@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, type PipelineStage, Types } from 'mongoose';
-import { WalletEntryKind, computeCommission, resolveCommissionPercent } from '@seko/shared';
+import { WalletEntryKind, computeCommission, resolveCommissionPercent, splitGross } from '@seko/shared';
 import type { EarningDto, EarningsOverviewDto, EarningsQuery, EarningsSummary, MyEarningsDto } from '@seko/shared';
 import { Booking, type BookingDocument } from '../bookings/booking.schema.js';
 import { Space } from '../spaces/space.schema.js';
@@ -55,7 +55,15 @@ export class EarningsService {
   /** The commission for a competition fee paid now: owner override > platform setting (Phase 9; same math and basis as bookings). */
   async quoteForOwner(ownerId: Types.ObjectId, amount: number) {
     const [ownerO, s] = await Promise.all([this.overrides.findOne({ scope: 'owner', targetId: ownerId }).lean(), this.settings.get()]);
-    const commissionPercent = resolveCommissionPercent({ owner: ownerO?.percent, platform: s.spaces.commissionPercent });
+    const commissionPercent = resolveCommissionPercent({
+      owner: ownerO?.percent,
+      platform: s.revenue.competitionCoachPercent === null ? s.spaces.commissionPercent : 100 - s.revenue.competitionCoachPercent,
+    });
+    // With an explicit rule the platform takes the ceiling, so the organizer gets exactly the floored percent of gross.
+    if (!ownerO && s.revenue.competitionCoachPercent !== null) {
+      const { coachAmount, platformAmount } = splitGross(amount, s.revenue.competitionCoachPercent);
+      return { commissionPercent, commissionAmount: platformAmount, ownerEarning: coachAmount };
+    }
     const { commissionAmount, ownerEarning } = computeCommission({ finalPayable: amount, originalPrice: amount, percent: commissionPercent, basis: s.spaces.commissionBasis });
     return { commissionPercent, commissionAmount, ownerEarning };
   }

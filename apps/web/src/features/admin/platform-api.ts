@@ -113,6 +113,7 @@ export interface PlatformSettings {
   sellerCommissionPercent: number;
   /** Coach revenue share per purchase kind. */
   coachShare: Record<CoachShareKind, CoachShareRule>;
+  revenue: import('@seko/shared').RevenueSettings;
   updatedAt?: string;
 }
 

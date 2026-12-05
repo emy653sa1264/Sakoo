@@ -40,6 +40,7 @@ export const WalletEntryKind = {
   TuitionPayment: 'tuition_payment',
   TuitionIncome: 'tuition_income',
   ClubFee: 'club_fee',
+  ChallengeFee: 'challenge_fee',
   ShopOrder: 'shop_order',
   ShopRefund: 'shop_refund',
   /** A seller's share of a delivered order part (subtotal minus the platform commission). */
@@ -75,6 +76,7 @@ export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
   tuition_payment: 'پرداخت شهریه',
   tuition_income: 'دریافت شهریه',
   club_fee: 'هزینه عضویت کلوب',
+  challenge_fee: 'هزینه ثبت‌نام چالش',
   shop_order: 'خرید از فروشگاه',
   shop_refund: 'بازگشت وجه سفارش',
   shop_sale: 'فروش در فروشگاه',

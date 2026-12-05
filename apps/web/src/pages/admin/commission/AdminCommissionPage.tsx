@@ -9,6 +9,7 @@ import {
   BASIS_LABEL, clearCommissionOverride, earningKeys, fetchCommission, fetchCommissionHistory, fetchEarningsOverview, setCommission, setCommissionOverride,
 } from '@/features/earnings/api';
 import { faDate, faMoney, faNum, parseFaNumber } from '@/lib/format';
+import { RevenueRules } from './RevenueRules';
 
 const selectClass = 'h-12 w-full rounded-control border border-line bg-white px-3.5 text-[14px] text-ink outline-none focus:border-primary';
 const SCOPE_LABEL: Record<CommissionOverrideScope, string> = { space: 'فضا', owner: 'باشگاه / مربی' };
@@ -73,6 +74,7 @@ export default function AdminCommissionPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-[26px] font-extrabold text-ink">کارمزد و درآمد</h1>
+      <RevenueRules />
       {settings.isLoading ? (
         <Skeleton className="h-48 rounded-card" />
       ) : settings.isError ? (

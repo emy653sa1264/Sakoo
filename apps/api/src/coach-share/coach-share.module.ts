@@ -2,7 +2,7 @@ import { Injectable, Logger, Module } from '@nestjs/common';
 import { InjectConnection, InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { OnEvent } from '@nestjs/event-emitter';
 import { type Connection, type Model, Types } from 'mongoose';
-import { type CoachShareKind, type CoachShareRule, toPersianDigits } from '@seko/shared';
+import { type CoachShareKind, type CoachShareRule, percentOf, splitGross, toPersianDigits } from '@seko/shared';
 import { SettingsService } from '../settings/settings.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { RevenueBeneficiary, RevenueBeneficiarySchema } from './revenue-beneficiary.schema.js';
@@ -20,7 +20,7 @@ const faToman = (n: number) => `${toPersianDigits(n.toLocaleString('en-US')).rep
 /** The share (Toman) a rule yields on `amount`: floor of the percent, or the fixed amount; never more than the purchase. */
 export function shareOf(rule: CoachShareRule, amount: number): number {
   if (!rule.enabled || amount <= 0) return 0;
-  const raw = rule.mode === 'percent' ? Math.floor((amount * rule.value) / 100) : rule.value;
+  const raw = rule.mode === 'percent' ? percentOf(amount, rule.value) : rule.value;
   return Math.min(raw, amount);
 }
 
@@ -135,21 +135,7 @@ export class CoachShareService {
       ...bens.map((x) => ({ key: String(x.b._id), raw: x.raw })),
     ]);
 
-    let paid = 0;
-    if (coachIds.length) {
-      const parts = splitEqually(alloc.coach ?? 0, coachIds.length);
-      for (const [i, coachId] of coachIds.entries()) {
-        const amount = parts[i]!;
-        if (!amount) continue;
-        await this.wallet.credit(coachId, amount, {
-          kind: 'coach_share',
-          description: `سهم مربی از «${p.title}» — مبلغ خرید ${faToman(p.amount)}، سهم شما ${faToman(amount)}`,
-          idempotencyKey: `coach-share:${p.kind}:${p.refId}:${String(coachId)}`,
-          ref: { type: p.refType, id: p.refId },
-        });
-        paid++;
-      }
-    }
+    const paid = await this.creditCoaches(coachIds, alloc.coach ?? 0, p);
     for (const { b } of bens) {
       const amount = alloc[String(b._id)] ?? 0;
       if (!amount) continue;
@@ -166,6 +152,32 @@ export class CoachShareService {
       }
     }
     return paid;
+  }
+
+  /** Credits `total`, split equally, to the given coaches; idempotent per purchase x coach. */
+  private async creditCoaches(coachIds: Types.ObjectId[], total: number, p: Omit<PurchaseInfo, 'kind'> & { kind: string }): Promise<number> {
+    if (!coachIds.length) return 0;
+    let paid = 0;
+    const parts = splitEqually(total, coachIds.length);
+    for (const [i, coachId] of coachIds.entries()) {
+      const amount = parts[i]!;
+      if (!amount) continue;
+      await this.wallet.credit(coachId, amount, {
+        kind: 'coach_share',
+        description: `سهم مربی از «${p.title}» — مبلغ خرید ${faToman(p.amount)}، سهم شما ${faToman(amount)}`,
+        idempotencyKey: `coach-share:${p.kind}:${p.refId}:${String(coachId)}`,
+        ref: { type: p.refType, id: p.refId },
+      });
+      paid++;
+    }
+    return paid;
+  }
+
+  /** A challenge fee: the buyer's coaches share `percent` of the gross. */
+  async onChallengeFee(p: Omit<PurchaseInfo, 'kind'>, percent: number) {
+    const { coachAmount } = splitGross(p.amount, percent);
+    if (!coachAmount) return;
+    await this.safely(`challenge ${p.refId}`, async () => this.creditCoaches(await this.eligibleCoaches(p.payerId), coachAmount, { ...p, kind: 'challenge_fee' }));
   }
 
   private async safely(what: string, fn: () => Promise<unknown>) {

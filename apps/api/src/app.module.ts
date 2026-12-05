@@ -32,6 +32,9 @@ import { OffersModule } from './offers/offers.module.js';
 import { AnalyticsModule } from './analytics/analytics.module.js';
 import { CompetitionsModule } from './competitions/competitions.module.js';
 
+import { ChallengesModule } from './challenges/challenges.module.js';
+import { CoachAdsModule } from './coach-ads/coach-ads.module.js';
+
 @Module({
   imports: [
     MongooseModule.forRootAsync({ useFactory: () => ({ uri: env().MONGO_URI }) }),
@@ -63,6 +66,8 @@ import { CompetitionsModule } from './competitions/competitions.module.js';
     OffersModule,
     AnalyticsModule,
     CompetitionsModule,
+    ChallengesModule,
+    CoachAdsModule,
   ],
   controllers: [HealthController, AdminPingController],
 })

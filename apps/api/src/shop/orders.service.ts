@@ -3,6 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type Connection, type Model, Types, isValidObjectId } from 'mongoose';
 import type { OrderPartStatus, OrderStatus } from '@seko/shared';
+import { percentOf } from '@seko/shared';
 import { Order, OrderDocument, OrderPart, Shipping, partKey } from './shop.schema.js';
 import { ProductsService } from './products.service.js';
 import { WalletService } from '../wallet/wallet.service.js';
@@ -330,7 +331,7 @@ export class OrdersService {
     const part = order.parts.find((p) => sameSeller(p.sellerId, sellerId));
     if (!part || part.settledAt) return;
     const commissionPercent = (await this.settings.get()).sellerCommissionPercent;
-    const payout = Math.floor((part.subtotal * (100 - commissionPercent)) / 100);
+    const payout = percentOf(part.subtotal, 100 - commissionPercent);
     if (payout > 0) {
       await this.wallet.credit(sellerId, payout, {
         kind: 'shop_sale',

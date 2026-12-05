@@ -16,6 +16,7 @@ export const competitionsPublicRoutes: RouteObject[] = [
   {
     element: <RequireAuth />,
     children: [
+      page('/challenges', () => import('@/pages/challenges/ChallengesPage')),
       page('/competitions/my', () => import('@/pages/competitions/MyRegistrationsPage')),
       page('/competitions/refereeing', () => import('@/pages/competitions/RefereePage')),
       page('/competitions/cards', () => import('@/pages/competitions/CardsPage')),

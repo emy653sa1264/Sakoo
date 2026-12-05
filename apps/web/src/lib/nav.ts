@@ -28,6 +28,7 @@ import {
   Star,
   Ticket,
   Trophy,
+  Flame,
   Store,
   TrendingUp,
   User,
@@ -69,6 +70,7 @@ export const ROLE_BASE: Record<Role, string> = {
 
 const wallet = (base: string): NavItem => ({ to: `${base}/wallet`, label: 'کیف پول', icon: Wallet });
 const competitions: NavItem = { to: '/competitions', label: 'مسابقات', icon: Trophy };
+const challenges: NavItem = { to: '/challenges', label: 'چالش‌ها', icon: Flame };
 /** Customer side of the training-space marketplace (every signed-in role except the super admin can book). */
 const findSpaces: NavItem = { to: '/spaces', label: 'رزرو فضای تمرین', icon: Warehouse };
 const myBookings: NavItem = { to: '/bookings', label: 'رزروهای من', icon: CalendarCheck };
@@ -78,6 +80,7 @@ const platform = (base: string, withBookings = true): NavItem[] => [
   findSpaces,
   ...(withBookings ? [myBookings] : []),
   competitions,
+  challenges,
 ];
 
 /** Full navigation per role (desktop sidebar + mobile «بیشتر» sheet). Boards 04 & 06, Jp.txt module lists. */
@@ -123,6 +126,7 @@ export const NAV: Record<Role, NavItem[]> = {
     findSpaces,
     myBookings,
     competitions,
+    challenges,
   ],
   club_manager: [
     { to: '/club', label: 'خانه', icon: Home, end: true },
@@ -184,6 +188,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/bookings', label: 'رزروها', icon: CalendarCheck },
     { to: '/admin/competitions', label: 'مدیریت مسابقات', icon: Trophy },
     { to: '/admin/coupons', label: 'کوپن‌ها', icon: Ticket },
+    { to: '/admin/engagement', label: 'چالش‌ها و تبلیغات', icon: Flame },
     { to: '/admin/commission', label: 'کارمزد و درآمد', icon: HandCoins },
     { to: '/admin/analytics/financial', label: 'تحلیل مالی', icon: TrendingUp },
     { to: '/admin/analytics/marketing', label: 'تحلیل بازاریابی', icon: Megaphone },

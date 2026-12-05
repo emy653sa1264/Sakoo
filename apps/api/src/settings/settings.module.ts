@@ -2,7 +2,7 @@ import { Body, Controller, Get, Global, Injectable, Module, Patch } from '@nestj
 import { InjectConnection, InjectModel, MongooseModule, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { Connection, Model } from 'mongoose';
 import { z } from 'zod';
-import { ApplicantRoles, type ApplicantRole, CoachShareKinds, type CoachShareKind, type CoachShareRule, WALLET_LIMITS, toAsciiDigits, DEFAULT_SPACES_SETTINGS, SpacesSettingsPatch, type SpacesSettings } from '@seko/shared';
+import { ApplicantRoles, type ApplicantRole, CoachShareKinds, type CoachShareKind, type CoachShareRule, WALLET_LIMITS, toAsciiDigits, DEFAULT_SPACES_SETTINGS, SpacesSettingsPatch, type SpacesSettings, DEFAULT_REVENUE_SETTINGS, RevenueSettingsPatch, type RevenueSettings } from '@seko/shared';
 import { Roles } from '../auth/roles.decorator.js';
 import { parse } from '../common/zod.js';
 import { assertPercentRoom } from '../coach-share/revenue-share.rules.js';
@@ -40,6 +40,8 @@ export interface PlatformSettings {
   coachShare: Record<CoachShareKind, CoachShareRule>;
   /** Training-space marketplace rules. */
   spaces: SpacesSettings;
+  /** Revenue split rules (see packages/shared/src/revenue.ts). */
+  revenue: RevenueSettings;
   /** Feature flags. */
   features: { competitions: boolean };
 }
@@ -54,6 +56,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   coachShare: Object.fromEntries(CoachShareKinds.map((k) => [k, { enabled: false, mode: 'percent', value: 10 }])) as Record<CoachShareKind, CoachShareRule>,
   spaces: { ...DEFAULT_SPACES_SETTINGS },
   features: { competitions: false },
+  revenue: { ...DEFAULT_REVENUE_SETTINGS },
 };
 
 const digits = (v: unknown) => (typeof v === 'string' ? toAsciiDigits(v).replace(/[\s-]/g, '') : v);
@@ -95,6 +98,7 @@ export const SettingsPatch = z
       .partial()
       .strict(),
     spaces: SpacesSettingsPatch,
+    revenue: RevenueSettingsPatch,
     features: z.object({ competitions: z.boolean() }).partial().strict(),
   })
   .partial()
@@ -118,6 +122,7 @@ export class SettingsService {
       coachShare: { ...DEFAULT_SETTINGS.coachShare, ...(v.coachShare ?? {}) },
       spaces: { ...DEFAULT_SETTINGS.spaces, ...(v.spaces ?? {}) },
       features: { ...DEFAULT_SETTINGS.features, ...(v.features ?? {}) },
+      revenue: { ...DEFAULT_SETTINGS.revenue, ...(v.revenue ?? {}) },
       ...(doc ? { updatedAt: doc.updatedAt } : {}),
     };
   }
@@ -136,7 +141,7 @@ export class SettingsService {
         for (const [role, open] of Object.entries(v as Record<string, boolean>)) $set[`value.registrationOpen.${role}`] = open;
       } else if (k === 'coachShare') {
         for (const [kind, rule] of Object.entries(v as Record<string, unknown>)) $set[`value.coachShare.${kind}`] = rule;
-      } else if (k === 'spaces' || k === 'features') {
+      } else if (k === 'spaces' || k === 'features' || k === 'revenue') {
         for (const [key, val] of Object.entries(v as Record<string, unknown>)) $set[`value.${k}.${key}`] = val;
       } else $set[`value.${k}`] = v;
     }

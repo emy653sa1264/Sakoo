@@ -12,6 +12,8 @@ export * from './coupon';
 export * from './pricing';
 export * from './offer-input';
 export * from './earnings';
+export * from './revenue';
+export * from './engagement';
 export * from './analytics';
 export * from './competition-engine';
 export * from './competition-bracket';

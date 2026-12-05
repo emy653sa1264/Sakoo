@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { percentOf } from './revenue';
 import type { CommissionBasis } from './spaces';
 
 /** Commission = floor(basis x percent / 100), capped at the final payable; the owner earns the rest (never negative). */
@@ -6,7 +7,7 @@ export function computeCommission(i: { finalPayable: number; originalPrice: numb
   const final = Math.max(0, Math.trunc(i.finalPayable));
   const base = i.basis === 'original_price' ? Math.max(0, Math.trunc(i.originalPrice)) : final;
   const pct = Math.min(100, Math.max(0, i.percent));
-  const commissionAmount = Math.min(final, Math.floor((base * pct) / 100));
+  const commissionAmount = Math.min(final, percentOf(base, pct));
   return { commissionAmount, ownerEarning: final - commissionAmount };
 }
 
