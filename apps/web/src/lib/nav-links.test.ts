@@ -5,7 +5,7 @@ import { ROLE_PAGES } from '@/routes/router';
 
 const roles = Object.keys(ROLE_BASE) as Role[];
 /** Absolute paths mounted outside the role areas (public layout, standalone routes). */
-const TOP_LEVEL = ['/shop', '/challenges', '/competitions', '/spaces', '/bookings'];
+const TOP_LEVEL = ['/shop', '/challenges', '/courses', '/competitions', '/spaces', '/bookings'];
 
 /** Placeholders that predate the marketplace (club-manager and organisation dashboards); new ones must not appear. */
 const LEGACY_PLACEHOLDERS: Partial<Record<Role, string[]>> = {

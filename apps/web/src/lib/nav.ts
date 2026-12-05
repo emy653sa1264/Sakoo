@@ -29,6 +29,9 @@ import {
   Ticket,
   Trophy,
   Flame,
+  GraduationCap,
+  ChartColumn,
+  Image,
   Store,
   TrendingUp,
   User,
@@ -70,6 +73,7 @@ export const ROLE_BASE: Record<Role, string> = {
 
 const wallet = (base: string): NavItem => ({ to: `${base}/wallet`, label: 'کیف پول', icon: Wallet });
 const competitions: NavItem = { to: '/competitions', label: 'مسابقات', icon: Trophy };
+const courses: NavItem = { to: '/courses', label: 'دوره‌های آموزشی', icon: GraduationCap };
 const challenges: NavItem = { to: '/challenges', label: 'چالش‌ها', icon: Flame };
 /** Customer side of the training-space marketplace (every signed-in role except the super admin can book). */
 const findSpaces: NavItem = { to: '/spaces', label: 'رزرو فضای تمرین', icon: Warehouse };
@@ -80,6 +84,7 @@ const platform = (base: string, withBookings = true): NavItem[] => [
   findSpaces,
   ...(withBookings ? [myBookings] : []),
   competitions,
+  courses,
   challenges,
 ];
 
@@ -87,6 +92,8 @@ const platform = (base: string, withBookings = true): NavItem[] => [
 export const NAV: Record<Role, NavItem[]> = {
   coach: [
     { to: '/coach', label: 'خانه', icon: Home, end: true },
+    { to: '/coach/analytics', label: 'داشبورد درآمد', icon: ChartColumn },
+    { to: '/coach/courses', label: 'دوره‌های من', icon: BookOpen },
     { to: '/coach/classes', label: 'کلاس‌ها', icon: CalendarDays },
     { to: '/coach/students', label: 'شاگردان', icon: Users, badgeKey: 'studentRequests' },
     { to: '/coach/attendance', label: 'حضور و غیاب', icon: ClipboardCheck },
@@ -126,6 +133,7 @@ export const NAV: Record<Role, NavItem[]> = {
     findSpaces,
     myBookings,
     competitions,
+    courses,
     challenges,
   ],
   club_manager: [
@@ -188,7 +196,9 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/bookings', label: 'رزروها', icon: CalendarCheck },
     { to: '/admin/competitions', label: 'مدیریت مسابقات', icon: Trophy },
     { to: '/admin/coupons', label: 'کوپن‌ها', icon: Ticket },
-    { to: '/admin/engagement', label: 'چالش‌ها و تبلیغات', icon: Flame },
+    { to: '/admin/courses', label: 'دوره‌ها', icon: GraduationCap },
+    { to: '/admin/challenges', label: 'چالش‌ها', icon: Flame },
+    { to: '/admin/coach-ads', label: 'تبلیغات مربیان', icon: Image },
     { to: '/admin/commission', label: 'کارمزد و درآمد', icon: HandCoins },
     { to: '/admin/analytics/financial', label: 'تحلیل مالی', icon: TrendingUp },
     { to: '/admin/analytics/marketing', label: 'تحلیل بازاریابی', icon: Megaphone },

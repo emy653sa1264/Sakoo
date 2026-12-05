@@ -15,8 +15,12 @@ export interface RevenueSettings {
   competitionCoachPercent: number | null;
   /** The buyer's coaches' share of a challenge fee. */
   challengeCoachPercent: number;
+  /** The teaching coach's share of a platform course. */
+  platformCourseCoachPercent: number;
+  /** The coach's share of their own course. */
+  coachCourseCoachPercent: number;
 }
-export const DEFAULT_REVENUE_SETTINGS: RevenueSettings = { competitionCoachPercent: null, challengeCoachPercent: 0 };
+export const DEFAULT_REVENUE_SETTINGS: RevenueSettings = { competitionCoachPercent: null, challengeCoachPercent: 0, platformCourseCoachPercent: 5, coachCourseCoachPercent: 85 };
 
 const percent = z.number().int('درصد باید عدد صحیح باشد.').min(0, 'درصد نمی‌تواند منفی باشد.').max(100, 'درصد حداکثر ۱۰۰ است.');
-export const RevenueSettingsPatch = z.object({ competitionCoachPercent: percent.nullable(), challengeCoachPercent: percent }).partial().strict();
+export const RevenueSettingsPatch = z.object({ competitionCoachPercent: percent.nullable(), challengeCoachPercent: percent, platformCourseCoachPercent: percent, coachCourseCoachPercent: percent }).partial().strict();

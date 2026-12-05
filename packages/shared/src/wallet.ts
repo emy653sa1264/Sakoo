@@ -41,6 +41,8 @@ export const WalletEntryKind = {
   TuitionIncome: 'tuition_income',
   ClubFee: 'club_fee',
   ChallengeFee: 'challenge_fee',
+  CourseFee: 'course_fee',
+  CourseEarning: 'course_earning',
   ShopOrder: 'shop_order',
   ShopRefund: 'shop_refund',
   /** A seller's share of a delivered order part (subtotal minus the platform commission). */
@@ -77,6 +79,8 @@ export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
   tuition_income: 'دریافت شهریه',
   club_fee: 'هزینه عضویت کلوب',
   challenge_fee: 'هزینه ثبت‌نام چالش',
+  course_fee: 'خرید دوره',
+  course_earning: 'درآمد دوره',
   shop_order: 'خرید از فروشگاه',
   shop_refund: 'بازگشت وجه سفارش',
   shop_sale: 'فروش در فروشگاه',
@@ -103,7 +107,7 @@ export const PaymentStatus = { Pending: 'pending', Paid: 'paid', Failed: 'failed
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
 
 /** What a gateway payment is for; each purpose has one handler on the api. */
-export const PaymentPurpose = { WalletTopup: 'wallet_topup', ShopOrder: 'shop_order', Tuition: 'tuition', ClubFee: 'club_fee', SpaceBooking: 'space_booking', CompetitionRegistration: 'competition_registration' } as const;
+export const PaymentPurpose = { WalletTopup: 'wallet_topup', ShopOrder: 'shop_order', Tuition: 'tuition', ClubFee: 'club_fee', SpaceBooking: 'space_booking', CompetitionRegistration: 'competition_registration', Course: 'course' } as const;
 export type PaymentPurpose = (typeof PaymentPurpose)[keyof typeof PaymentPurpose];
 
 export const OrderStatus = {

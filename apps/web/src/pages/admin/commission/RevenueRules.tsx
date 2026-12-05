@@ -6,14 +6,16 @@ import { Input } from '@/components/ui/input';
 import { fetchSettings, saveSettings } from '@/features/admin/platform-api';
 import { parseFaNumber } from '@/lib/format';
 
-type Rules = { competitionCoachPercent: number | null; challengeCoachPercent: number };
+type Rules = import('@seko/shared').RevenueSettings;
 
 function Form({ rules }: { rules: Rules }) {
   const qc = useQueryClient();
   const [competition, setCompetition] = useState(rules.competitionCoachPercent === null ? '' : String(rules.competitionCoachPercent));
   const [challenge, setChallenge] = useState(String(rules.challengeCoachPercent));
+  const [platformCourse, setPlatformCourse] = useState(String(rules.platformCourseCoachPercent));
+  const [coachCourse, setCoachCourse] = useState(String(rules.coachCourseCoachPercent));
   const save = useMutation({
-    mutationFn: () => saveSettings({ revenue: { competitionCoachPercent: competition.trim() ? parseFaNumber(competition) : null, challengeCoachPercent: parseFaNumber(challenge) } }),
+    mutationFn: () => saveSettings({ revenue: { competitionCoachPercent: competition.trim() ? parseFaNumber(competition) : null, challengeCoachPercent: parseFaNumber(challenge), platformCourseCoachPercent: parseFaNumber(platformCourse), coachCourseCoachPercent: parseFaNumber(coachCourse) } }),
     onSuccess: () => { toast.success('قوانین تقسیم درآمد ذخیره شد.'); return qc.invalidateQueries({ queryKey: ['revenue-rules'] }); },
     onError: (e) => toast.error((e as Error).message),
   });
@@ -28,6 +30,14 @@ function Form({ rules }: { rules: Rules }) {
       <label className="block text-sm font-bold text-ink">
         چالش‌ها
         <Input inputMode="numeric" required value={challenge} onChange={(e) => setChallenge(e.target.value)} />
+      </label>
+      <label className="block text-sm font-bold text-ink">
+        دوره‌های سکو (سهم مربی مدرس)
+        <Input inputMode="numeric" required value={platformCourse} onChange={(e) => setPlatformCourse(e.target.value)} />
+      </label>
+      <label className="block text-sm font-bold text-ink">
+        دوره‌های اختصاصی مربی
+        <Input inputMode="numeric" required value={coachCourse} onChange={(e) => setCoachCourse(e.target.value)} />
       </label>
       <Button type="submit" disabled={save.isPending}>ذخیرهٔ سهم‌ها</Button>
     </form>

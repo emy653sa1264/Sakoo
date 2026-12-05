@@ -1,0 +1,107 @@
+import { Controller, Get, Module, Query } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { type Connection, Types, isValidObjectId } from 'mongoose';
+import { z } from 'zod';
+import { CoachIncomeSources, type CoachAnalyticsDto, type CoachIncomeSource } from '@seko/shared';
+import { Roles } from '../auth/roles.decorator.js';
+import { CurrentUser } from '../auth/current-user.decorator.js';
+import type { UserDocument } from '../users/user.schema.js';
+import { parse } from '../common/zod.js';
+import { JALALI_MONTHS, jalali, jalaliMonthStart, tehranDate, tehranInstant } from '../training/tehran.js';
+
+const Q = z.object({ months: z.enum(['1', '3', '6', '12']).default('6') });
+/** Wallet kinds that are income; top-ups, refunds and adjustments are not. */
+const INCOME = ['tuition_income', 'course_earning', 'coach_share', 'shop_sale', 'space_earning', 'competition_earning', 'revenue_share', 'judge_fee'];
+
+interface Entry {
+  _id: Types.ObjectId;
+  amount: number;
+  kind: string;
+  description: string;
+  createdAt: Date;
+  refType?: string;
+  refId?: string;
+}
+
+function sourceOf(e: Entry): CoachIncomeSource {
+  if (e.kind === 'tuition_income') return 'parents';
+  if (e.kind === 'course_earning') return 'courses';
+  if (e.kind === 'space_earning') return 'spaces';
+  if (e.kind === 'competition_earning' || (e.kind === 'coach_share' && e.refType === 'club_membership')) return 'clubs';
+  if (e.kind === 'shop_sale' || (e.kind === 'coach_share' && e.refType === 'order')) return 'store';
+  return 'other';
+}
+const zero = () => Object.fromEntries(CoachIncomeSources.map((s) => [s, 0])) as Record<CoachIncomeSource, number>;
+
+@Controller('coach/analytics')
+@Roles('coach')
+export class CoachAnalyticsController {
+  constructor(@InjectConnection() private readonly connection: Connection) {}
+
+  private col(name: string) {
+    return this.connection.collection(name);
+  }
+
+  /** The gross of the purchase behind a credit and what the platform kept; null when unknown. */
+  private async split(e: Entry): Promise<{ gross: number | null; platform: number | null }> {
+    const unknown = { gross: null, platform: null };
+    if (e.kind === 'tuition_income') return { gross: e.amount, platform: 0 };
+    const id = e.refId;
+    if (!id || !isValidObjectId(id)) return unknown;
+    const oid = new Types.ObjectId(id);
+    if (e.refType === 'course_enrollment') {
+      const r = await this.col('course_enrollments').findOne({ _id: oid });
+      return r ? { gross: r.price as number, platform: (r.price as number) - e.amount } : unknown;
+    }
+    if (e.kind === 'space_earning') {
+      const r = await this.col('space_earnings').findOne({ bookingId: oid });
+      return r ? { gross: r.gross as number, platform: r.commissionAmount as number } : unknown;
+    }
+    if (e.kind === 'competition_earning') {
+      const r = await this.col('competition_earnings').findOne({ registrationId: oid });
+      return r ? { gross: r.gross as number, platform: r.commissionAmount as number } : unknown;
+    }
+    if (e.refType === 'club_membership') {
+      const r = await this.col('clubmemberships').findOne({ _id: oid });
+      const gross = (r?.payment as { amount?: number } | undefined)?.amount;
+      return gross ? { gross, platform: gross - e.amount } : unknown;
+    }
+    // Store orders mix several sellers and challenge refs are composite: only the coach's amount is certain.
+    return unknown;
+  }
+
+  @Get()
+  async get(@CurrentUser() user: UserDocument, @Query() query: unknown): Promise<CoachAnalyticsDto> {
+    const count = Number(parse(Q, query).months);
+    const today = tehranDate();
+    const starts = Array.from({ length: count }, (_, i) => jalaliMonthStart(today, count - 1 - i));
+    const from = tehranInstant(starts[0]!, '00:00');
+    // shortcut: the whole range is summed in memory; move to an aggregation if one coach reaches many thousands of entries.
+    const entries = (await this.col('wallet_entries')
+      .find({ userId: user._id, amount: { $gt: 0 }, kind: { $in: INCOME }, createdAt: { $gte: from } })
+      .sort({ createdAt: -1 })
+      .toArray()) as unknown as Entry[];
+    const months = starts.map((s) => ({ label: JALALI_MONTHS[jalali(s).m - 1]!, total: 0, bySource: zero() }));
+    const bySource = zero();
+    for (const e of entries) {
+      const day = tehranDate(e.createdAt);
+      const m = months[starts.filter((s) => day >= s).length - 1]!;
+      const src = sourceOf(e);
+      m.bySource[src] += e.amount;
+      m.total += e.amount;
+      bySource[src] += e.amount;
+    }
+    const [activeStudents, newStudents, buyers] = await Promise.all([
+      this.col('coach_links').countDocuments({ coachId: user._id, status: 'active' }),
+      this.col('coach_links').countDocuments({ coachId: user._id, status: 'active', createdAt: { $gte: from } }),
+      this.col('course_enrollments').distinct('userId', { coachId: user._id, paid: true }),
+    ]);
+    const transactions = await Promise.all(
+      entries.slice(0, 50).map(async (e) => ({ id: String(e._id), at: e.createdAt.toISOString(), description: e.description, source: sourceOf(e), coach: e.amount, ...(await this.split(e)) })),
+    );
+    return { total: months.reduce((n, m) => n + m.total, 0), bySource, months, activeStudents, newStudents, courseBuyers: buyers.length, transactions };
+  }
+}
+
+@Module({ controllers: [CoachAnalyticsController] })
+export class CoachAnalyticsModule {}

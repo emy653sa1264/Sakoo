@@ -16,6 +16,7 @@ const PURPOSE: Record<string, string> = {
   shop_order: 'خرید از فروشگاه',
   tuition: 'پرداخت شهریه',
   club_fee: 'هزینهٔ عضویت کلوب',
+  course: 'خرید دوره',
 };
 
 function Result({ tone, icon: Icon, title, text, children }: { tone: 'success' | 'danger' | 'warning' | 'neutral'; icon: typeof CircleCheck; title: string; text: string; children?: ReactNode }) {
@@ -54,6 +55,7 @@ function useNextLinks(p: PaymentDto) {
   if (p.purpose === 'tuition' && roleArea && (home === ROLE_BASE.student || home === ROLE_BASE.parent)) {
     return { to: `${home}/payments`, label: p.status === 'paid' ? 'مشاهدهٔ شهریه‌ها' : 'بازگشت به شهریه‌ها' };
   }
+  if (p.purpose === 'course') return { to: '/courses', label: 'رفتن به دوره‌ها' };
   if (p.purpose === 'club_fee') {
     const slug = p.clubSlug ?? params.get('club');
     if (slug) {
