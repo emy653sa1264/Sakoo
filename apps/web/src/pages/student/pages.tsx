@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 const StudentDashboardPage = lazy(() => import('./StudentDashboardPage'));
 const StudentTrainingPage = lazy(() => import('./StudentTrainingPage'));
 const StudentProgressPage = lazy(() => import('./StudentProgressPage'));
+const LeaguesPage = lazy(() => import('@/pages/leagues/LeaguesPage'));
 const StudentBadgesPage = lazy(() => import('./StudentBadgesPage'));
 const StudentAttendancePage = lazy(() => import('./StudentAttendancePage'));
 const StudentLinkParentPage = lazy(() => import('./StudentLinkParentPage'));
@@ -32,6 +33,7 @@ export const STUDENT_PAGES: Record<string, ReactNode> = {
   training: page(<StudentTrainingPage />),
   progress: page(<StudentProgressPage />),
   badges: page(<StudentBadgesPage />),
+  leagues: page(<LeaguesPage />),
   attendance: page(<StudentAttendancePage />),
   'link-parent': page(<StudentLinkParentPage />),
   profile: page(<StudentProfilePage />),

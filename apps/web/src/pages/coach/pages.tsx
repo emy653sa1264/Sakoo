@@ -15,6 +15,7 @@ const ProgramNewPage = lazy(() => import('./programs/ProgramNewPage'));
 const ProgramDetailPage = lazy(() => import('./programs/ProgramDetailPage'));
 const InvitesPage = lazy(() => import('./invites/InvitesPage'));
 const FinancePage = lazy(() => import('./finance/FinancePage'));
+const CoachLeaguesPage = lazy(() => import('@/pages/leagues/CoachLeaguesPage'));
 const CoachAnalyticsPage = lazy(() => import('./analytics/CoachAnalyticsPage'));
 const CoachCoursesPage = lazy(() => import('@/pages/courses/CourseManager').then((m) => ({ default: m.CoachCoursesPage })));
 const CoachMessagesPage = lazy(() => import('./messages/CoachMessagesPage'));
@@ -33,6 +34,7 @@ const CompetitionManagePage = lazy(() => import('@/pages/competitions/manage/Man
 export const COACH_PAGES: Record<string, ReactNode> = {
   '': <CoachDashboardPage />,
   analytics: <CoachAnalyticsPage />,
+  leagues: <CoachLeaguesPage />,
   courses: <CoachCoursesPage />,
   classes: <ClassesPage />,
   'classes/new': <ClassFormPage />,

@@ -41,6 +41,7 @@ import {
   Wallet,
   Warehouse,
   type LucideIcon,
+  Medal,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -94,6 +95,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/coach', label: 'خانه', icon: Home, end: true },
     { to: '/coach/analytics', label: 'داشبورد درآمد', icon: ChartColumn },
     { to: '/coach/courses', label: 'دوره‌های من', icon: BookOpen },
+    { to: '/coach/leagues', label: 'مأموریت‌های لیگ', icon: Medal },
     { to: '/coach/classes', label: 'کلاس‌ها', icon: CalendarDays },
     { to: '/coach/students', label: 'شاگردان', icon: Users, badgeKey: 'studentRequests' },
     { to: '/coach/attendance', label: 'حضور و غیاب', icon: ClipboardCheck },
@@ -114,6 +116,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/student/training', label: 'تمرین', icon: ClipboardList },
     { to: '/student/progress', label: 'پیشرفت', icon: TrendingUp },
     { to: '/student/badges', label: 'نشان‌ها', icon: Award },
+    { to: '/student/leagues', label: 'لیگ‌ها', icon: Medal },
     { to: '/student/classes', label: 'کلاس‌ها', icon: CalendarDays },
     { to: '/student/coaches', label: 'مربیان من', icon: Users },
     { to: '/student/payments', label: 'پرداخت‌ها', icon: CreditCard },
@@ -197,6 +200,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/competitions', label: 'مدیریت مسابقات', icon: Trophy },
     { to: '/admin/coupons', label: 'کوپن‌ها', icon: Ticket },
     { to: '/admin/courses', label: 'دوره‌ها', icon: GraduationCap },
+    { to: '/admin/leagues', label: 'لیگ‌ها', icon: Medal },
     { to: '/admin/challenges', label: 'چالش‌ها', icon: Flame },
     { to: '/admin/coach-ads', label: 'تبلیغات مربیان', icon: Image },
     { to: '/admin/commission', label: 'کارمزد و درآمد', icon: HandCoins },

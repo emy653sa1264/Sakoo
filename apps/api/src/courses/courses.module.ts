@@ -53,6 +53,8 @@ export class CourseEnrollment {
   @Prop({ type: Types.ObjectId }) paymentId?: Types.ObjectId;
   @Prop() paidAt?: Date;
   @Prop({ type: [String], default: [] }) done: string[];
+  /** When each lesson was first finished (leagues count lessons by date). */
+  @Prop({ type: [Date], default: [] }) doneAt: Date[];
 }
 type EnrollmentDocument = HydratedDocument<CourseEnrollment>;
 const CourseEnrollmentSchema = SchemaFactory.createForClass(CourseEnrollment);
@@ -261,8 +263,9 @@ export class CoursesService implements OnModuleInit {
   async complete(user: UserDocument, id: string, lessonId: string) {
     const c = await this.find(id);
     if (!c.lessons.some((l) => String(l._id) === lessonId)) throw notFound();
-    const r = await this.enrollments.updateOne({ courseId: c._id, userId: user._id, paid: true }, { $addToSet: { done: lessonId } });
-    if (!r.matchedCount) throw new AppException('NOT_ENROLLED', 'ابتدا دوره را بخرید.', 409);
+    const mine = { courseId: c._id, userId: user._id, paid: true };
+    await this.enrollments.updateOne({ ...mine, done: { $ne: lessonId } }, { $push: { done: lessonId, doneAt: new Date() } });
+    if (!(await this.enrollments.exists(mine))) throw new AppException('NOT_ENROLLED', 'ابتدا دوره را بخرید.', 409);
     return this.dto(c, user);
   }
 
