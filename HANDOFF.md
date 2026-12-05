@@ -1,6 +1,32 @@
 # SEKO — handoff
 
-State of the project for whoever picks it up next. Last updated 2026-11-17.
+State of the project for whoever picks it up next. Last updated 2026-12-05.
+
+## Resume here (last session, 2026-12-05)
+
+**Last request:** "update HANDOFF.md so that when I come back you remember the last prompt and what you have done."
+
+**What was asked, in order, and done** (all pushed to `main`, latest feature commit `9536049`):
+
+| Request | Done | Commit |
+|---|---|---|
+| Admin revenue splits, challenges, coach ad box, courses (5% to teaching coach), coach income dashboard | Yes | `b98427c` |
+| New users need to see a process and progress bar | Getting-started checklist, progress bars, next-step buttons | `1df0f88` |
+| Coach gets 100% of tuition, admin can change the cut | Yes | `4327bb2` |
+| Coach earns from store sales only through their link; each store has its own contract cut | Yes | `dbf011f` |
+| Build leagues | Yes (admin creates them) | `602973a` |
+| Judges get 30% of each club fee (coach 10, platform 60), editable | Yes | `01e1ce8` |
+| "Recent update is messy and confusing for new users, use expert design" | Grouped menus, one money-split table, current-stage league view, coach «ابزارهای رشد» card | `9536049` |
+
+**Last test results:** web 611/611 and type check (after `9536049`); API 714, shared 118 and full build (at `01e1ce8`).
+
+**Waiting on the owner / next steps:**
+- On any database with older saved settings, set the coach's club share to 10 in «کارمزد و درآمد» (the demo shows 0).
+- Check the menu, money table and coach home on a real phone (only the league page was viewed at mobile width).
+- Offered, not requested: coaches creating their own leagues.
+- Not deployed: no server yet (see «Before going live»).
+
+**Local demo:** start the Docker Mongo / Redis containers; API `node dist/main.js` in `apps/api` with `MONGO_URI=mongodb://localhost:27017/seko_demo REDIS_URL=redis://localhost:6379/8 PORT=3077 WEB_ORIGIN=http://localhost:5301`; web vite on port 5301.
 
 ## Where things are
 
@@ -165,7 +191,6 @@ merge: API 388 e2e tests, web 463, shared 32; web build within the 500 kB per-ch
 - **Courses** (`/courses`, `/coach/courses`, `/admin/courses`): lessons with text / video (100 MB); coach courses need approval, admin courses publish at once and name a teaching coach; wallet or gateway; videos are downloaded whole before playing.
 - **Coach income dashboard** (`/coach/analytics`): by source and Jalali month, per-transaction coach / platform split where the purchase is known (not for store orders or challenge shares).
 - **Onboarding:** «شروع کار» checklist on coach, student, parent, club and seller homes (`GET /onboarding/:role`, derived from data); progress bars on courses and challenges; stage bars on course approval and bookings.
-- **Open decisions:** who gets the store 10%.
 - **Store links:** a coach is paid on a store order only when their own student (or a student's parent) bought through the coach's link (`?ref=<code>`, kept 7 days; the link must also be over 7 days old, as before). Rule «سهم مربی از خرید» (default 10% of the full price, never above what SEKO keeps). This also fixed: orders with seller parts never paid any coach / beneficiary share.
 - **Store contracts:** admin «فروشگاه‌ها» records each store's commission %, contract number, date and signed copy; the rate is fixed on each order when paid. Contracts are recorded, not signed in the platform.
 - **Tuition cut:** coach keeps 100% by default; admin sets the coach percent in «کارمزد و درآمد» (`revenue.tuitionCoachPercent`). Fixed per payment, new payments only.
