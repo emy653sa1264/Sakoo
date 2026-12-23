@@ -13,7 +13,7 @@ State of the project for whoever picks it up next. Last updated 2026-12-23.
 - Member menu and bottom tabs on competitions, courses, game and challenges (`layouts/MemberShell`); referee page in the menus; no sideways scrolling at 200% text on the pages checked; unused platform fee removed.
 - Rulings: last section of `docs/superpowers/decisions-phase5.md`.
 
-**Test results (2026-12-23):** API 742/743; the one failure was an outdated expectation in `identity.e2e-spec.ts`, since corrected but not rerun. Web: first half 305/305; the second half of the final run was stopped because the machine ran low on memory. Shared 134/134, type checks and web build clean.
+**Test results (2026-12-23):** all pass. API 743 tests (one outdated expectation in `identity.e2e-spec.ts` was corrected and its group rerun, 66/66). Web: all 117 test files, run in parts because the machine is short of memory. Shared 134/134, type checks and web build clean.
 
 **Known limits:** the first birth date is self-declared; accounts made before this are asked for it at their first payment. Real Zibal payments and Kavenegar SMS have never been called live.
 
