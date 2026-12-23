@@ -30,6 +30,8 @@ import {
   Trophy,
   Flame,
   GraduationCap,
+  Gamepad2,
+  HeartHandshake,
   ChartColumn,
   Image,
   Store,
@@ -76,6 +78,7 @@ const wallet = (base: string): NavItem => ({ to: `${base}/wallet`, label: 'کی�
 const competitions: NavItem = { to: '/competitions', label: 'مسابقات', icon: Trophy };
 const courses: NavItem = { to: '/courses', label: 'دوره‌های آموزشی', icon: GraduationCap };
 const challenges: NavItem = { to: '/challenges', label: 'چالش‌ها', icon: Flame };
+const game: NavItem = { to: '/game', label: 'بازی و امتیاز', icon: Gamepad2 };
 /** Customer side of the training-space marketplace (every signed-in role except the super admin can book). */
 const findSpaces: NavItem = { to: '/spaces', label: 'رزرو فضای تمرین', icon: Warehouse };
 const myBookings: NavItem = { to: '/bookings', label: 'رزروهای من', icon: CalendarCheck };
@@ -107,12 +110,14 @@ export const NAV: Record<Role, NavItem[]> = {
     competitions,
     courses,
     challenges,
+    game,
   ],
   student: [
     { to: '/student', label: 'خانه', icon: Home, end: true },
     { to: '/student/training', label: 'تمرین', icon: ClipboardList, section: 'تمرین من' },
     { to: '/student/progress', label: 'پیشرفت', icon: TrendingUp },
     { to: '/student/badges', label: 'نشان‌ها', icon: Award },
+    game,
     { to: '/student/leagues', label: 'لیگ‌ها', icon: Medal },
     { to: '/student/classes', label: 'کلاس‌ها', icon: CalendarDays },
     { to: '/student/coaches', label: 'مربیان من', icon: Users },
@@ -129,6 +134,7 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   parent: [
     { to: '/parent', label: 'خانه', icon: Home, end: true },
+    { to: '/parent/services', label: 'بخش والدین', icon: HeartHandshake },
     { to: '/parent/progress', label: 'پیشرفت', icon: TrendingUp },
     { to: '/parent/payments', label: 'پرداخت', icon: CreditCard },
     { to: '/parent/messages', label: 'پیام‌ها', icon: MessageSquare, badgeKey: 'unreadMessages' },
@@ -140,6 +146,7 @@ export const NAV: Record<Role, NavItem[]> = {
     competitions,
     courses,
     challenges,
+    game,
   ],
   club_manager: [
     { to: '/club', label: 'خانه', icon: Home, end: true },
@@ -166,6 +173,7 @@ export const NAV: Record<Role, NavItem[]> = {
     competitions,
     courses,
     challenges,
+    game,
   ],
   legal_entity: [
     { to: '/org', label: 'خانه', icon: Home, end: true },
@@ -184,6 +192,7 @@ export const NAV: Record<Role, NavItem[]> = {
     findSpaces,
     myBookings,
     competitions,
+    game,
   ],
   seller: [
     { to: '/seller', label: 'خانه', icon: Home, end: true },
@@ -196,6 +205,7 @@ export const NAV: Record<Role, NavItem[]> = {
     findSpaces,
     myBookings,
     competitions,
+    game,
   ],
   super_admin: [
     { to: '/admin', label: 'نمای کلی', icon: BarChart3, end: true },
@@ -206,6 +216,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/courses', label: 'دوره‌ها', icon: GraduationCap, section: 'محتوا و رشد' },
     { to: '/admin/leagues', label: 'لیگ‌ها', icon: Medal },
     { to: '/admin/challenges', label: 'چالش‌ها', icon: Flame },
+    { to: '/admin/game', label: 'بازی و امتیاز', icon: Gamepad2 },
     { to: '/admin/competitions', label: 'مدیریت مسابقات', icon: Trophy },
     competitions,
     { to: '/admin/coupons', label: 'کوپن‌ها', icon: Ticket },

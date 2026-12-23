@@ -6,6 +6,9 @@ import type { CompetitionFinanceDto } from '@seko/shared';
 import { Competition, CompetitionEarning, CompetitionRegistration, type CompetitionRegistrationDocument } from './competition.schema.js';
 import { isDup } from './competitions.helpers.js';
 import { EarningsService } from '../earnings/earnings.service.js';
+import { User } from '../users/user.schema.js';
+import { RevenueService } from '../revenue/revenue.module.js';
+import { CoachShareService } from '../coach-share/coach-share.module.js';
 import { WalletService } from '../wallet/wallet.service.js';
 
 /**
@@ -22,10 +25,18 @@ export class CompetitionEarningsService {
     @InjectModel(Competition.name) private readonly competitions: Model<Competition>,
     private readonly earnings: EarningsService,
     private readonly wallet: WalletService,
+    @InjectModel(User.name) private readonly users: Model<User>,
+    private readonly revenue: RevenueService,
+    private readonly shares: CoachShareService,
   ) {}
 
-  quote(ownerId: Types.ObjectId, amount: number) {
-    return this.earnings.quoteForOwner(ownerId, amount);
+  /** A club or coach earns the fee minus the commission; the platform's own competitions pay the athlete's coaches a share. */
+  async quote(ownerId: Types.ObjectId, amount: number) {
+    if (!(await this.users.exists({ _id: ownerId, roles: { $elemMatch: { role: 'super_admin', status: 'approved' } } }))) {
+      return { ...(await this.earnings.quoteForOwner(ownerId, amount)), toCoaches: false };
+    }
+    const { coach, platform } = await this.revenue.split('competition', amount);
+    return { commissionPercent: amount ? Math.round((platform / amount) * 100) : 100, commissionAmount: platform, ownerEarning: coach, toCoaches: true };
   }
 
   /** Writes the ledger row from the amounts stored on the paid registration. Idempotent (unique registrationId). */
@@ -45,6 +56,7 @@ export class CompetitionEarningsService {
             commissionPercent: reg.commissionPercent,
             commissionAmount: reg.commissionAmount,
             ownerAmount: reg.ownerEarning,
+            toCoaches: !!reg.toCoaches,
             status: 'pending',
             paidAt: reg.paidAt ?? new Date(),
             settleAfter: comp.endsAt,
@@ -67,10 +79,14 @@ export class CompetitionEarningsService {
 
   /** Paid registrations missing a ledger row (crash between payment and insert). */
   async recordMissing(limit = 200): Promise<number> {
-    const paid = await this.regs.find({ paymentStatus: 'paid', commissionAmount: { $exists: true } }).sort({ paidAt: 1 }).limit(2000).exec();
-    if (!paid.length) return 0;
-    const have = new Set((await this.rows.find({ registrationId: { $in: paid.map((p) => p._id) } }).select({ registrationId: 1 }).lean()).map((r) => String(r.registrationId)));
-    const missing = paid.filter((p) => !have.has(String(p._id))).slice(0, limit);
+    const ids = await this.regs.aggregate<{ _id: Types.ObjectId }>([
+      { $match: { paymentStatus: 'paid', commissionAmount: { $exists: true } } },
+      { $lookup: { from: this.rows.collection.name, localField: '_id', foreignField: 'registrationId', as: 'row' } },
+      { $match: { row: { $size: 0 } } },
+      { $limit: limit },
+      { $project: { _id: 1 } },
+    ]);
+    const missing = ids.length ? await this.regs.find({ _id: { $in: ids.map((r) => r._id) } }).exec() : [];
     for (const m of missing) {
       const c = await this.competitions.findById(m.competitionId).lean();
       if (c) await this.record(m, c);
@@ -80,12 +96,13 @@ export class CompetitionEarningsService {
 
   /** Credits organizers for finished competitions (pending rows past `settleAfter`, competition not cancelled). Credit first, then flag. */
   async settleDue(now: Date): Promise<number> {
-    const due = await this.rows.find({ status: 'pending', settleAfter: { $lte: now } }).limit(500).exec();
+    // Only finished competitions pay out: a finished one can no longer be cancelled/refunded, so no double payout.
+    // Filtered in the query, so unfinished competitions never fill the batch and hold back the rest.
+    const waiting = await this.rows.distinct('competitionId', { status: 'pending', settleAfter: { $lte: now } });
+    const finished = (await this.competitions.find({ _id: { $in: waiting }, status: CompetitionStatus.Finished }).select({ _id: 1 }).lean()).map((c) => c._id);
+    const due = finished.length ? await this.rows.find({ status: 'pending', settleAfter: { $lte: now }, competitionId: { $in: finished } }).limit(500).exec() : [];
     let n = 0;
     for (const e of due) {
-      // Only finished competitions pay out: a finished one can no longer be cancelled/refunded, so no double payout.
-      const comp = await this.competitions.findById(e.competitionId).select({ status: 1 }).lean();
-      if (!comp || comp.status !== CompetitionStatus.Finished) continue;
       const reg = await this.regs.findById(e.registrationId).lean();
       if (!reg) continue;
       if (reg.paymentStatus === 'refunded') {
@@ -93,14 +110,18 @@ export class CompetitionEarningsService {
         continue;
       }
       if (reg.paymentStatus !== 'paid') continue;
-      if (e.ownerAmount > 0) {
+      const ref = { type: 'competition_registration', id: String(e.registrationId) };
+      if (e.toCoaches) {
+        await this.shares.payFee('competition', { payerId: reg.athleteId, refId: ref.id, refType: ref.type, title: `مسابقه ${e.title}`, amount: e.gross }, e.ownerAmount);
+      } else if (e.ownerAmount > 0) {
         await this.wallet.credit(e.ownerId, e.ownerAmount, {
           kind: WalletEntryKind.CompetitionEarning,
           description: `درآمد ثبت‌نام مسابقه «${e.title}»`,
           idempotencyKey: `competition-earning:${e.registrationId}:settle`,
-          ref: { type: 'competition_registration', id: String(e.registrationId) },
+          ref,
         });
       }
+      if (!e.toCoaches) await this.revenue.record({ service: 'competition', ref, gross: e.gross, others: e.ownerAmount });
       const done = await this.rows.updateOne({ _id: e._id, status: 'pending' }, { $set: { status: 'settled', settledAt: now } });
       if (done.modifiedCount) n++;
     }

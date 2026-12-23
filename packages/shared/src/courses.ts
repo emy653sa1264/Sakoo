@@ -4,6 +4,9 @@ import { normalizeMobile } from './normalize';
 export const CourseStatusLabels = { pending: 'در انتظار تأیید', published: 'منتشرشده', rejected: 'رد شده', hidden: 'پنهان' } as const;
 export type CourseStatus = keyof typeof CourseStatusLabels;
 export type CourseType = 'platform' | 'coach';
+/** `parents`: sold in the parents section only. */
+export const CourseAudiences = ['all', 'parents'] as const;
+export type CourseAudience = (typeof CourseAudiences)[number];
 
 export const LessonInput = z
   .object({
@@ -21,6 +24,7 @@ export const CourseInput = z
     description: z.string().trim().max(2000).default(''),
     price: z.number().int('قیمت باید عدد صحیح باشد.').min(0).max(50_000_000),
     lessons: z.array(LessonInput).min(1, 'حداقل یک درس اضافه کنید.').max(100),
+    audience: z.enum(CourseAudiences).default('all'),
     /** Admin (platform) courses only: the teaching coach. */
     teacherMobile: z.string().optional().transform((v) => (v ? (normalizeMobile(v) ?? 'invalid') : undefined)),
   })
@@ -41,6 +45,7 @@ export interface LessonDto {
 export interface CourseDto {
   id: string;
   type: CourseType;
+  audience: CourseAudience;
   title: string;
   description: string;
   price: number;
@@ -54,10 +59,11 @@ export interface CourseDto {
   lessons: LessonDto[];
 }
 
-export const CoachIncomeSources = ['parents', 'courses', 'clubs', 'store', 'spaces', 'other'] as const;
+export const CoachIncomeSources = ['parents', 'tuition', 'courses', 'clubs', 'store', 'spaces', 'other'] as const;
 export type CoachIncomeSource = (typeof CoachIncomeSources)[number];
 export const CoachIncomeSourceLabels: Record<CoachIncomeSource, string> = {
-  parents: 'والدین و شهریه',
+  parents: 'بخش والدین',
+  tuition: 'شهریه',
   courses: 'دوره‌ها',
   clubs: 'کلوب و مسابقات',
   store: 'فروشگاه',

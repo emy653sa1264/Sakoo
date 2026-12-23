@@ -308,31 +308,25 @@ export class BookingsService {
   ): Promise<BookingDocument | null> {
     const set: Record<string, unknown> = { status: to, cancelledAt: now };
     if (reason) set[to === 'rejected' ? 'rejectionReason' : 'cancelReason'] = reason;
-    const moved = await this.bookings.findOneAndUpdate(filter, { $set: set, $unset: { holdExpiresAt: '' } }, { returnDocument: 'after' });
-    if (!moved) return null;
+    let moved: BookingDocument | null = null;
+    while (!moved) {
+      const cur = await this.bookings.findOne(filter).exec();
+      if (!cur) return null;
+      // What is owed is stored with the status change, so a crash before the credit is finished by `repairRefunds`.
+      const owed = cur.paymentStatus === 'paid' ? { refundAmount: Math.min(refund(cur), cur.price.finalPayable) } : {};
+      // A payment landing in between changes `paymentStatus`: read again.
+      moved = await this.bookings.findOneAndUpdate(
+        { $and: [filter, { _id: cur._id, paymentStatus: cur.paymentStatus }] },
+        { $set: { ...set, ...owed }, $unset: { holdExpiresAt: '' } },
+        { returnDocument: 'after' },
+      );
+    }
     await this.slots.release(moved._id);
     if (moved.offerId && moved.paymentStatus !== 'paid') await this.pricing.restoreOffer(moved.offerId, now);
     // The coupon use is given back only when the booking never got paid; after payment it stays used (also on refund).
     if (moved.couponId && moved.paymentStatus !== 'paid') await this.coupons.release(moved.id);
 
-    let result = moved;
-    if (moved.paymentStatus === 'paid') {
-      const amount = Math.min(refund(moved), moved.price.finalPayable);
-      if (amount > 0) {
-        await this.wallet.credit(moved.customerId, amount, {
-          kind: WalletEntryKind.SpaceRefund,
-          description: `بازگشت وجه رزرو «${moved.spaceName}»`,
-          idempotencyKey: `booking:${moved.id}:refund`,
-          ref: { type: 'booking', id: moved.id },
-        });
-      }
-      result = (await this.bookings.findOneAndUpdate(
-        { _id: moved._id },
-        { $set: { refundAmount: amount, ...(amount > 0 ? { paymentStatus: 'refunded' } : {}) } },
-        { returnDocument: 'after' },
-      ))!;
-      if (amount > 0) await this.earnings.voidForBooking(moved._id);
-    }
+    const result = (moved.refundAmount ?? 0) > 0 ? await this.payRefund(moved) : moved;
 
     const when = `${moved.date} ساعت ${moved.start}`;
     if (actor.role === 'customer') {
@@ -352,6 +346,29 @@ export class BookingsService {
       });
     }
     return result;
+  }
+
+  /** Credits what a cancelled booking owes, then marks it refunded. Safe to repeat. */
+  private async payRefund(b: BookingDocument): Promise<BookingDocument> {
+    await this.wallet.credit(b.customerId, b.refundAmount!, {
+      kind: WalletEntryKind.SpaceRefund,
+      description: `بازگشت وجه رزرو «${b.spaceName}»`,
+      idempotencyKey: `booking:${b.id}:refund`,
+      ref: { type: 'booking', id: b.id },
+    });
+    const done = (await this.bookings.findOneAndUpdate({ _id: b._id }, { $set: { paymentStatus: 'refunded' } }, { returnDocument: 'after' }))!;
+    await this.earnings.voidForBooking(b._id);
+    return done;
+  }
+
+  /** Finishes refunds a crash interrupted. Returns how many. */
+  async repairRefunds(): Promise<number> {
+    const due = await this.bookings.find({ status: { $in: ['cancelled', 'rejected'] }, paymentStatus: 'paid', refundAmount: { $gt: 0 } }).limit(500).exec();
+    for (const b of due) {
+      await this.slots.release(b._id);
+      await this.payRefund(b);
+    }
+    return due.length;
   }
 
   // ── reads ──────────────────────────────────────────────────────────────

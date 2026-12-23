@@ -8,6 +8,7 @@ import { Space } from '../spaces/space.schema.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { SettingsService } from '../settings/settings.module.js';
 import { addDays, tehranInstant } from '../training/tehran.js';
+import { RevenueService } from '../revenue/revenue.module.js';
 import { CommissionOverride, SpaceEarning } from './earnings.schema.js';
 
 const isDup = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: number }).code === 11000;
@@ -33,6 +34,7 @@ export class EarningsService {
     @InjectModel(Space.name) private readonly spaces: Model<Space>,
     private readonly wallet: WalletService,
     private readonly settings: SettingsService,
+    private readonly revenue: RevenueService,
   ) {}
 
   /** The commission for a booking being paid now: space override > owner override > platform setting. */
@@ -120,10 +122,13 @@ export class EarningsService {
 
   /** Paid bookings that have no ledger row yet (a crash between payment and the insert). */
   async recordMissing(limit = 200): Promise<number> {
-    const paid = await this.bookings.find({ paymentStatus: 'paid' }).sort({ paidAt: 1 }).select({ _id: 1 }).lean();
-    if (!paid.length) return 0;
-    const have = new Set((await this.earnings.find({ bookingId: { $in: paid.map((b) => b._id) } }).select({ bookingId: 1 }).lean()).map((e) => String(e.bookingId)));
-    const missing = paid.filter((b) => !have.has(String(b._id))).slice(0, limit);
+    const missing = await this.bookings.aggregate<{ _id: Types.ObjectId }>([
+      { $match: { paymentStatus: 'paid' } },
+      { $lookup: { from: this.earnings.collection.name, localField: '_id', foreignField: 'bookingId', as: 'row' } },
+      { $match: { row: { $size: 0 } } },
+      { $limit: limit },
+      { $project: { _id: 1 } },
+    ]);
     for (const m of missing) {
       const b = await this.bookings.findById(m._id);
       if (b && b.paymentStatus === 'paid') await this.record(b);
@@ -137,7 +142,15 @@ export class EarningsService {
    * the row, so a crash or a parallel run can never pay twice. Returns how many rows were settled.
    */
   async settleDue(now: Date): Promise<number> {
-    const due = await this.earnings.find({ status: 'pending', sessionEndsAt: { $lte: now } }).limit(500).exec();
+    // Ineligible bookings are left out by the query, so they never fill the batch and hold back the rest.
+    const ready = await this.earnings.aggregate<{ _id: Types.ObjectId }>([
+      { $match: { status: 'pending', sessionEndsAt: { $lte: now } } },
+      { $lookup: { from: this.bookings.collection.name, localField: 'bookingId', foreignField: '_id', as: 'b' } },
+      { $match: { $or: [{ 'b.paymentStatus': 'refunded' }, { 'b.paymentStatus': 'paid', 'b.status': { $in: ['completed', 'cancelled'] } }] } },
+      { $limit: 500 },
+      { $project: { _id: 1 } },
+    ]);
+    const due = ready.length ? await this.earnings.find({ _id: { $in: ready.map((r) => r._id) } }).exec() : [];
     let n = 0;
     for (const e of due) {
       const b = await this.bookings.findById(e.bookingId).lean();
@@ -158,6 +171,7 @@ export class EarningsService {
       }
       const done = await this.earnings.updateOne({ _id: e._id, status: 'pending' }, { $set: { status: 'settled', settledAt: now } });
       if (done.modifiedCount) n++;
+      await this.revenue.record({ service: 'space', ref: { type: 'booking', id: String(e.bookingId) }, gross: e.gross, others: e.ownerAmount });
     }
     return n;
   }

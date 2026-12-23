@@ -2,17 +2,23 @@ import { Body, Controller, Get, HttpCode, Injectable, Module, Param, Patch, Post
 import { InjectConnection, InjectModel, MongooseModule, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { type Connection, type HydratedDocument, type Model, Types, isValidObjectId } from 'mongoose';
 import { z } from 'zod';
-import { LeagueApproval, LeagueInput, POINTS_PER_STAGE, leagueProgress, type LeagueDto, type LeaguePendingDto, type LeagueStage } from '@seko/shared';
+import { LeagueApproval, LeagueInput, POINTS_PER_STAGE, leagueProgress, type LeagueDto, type LeaguePendingDto, type LeagueStage, type LeagueStageProgress } from '@seko/shared';
 import { Roles } from '../auth/roles.decorator.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 import { AppException } from '../common/errors.js';
+import { groupBy } from '../common/group-by.js';
 import { tehranDate } from '../training/tehran.js';
+import { WalletModule } from '../wallet/wallet.module.js';
+import { WalletService } from '../wallet/wallet.service.js';
+import { CoachShareModule, CoachShareService } from '../coach-share/coach-share.module.js';
 
 @Schema({ collection: 'leagues', timestamps: true })
 export class League {
   @Prop({ required: true }) title: string;
+  /** Entry fee, Toman; 0 = free. */
+  @Prop({ required: true, default: 0 }) fee: number;
   @Prop({ required: true }) startsAt: Date;
   @Prop({ required: true }) endsAt: Date;
   @Prop({ type: [Object], required: true }) stages: LeagueStage[];
@@ -26,7 +32,7 @@ export class LeagueEntry {
   @Prop({ type: Types.ObjectId, required: true }) leagueId: Types.ObjectId;
   @Prop({ type: Types.ObjectId, required: true, index: true }) userId: Types.ObjectId;
   @Prop({ required: true }) joinedAt: Date;
-  /** Coach missions approved, as `stage:mission`. */
+  /** Coach and parent missions approved, as `stage:mission`. */
   @Prop({ type: [String], default: [] }) approved: string[];
 }
 const LeagueEntrySchema = SchemaFactory.createForClass(LeagueEntry);
@@ -43,6 +49,8 @@ export class LeaguesService {
     @InjectModel(League.name) private readonly leagues: Model<League>,
     @InjectModel(LeagueEntry.name) private readonly entries: Model<LeagueEntry>,
     @InjectConnection() private readonly connection: Connection,
+    private readonly wallet: WalletService,
+    private readonly shares: CoachShareService,
   ) {}
 
   private col(name: string) {
@@ -55,24 +63,45 @@ export class LeaguesService {
     return l;
   }
 
-  /** The player's activity between joining and the end of the league, read from the real records. */
-  private async progress(l: League, e: LeagueEntry) {
-    const from = tehranDate(e.joinedAt);
+  /** Each player's activity between joining and the end of the league, read from the real records; one query per source. */
+  private async progress(l: League, players: EntryDocument[]): Promise<Map<string, LeagueStageProgress[]>> {
+    if (!players.length) return new Map();
+    const ids = players.map((e) => e.userId);
     const to = tehranDate(l.endsAt);
-    const [attendance, challenges, courses] = await Promise.all([
-      this.col('class_sessions').countDocuments({ date: { $gte: from, $lte: to }, recordedAt: { $exists: true }, attendance: { $elemMatch: { studentId: e.userId, status: { $in: ['present', 'late'] } } } }),
-      this.col('challenge_entries').find({ userId: e.userId, paid: true }).toArray(),
-      this.col('course_enrollments').find({ userId: e.userId, paid: true }).toArray(),
+    const first = players.map((e) => tehranDate(e.joinedAt)).sort()[0]!;
+    const [sessions, challenges, courses] = await Promise.all([
+      this.col('class_sessions').find({ date: { $gte: first, $lte: to }, recordedAt: { $exists: true }, 'attendance.studentId': { $in: ids } }, { projection: { date: 1, attendance: 1 } }).toArray(),
+      this.col('challenge_entries').find({ userId: { $in: ids }, paid: true }, { projection: { userId: 1, days: 1 } }).toArray(),
+      this.col('course_enrollments').find({ userId: { $in: ids }, paid: true }, { projection: { userId: 1, doneAt: 1 } }).toArray(),
     ]);
-    const checkin = challenges.flatMap((c) => c.days as string[]).filter((d) => d >= from && d <= to).length;
-    const lesson = courses.flatMap((c) => (c.doneAt ?? []) as Date[]).filter((d) => d >= e.joinedAt && d <= l.endsAt).length;
-    return leagueProgress(l.stages, { attendance, checkin, lesson }, e.approved);
+    const attended = new Map<string, string[]>();
+    for (const s of sessions) {
+      for (const a of s.attendance as { studentId: Types.ObjectId; status: string }[]) {
+        if (a.status !== 'present' && a.status !== 'late') continue;
+        const key = String(a.studentId);
+        attended.set(key, [...(attended.get(key) ?? []), s.date as string]);
+      }
+    }
+    const checkins = groupBy(challenges, (r) => String(r.userId));
+    const lessons = groupBy(courses, (r) => String(r.userId));
+    return new Map(players.map((e) => {
+      const key = String(e.userId);
+      const from = tehranDate(e.joinedAt);
+      const inRange = (d: string) => d >= from && d <= to;
+      const counts = {
+        attendance: (attended.get(key) ?? []).filter(inRange).length,
+        checkin: (checkins.get(key) ?? []).flatMap((c) => (c.days ?? []) as string[]).filter(inRange).length,
+        lesson: (lessons.get(key) ?? []).flatMap((c) => (c.doneAt ?? []) as Date[]).filter((d) => d >= e.joinedAt && d <= l.endsAt).length,
+      };
+      return [e.id as string, leagueProgress(l.stages, counts, e.approved)];
+    }));
   }
 
   async dto(l: LeagueDocument, userId?: Types.ObjectId): Promise<LeagueDto> {
     // shortcut: every player is evaluated on each read; store the stage count on the entry if a league passes a few hundred players.
     const players = await this.entries.find({ leagueId: l._id }).sort({ joinedAt: 1 });
-    const rows = await Promise.all(players.map(async (e) => ({ e, progress: await this.progress(l, e) })));
+    const progress = await this.progress(l, players);
+    const rows = players.map((e) => ({ e, progress: progress.get(e.id as string)! }));
     const scored = rows.map((r) => ({ ...r, stagesDone: r.progress.filter((s) => s.done).length })).sort((a, b) => b.stagesDone - a.stagesDone);
     const rankOf = (n: number) => 1 + scored.filter((r) => r.stagesDone > n).length;
     const mine = scored.find((r) => userId && r.e.userId.equals(userId));
@@ -86,6 +115,7 @@ export class LeaguesService {
     return {
       id: l.id as string,
       title: l.title,
+      fee: l.fee,
       startsAt: l.startsAt.toISOString(),
       endsAt: l.endsAt.toISOString(),
       active: l.active,
@@ -107,36 +137,51 @@ export class LeaguesService {
   async join(user: UserDocument, id: string) {
     const l = await this.find(id);
     if (!isOpen(l)) throw closed();
+    if (l.fee > 0 && !(await this.entries.exists({ leagueId: l._id, userId: user._id }))) {
+      const refId = `${l.id}:${user.id}`;
+      // Idempotent: a retry after a crash finds the money already paid and goes on to the entry.
+      await this.wallet.debit(user._id, l.fee, { kind: 'league_fee', description: `ورود به لیگ «${l.title}»`, idempotencyKey: `league:${refId}`, ref: { type: 'league', id: refId } });
+      await this.shares.onFee('league', { payerId: user._id, refId, refType: 'league', title: `لیگ ${l.title}`, amount: l.fee });
+    }
     await this.entries.updateOne({ leagueId: l._id, userId: user._id }, { $setOnInsert: { joinedAt: new Date(), approved: [] } }, { upsert: true });
     return this.dto(l, user._id);
   }
 
-  /** Coach missions waiting in the current stage of this coach's students. */
-  async pending(coach: UserDocument): Promise<{ items: LeaguePendingDto[] }> {
-    const links = await this.col('coach_links').find({ coachId: coach._id, status: 'active' }).toArray();
+  /** Missions waiting for this coach or parent, in the current stage of their students or children. */
+  async pending(user: UserDocument, as: 'coach' | 'parent'): Promise<{ items: LeaguePendingDto[] }> {
+    const links = as === 'coach'
+      ? await this.col('coach_links').find({ coachId: user._id, status: 'active' }).toArray()
+      : await this.col('parent_links').find({ parentId: user._id }).toArray();
+    const studentIds = links.map((x) => x.studentId as Types.ObjectId);
+    // A student with no linked parent must not get stuck: the coach confirms the parent missions instead.
+    const withParent = as === 'coach' ? new Set((await this.col('parent_links').distinct('studentId', { studentId: { $in: studentIds } })).map(String)) : new Set<string>();
+    const mine = (kind: string, studentId: Types.ObjectId) => kind === as || (as === 'coach' && kind === 'parent' && !withParent.has(String(studentId)));
     const running = await this.leagues.find({ active: true, endsAt: { $gt: new Date() } });
-    const players = await this.entries.find({ leagueId: { $in: running.map((l) => l._id) }, userId: { $in: links.map((x) => x.studentId as Types.ObjectId) } });
+    const players = await this.entries.find({ leagueId: { $in: running.map((l) => l._id) }, userId: { $in: studentIds } });
     const users = await this.col('users').find({ _id: { $in: players.map((e) => e.userId) } }, { projection: { firstName: 1, lastName: 1 } }).toArray();
-    const items = await Promise.all(players.map(async (e) => {
-      const l = running.find((x) => x._id.equals(e.leagueId))!;
-      const progress = await this.progress(l, e);
-      const stage = progress.findIndex((s) => !s.done);
-      if (stage < 0) return [];
-      const u = users.find((x) => e.userId.equals(x._id as Types.ObjectId));
-      return l.stages[stage]!.missions.flatMap((m, mission) =>
-        m.kind === 'coach' && !progress[stage]!.missions[mission]!.done
-          ? [{ entryId: e.id as string, stage, mission, studentName: [u?.firstName, u?.lastName].filter(Boolean).join(' '), leagueTitle: l.title, stageTitle: l.stages[stage]!.title, missionTitle: m.title }]
-          : [],
-      );
-    }));
-    return { items: items.flat() };
+    const items: LeaguePendingDto[] = [];
+    for (const l of running) {
+      const entries = players.filter((e) => e.leagueId.equals(l._id));
+      const all = await this.progress(l, entries);
+      for (const e of entries) {
+        const progress = all.get(e.id as string)!;
+        const stage = progress.findIndex((s) => !s.done);
+        if (stage < 0) continue;
+        const u = users.find((x) => e.userId.equals(x._id as Types.ObjectId));
+        l.stages[stage]!.missions.forEach((m, mission) => {
+          if (!mine(m.kind, e.userId) || progress[stage]!.missions[mission]!.done) return;
+          items.push({ entryId: e.id as string, stage, mission, studentName: [u?.firstName, u?.lastName].filter(Boolean).join(' '), leagueTitle: l.title, stageTitle: l.stages[stage]!.title, missionTitle: m.title });
+        });
+      }
+    }
+    return { items };
   }
 
-  async approve(coach: UserDocument, input: z.infer<typeof LeagueApproval>) {
-    const waiting = (await this.pending(coach)).items.some((p) => p.entryId === input.entryId && p.stage === input.stage && p.mission === input.mission);
+  async approve(user: UserDocument, as: 'coach' | 'parent', input: z.infer<typeof LeagueApproval>) {
+    const waiting = (await this.pending(user, as)).items.some((p) => p.entryId === input.entryId && p.stage === input.stage && p.mission === input.mission);
     if (!waiting) throw new AppException('MISSION_NOT_PENDING', 'این مأموریت در انتظار تأیید شما نیست.', 409);
     await this.entries.updateOne({ _id: input.entryId }, { $addToSet: { approved: `${input.stage}:${input.mission}` } });
-    return this.pending(coach);
+    return this.pending(user, as);
   }
 
   async all() {
@@ -146,7 +191,7 @@ export class LeaguesService {
 
   async create(input: z.infer<typeof LeagueInput>) {
     const startsAt = new Date();
-    return this.dto(await this.leagues.create({ title: input.title, stages: input.stages, startsAt, endsAt: new Date(startsAt.getTime() + input.days * 86_400_000) }));
+    return this.dto(await this.leagues.create({ title: input.title, fee: input.fee, stages: input.stages, startsAt, endsAt: new Date(startsAt.getTime() + input.days * 86_400_000) }));
   }
 
   async setActive(id: string, active: boolean) {
@@ -169,8 +214,16 @@ export class LeaguesController {
 @Roles('coach')
 export class CoachLeaguesController {
   constructor(private readonly service: LeaguesService) {}
-  @Get() pending(@CurrentUser() user: UserDocument) { return this.service.pending(user); }
-  @Post('approve') @HttpCode(200) approve(@CurrentUser() user: UserDocument, @Body() body: unknown) { return this.service.approve(user, parse(LeagueApproval, body)); }
+  @Get() pending(@CurrentUser() user: UserDocument) { return this.service.pending(user, 'coach'); }
+  @Post('approve') @HttpCode(200) approve(@CurrentUser() user: UserDocument, @Body() body: unknown) { return this.service.approve(user, 'coach', parse(LeagueApproval, body)); }
+}
+
+@Controller('parent/leagues')
+@Roles('parent')
+export class ParentLeaguesController {
+  constructor(private readonly service: LeaguesService) {}
+  @Get() pending(@CurrentUser() user: UserDocument) { return this.service.pending(user, 'parent'); }
+  @Post('approve') @HttpCode(200) approve(@CurrentUser() user: UserDocument, @Body() body: unknown) { return this.service.approve(user, 'parent', parse(LeagueApproval, body)); }
 }
 
 @Controller('admin/leagues')
@@ -183,8 +236,8 @@ export class AdminLeaguesController {
 }
 
 @Module({
-  imports: [MongooseModule.forFeature([{ name: League.name, schema: LeagueSchema }, { name: LeagueEntry.name, schema: LeagueEntrySchema }])],
+  imports: [MongooseModule.forFeature([{ name: League.name, schema: LeagueSchema }, { name: LeagueEntry.name, schema: LeagueEntrySchema }]), WalletModule, CoachShareModule],
   providers: [LeaguesService],
-  controllers: [LeaguesController, CoachLeaguesController, AdminLeaguesController],
+  controllers: [LeaguesController, CoachLeaguesController, ParentLeaguesController, AdminLeaguesController],
 })
 export class LeaguesModule {}

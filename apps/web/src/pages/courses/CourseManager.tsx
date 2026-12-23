@@ -1,7 +1,7 @@
 import { Stepper } from '@/components/common/Stepper';
 import { EmptyState } from '@/components/common/EmptyState';
 import { GraduationCap } from 'lucide-react';
-import { CourseInput, CourseStatusLabels, type CourseDto } from '@seko/shared';
+import { CourseInput, CourseStatusLabels, type CourseAudience, type CourseDto } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -23,6 +23,7 @@ function CourseForm({ admin, course, onDone }: { admin: boolean; course?: Course
   const [description, setDescription] = useState(course?.description ?? '');
   const [price, setPrice] = useState(String(course?.price ?? ''));
   const [teacherMobile, setTeacher] = useState(course?.teacherMobile ?? '');
+  const [audience, setAudience] = useState(course?.audience ?? 'all');
   const [lessons, setLessons] = useState<LessonForm[]>(() =>
     course ? course.lessons.map((l) => ({ key: Math.random(), id: l.id, title: l.title, text: l.text ?? '', videoFileId: l.videoFileId })) : [blank()],
   );
@@ -50,6 +51,7 @@ function CourseForm({ admin, course, onDone }: { admin: boolean; course?: Course
       title,
       description,
       price: parseFaNumber(price || '0'),
+      audience,
       ...(platform ? { teacherMobile } : {}),
       lessons: lessons.map((l) => ({ ...(l.id ? { id: l.id } : {}), title: l.title, text: l.text, ...(l.videoFileId ? { videoFileId: l.videoFileId } : {}) })),
     };
@@ -63,6 +65,10 @@ function CourseForm({ admin, course, onDone }: { admin: boolean; course?: Course
         <div className="grid gap-3 sm:grid-cols-2">
           <Input aria-label="عنوان دوره" placeholder="عنوان دوره" value={title} onChange={(e) => setTitle(e.target.value)} />
           <Input aria-label="قیمت (تومان)" placeholder="قیمت (تومان)" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} />
+          <select aria-label="برای چه کسانی" className="h-12 rounded-control border border-line bg-white px-3 text-sm text-ink" value={audience} onChange={(e) => setAudience(e.target.value as CourseAudience)}>
+            <option value="all">برای همه</option>
+            <option value="parents">فقط والدین (بخش والدین)</option>
+          </select>
           {platform && <Input aria-label="موبایل مربی مدرس" placeholder="موبایل مربی مدرس" inputMode="tel" value={teacherMobile} onChange={(e) => setTeacher(e.target.value)} />}
         </div>
         <textarea aria-label="توضیح دوره" placeholder="توضیح دوره" className={area} value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -113,6 +119,7 @@ export function CourseManager({ admin }: { admin: boolean }) {
               <Link to={`/courses/${c.id}`} className="font-bold text-ink hover:underline">{c.title}</Link>
               <span className="text-ink-2">{c.teacherName} · {faMoney(c.price)} · {faNum(c.lessonCount)} درس</span>
               <Chip tone={c.status === 'published' ? 'success' : c.status === 'pending' ? 'warning' : 'danger'}>{CourseStatusLabels[c.status]}</Chip>
+              {c.audience === 'parents' && <Chip tone="primary">بخش والدین</Chip>}
               {c.rejectReason && <span className="text-danger">{c.rejectReason}</span>}
               <span className="ms-auto flex gap-2">
                 {(admin || c.type === 'coach') && <Button variant="outline" onClick={() => setEditing(c)}>ویرایش</Button>}

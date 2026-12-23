@@ -1,8 +1,4 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
-import { CompetitionStatus } from '@seko/shared';
-import { Competition } from './competition.schema.js';
 import { CompetitionsService } from './competitions.service.js';
 import { RegistrationsService } from './registrations.service.js';
 import { BracketsService } from './brackets.service.js';
@@ -23,7 +19,6 @@ export class CompetitionsJob implements OnApplicationBootstrap, OnModuleDestroy 
   private timer?: NodeJS.Timeout;
 
   constructor(
-    @InjectModel(Competition.name) private readonly competitions: Model<Competition>,
     private readonly comps: CompetitionsService,
     private readonly regs: RegistrationsService,
     private readonly brackets: BracketsService,
@@ -61,9 +56,7 @@ export class CompetitionsJob implements OnApplicationBootstrap, OnModuleDestroy 
         this.log.warn(`auto bracket generation for ${c.id} skipped: ${(e as Error).message}`);
       }
     }
-    const cancelled = await this.competitions.find({ status: CompetitionStatus.Cancelled }).select({ _id: 1 }).limit(100).lean();
-    let swept = 0;
-    for (const c of cancelled) swept += await this.regs.sweepCancelled(c._id, now);
+    const swept = await this.regs.sweepAllCancelled(now);
     const refunds = await this.regs.repairRefunds();
     const repairedPaid = await this.regs.repairPaid();
     const advanced = await this.brackets.repairAdvancement();

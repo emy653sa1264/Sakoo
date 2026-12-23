@@ -1,4 +1,4 @@
-import type { CommissionBasis, CommissionOverrideScope } from '@seko/shared';
+import type { CoachShareRule, CommissionBasis, CommissionOverrideScope } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -9,6 +9,7 @@ import {
   BASIS_LABEL, clearCommissionOverride, earningKeys, fetchCommission, fetchCommissionHistory, fetchEarningsOverview, setCommission, setCommissionOverride,
 } from '@/features/earnings/api';
 import { faDate, faMoney, faNum, parseFaNumber } from '@/lib/format';
+import { RevenueReport } from './RevenueReport';
 import { RevenueRules } from './RevenueRules';
 
 const selectClass = 'h-12 w-full rounded-control border border-line bg-white px-3.5 text-[14px] text-ink outline-none focus:border-primary';
@@ -23,10 +24,34 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
   );
 }
 
-const fmt = (v: unknown) => (typeof v === 'number' ? faNum(v) : String(v ?? '—'));
+const RULE_LABEL: Record<string, string> = {
+  'spaces.commissionPercent': 'کارمزد پلتفرم',
+  'spaces.commissionBasis': 'مبنای کارمزد',
+  'coachShare.club_fee': 'سهم مربی از کلوب',
+  'coachShare.shop_order': 'سهم مربی از فروشگاه',
+  'revenue.competitionCoachPercent': 'سهم برگزارکنندهٔ مسابقه',
+  'revenue.platformCompetitionCoachPercent': 'سهم مربی از مسابقات سکو',
+  'revenue.challengeCoachPercent': 'سهم مربی از چالش',
+  'revenue.leagueCoachPercent': 'سهم مربی از لیگ',
+  'revenue.parentsCoachPercent': 'سهم مربی از بخش والدین',
+  'revenue.platformCourseCoachPercent': 'سهم مربی از دورهٔ سکو',
+  'revenue.coachCourseCoachPercent': 'سهم مربی از دورهٔ خودش',
+  'revenue.tuitionCoachPercent': 'سهم مربی از شهریه',
+  'revenue.clubJudgesPercent': 'سهم داوران از کلوب',
+};
+const fmt = (v: unknown): string => {
+  if (typeof v === 'number') return faNum(v);
+  if (v && typeof v === 'object' && 'enabled' in v) {
+    const r = v as CoachShareRule;
+    return !r.enabled ? 'خاموش' : r.mode === 'percent' ? `${faNum(r.value)}٪` : faMoney(r.value);
+  }
+  return typeof v === 'string' ? (BASIS_LABEL[v as CommissionBasis] ?? v) : '—';
+};
 const describe = (c: { action: string; changes: Record<string, { before: unknown; after: unknown }> }) =>
   Object.entries(c.changes)
-    .map(([k, v]) => `${k === 'spaces.commissionPercent' ? 'کارمزد پلتفرم' : k === 'spaces.commissionBasis' ? 'مبنای کارمزد' : c.action.includes('clear') ? 'حذف استثنا' : 'استثنای کارمزد'}: ${fmt(v.before)} ← ${fmt(v.after)}`)
+    // One settings save may hold unrelated changes too.
+    .filter(([k]) => c.action !== 'settings.update' || RULE_LABEL[k])
+    .map(([k, v]) => `${RULE_LABEL[k] ?? (c.action.includes('clear') ? 'حذف استثنا' : 'استثنای کارمزد')}: ${fmt(v.before)} ← ${fmt(v.after)}`)
     .join('، ');
 
 /** Admin «کارمزد و درآمد» — design 05: platform percent and basis, overrides, history and earnings totals. */
@@ -75,6 +100,7 @@ export default function AdminCommissionPage() {
     <div className="space-y-6">
       <h1 className="text-[26px] font-extrabold text-ink">کارمزد و درآمد</h1>
       <RevenueRules />
+      <RevenueReport />
       {settings.isLoading ? (
         <Skeleton className="h-48 rounded-card" />
       ) : settings.isError ? (

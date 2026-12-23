@@ -2,7 +2,7 @@ import { Body, Controller, Get, Global, Injectable, Module, Patch } from '@nestj
 import { InjectConnection, InjectModel, MongooseModule, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { Connection, Model } from 'mongoose';
 import { z } from 'zod';
-import { ApplicantRoles, type ApplicantRole, CoachShareKinds, type CoachShareKind, type CoachShareRule, WALLET_LIMITS, toAsciiDigits, DEFAULT_SPACES_SETTINGS, SpacesSettingsPatch, type SpacesSettings, DEFAULT_REVENUE_SETTINGS, RevenueSettingsPatch, type RevenueSettings } from '@seko/shared';
+import { ApplicantRoles, type ApplicantRole, CoachShareKinds, type CoachShareKind, type CoachShareRule, WALLET_LIMITS, toAsciiDigits, DEFAULT_SPACES_SETTINGS, SpacesSettingsPatch, type SpacesSettings, DEFAULT_REVENUE_SETTINGS, RevenueSettingsPatch, type RevenueSettings, DEFAULT_GAME_POINTS, GamePointsPatch, type GamePoints } from '@seko/shared';
 import { Roles } from '../auth/roles.decorator.js';
 import { parse } from '../common/zod.js';
 import { assertPercentRoom } from '../coach-share/revenue-share.rules.js';
@@ -42,6 +42,8 @@ export interface PlatformSettings {
   spaces: SpacesSettings;
   /** Revenue split rules (see packages/shared/src/revenue.ts). */
   revenue: RevenueSettings;
+  /** Points per healthy activity (the gamification engine). */
+  gamePoints: GamePoints;
   /** Feature flags. */
   features: { competitions: boolean };
 }
@@ -58,6 +60,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   spaces: { ...DEFAULT_SPACES_SETTINGS },
   features: { competitions: false },
   revenue: { ...DEFAULT_REVENUE_SETTINGS },
+  gamePoints: { ...DEFAULT_GAME_POINTS },
 };
 
 const digits = (v: unknown) => (typeof v === 'string' ? toAsciiDigits(v).replace(/[\s-]/g, '') : v);
@@ -100,6 +103,7 @@ export const SettingsPatch = z
       .strict(),
     spaces: SpacesSettingsPatch,
     revenue: RevenueSettingsPatch,
+    gamePoints: GamePointsPatch,
     features: z.object({ competitions: z.boolean() }).partial().strict(),
   })
   .partial()
@@ -124,17 +128,18 @@ export class SettingsService {
       spaces: { ...DEFAULT_SETTINGS.spaces, ...(v.spaces ?? {}) },
       features: { ...DEFAULT_SETTINGS.features, ...(v.features ?? {}) },
       revenue: { ...DEFAULT_SETTINGS.revenue, ...(v.revenue ?? {}) },
+      gamePoints: { ...DEFAULT_SETTINGS.gamePoints, ...(v.gamePoints ?? {}) },
       ...(doc ? { updatedAt: doc.updatedAt } : {}),
     };
   }
 
   async update(patch: z.infer<typeof SettingsPatch>, actor?: { id: string; role: string }) {
     const before = await this.get();
-    if (patch.coachShare) {
-      // The coach's percent plus every active beneficiary's percent must fit within 100% of the purchase.
-      const merged = { ...(await this.get()).coachShare, ...patch.coachShare };
+    if (patch.coachShare || patch.revenue?.clubJudgesPercent !== undefined) {
+      // The coach's, the judges' and every active beneficiary's percent must fit within 100% of the purchase.
+      const merged = { ...before.coachShare, ...patch.coachShare };
       const bens = await this.connection.collection('revenue_beneficiaries').find({}).toArray();
-      assertPercentRoom(merged, bens as unknown as { active: boolean; rules?: Record<string, CoachShareRule> }[]);
+      assertPercentRoom(merged, bens as unknown as { active: boolean; rules?: Record<string, CoachShareRule> }[], patch.revenue?.clubJudgesPercent ?? before.revenue.clubJudgesPercent);
     }
     const $set: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(patch)) {
@@ -142,7 +147,7 @@ export class SettingsService {
         for (const [role, open] of Object.entries(v as Record<string, boolean>)) $set[`value.registrationOpen.${role}`] = open;
       } else if (k === 'coachShare') {
         for (const [kind, rule] of Object.entries(v as Record<string, unknown>)) $set[`value.coachShare.${kind}`] = rule;
-      } else if (k === 'spaces' || k === 'features' || k === 'revenue') {
+      } else if (k === 'spaces' || k === 'features' || k === 'revenue' || k === 'gamePoints') {
         for (const [key, val] of Object.entries(v as Record<string, unknown>)) $set[`value.${k}.${key}`] = val;
       } else $set[`value.${k}`] = v;
     }

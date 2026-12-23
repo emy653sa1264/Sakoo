@@ -1,3 +1,4 @@
+import type { ChallengeDto } from '@seko/shared';
 import { ProgressLine } from '@/features/onboarding/GettingStarted';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Flame } from 'lucide-react';
@@ -7,6 +8,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { LoadError, Loading, Panel } from '@/features/coach/ui';
 import { checkInChallenge, engagementKeys, fetchChallenges, joinChallenge } from '@/features/engagement/api';
+import { tehranToday } from '@/features/coach/labels';
 import { faDate, faMoney, faNum } from '@/lib/format';
 
 export default function ChallengesPage() {
@@ -17,6 +19,13 @@ export default function ChallengesPage() {
     onSuccess: (_, v) => { toast.success(v.join ? 'ثبت‌نام شدید.' : 'امروز ثبت شد.'); return qc.invalidateQueries({ queryKey: engagementKeys.challenges }); },
     onError: (e) => toast.error((e as Error).message),
   });
+  const today = tehranToday();
+  /** Why the button cannot be used now, if so. */
+  const wait = (c: ChallengeDto) => {
+    if (c.entry) return today < c.startDate ? 'هنوز شروع نشده' : today > c.endDate ? 'پایان یافت' : c.entry.days.includes(today) ? 'امروز ثبت شد' : null;
+    const first = Date.parse(today > c.startDate ? today : c.startDate);
+    return first + (c.target - 1) * 86_400_000 > Date.parse(c.endDate) ? 'فرصت ثبت‌نام گذشته' : null;
+  };
   if (q.isLoading) return <Loading />;
   if (!q.data) return <LoadError error={q.error} />;
   return (
@@ -32,8 +41,8 @@ export default function ChallengesPage() {
               {c.entry ? (c.entry.completed ? 'تکمیل شد' : 'در حال انجام') : c.fee ? faMoney(c.fee) : 'رایگان'}
             </p>
             {!c.entry?.completed && (
-              <Button disabled={act.isPending} onClick={() => act.mutate({ id: c.id, join: !c.entry })}>
-                {c.entry ? 'ثبت تمرین امروز' : c.fee ? 'پرداخت از کیف پول و ثبت‌نام' : 'ثبت‌نام'}
+              <Button disabled={act.isPending || !!wait(c)} onClick={() => act.mutate({ id: c.id, join: !c.entry })}>
+                {wait(c) ?? (c.entry ? 'ثبت تمرین امروز' : c.fee ? 'پرداخت از کیف پول و ثبت‌نام' : 'ثبت‌نام')}
               </Button>
             )}
           </div>

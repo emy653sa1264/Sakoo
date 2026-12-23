@@ -1,4 +1,4 @@
-import type { OrderPartStatus, OrderStatus, WithdrawalStatus } from '@seko/shared';
+import type { GameActivityKind, OrderPartStatus, OrderStatus, WithdrawalStatus } from '@seko/shared';
 
 /** Cross-module events that become in-app notifications (club membership events live in pro-clubs/membership.schema.ts). */
 export const DomainEvents = {
@@ -8,6 +8,7 @@ export const DomainEvents = {
   OrderPartChanged: 'shop.order_part_changed',
   CoachInvited: 'sportclub.coach_invited',
   CoachLinkChanged: 'training.coach_link_changed',
+  GameActivity: 'game.activity',
 } as const;
 
 export interface WithdrawalDecidedEvent {
@@ -59,4 +60,15 @@ export interface CoachLinkChangedEvent {
   studentName: string;
   coachId: string;
   coachName: string;
+}
+
+/** Something healthy a user did (or, with `undo`, turned out not to have done); the gamification engine turns it into points. */
+export interface GameActivityEvent {
+  userId: string;
+  kind: GameActivityKind;
+  /** Unique per user and kind, so a repeated event counts once. */
+  ref: string;
+  /** Tehran date; today when absent. */
+  day?: string;
+  undo?: boolean;
 }

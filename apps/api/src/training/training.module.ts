@@ -38,6 +38,6 @@ import { CoachLinksService } from './coach-links.service.js';
   ],
   providers: [CoachStudentsService, CoachLinksService, RosterService, InsightsService, ClassesService, SessionsService, BadgesService, ProgramsService, ProgressService, FamilyService, CoachDashboardService],
   controllers: [CoachClassesController, CoachSessionsController, TemplatesController, CoachProgramsController, CoachProgressController, StudentController, ParentController, CoachDashboardController],
-  exports: [RosterService, InsightsService, CoachLinksService],
+  exports: [RosterService, InsightsService, CoachLinksService, BadgesService],
 })
 export class TrainingModule {}

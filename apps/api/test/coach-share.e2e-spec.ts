@@ -3,7 +3,8 @@ import { createTestApp, TestApp } from './test-app.js';
 import { makeCoach, makeStudent, makeParent, auth } from './training-helpers.js';
 import { adminLogin } from './helpers.js';
 import { WalletService } from '../src/wallet/wallet.service.js';
-import { CoachShareService, platformKept, shareOf, splitEqually } from '../src/coach-share/coach-share.module.js';
+import { shareOf } from '@seko/shared';
+import { CoachShareService, platformKept, splitEqually } from '../src/coach-share/coach-share.module.js';
 
 describe('coach revenue share', () => {
   let t: TestApp;

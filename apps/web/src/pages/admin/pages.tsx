@@ -24,6 +24,7 @@ const AdminBookingsPage = lazy(() => import('./bookings/AdminBookingsPage'));
 const AdminCouponsPage = lazy(() => import('./coupons/AdminCouponsPage'));
 const AdminCommissionPage = lazy(() => import('./commission/AdminCommissionPage'));
 const AdminLeaguesPage = lazy(() => import('@/pages/leagues/AdminLeaguesPage'));
+const AdminGamePage = lazy(() => import('@/pages/game/AdminGamePage'));
 const AdminChallengesPage = lazy(() => import('./challenges/AdminChallengesPage'));
 const AdminCoachAdsPage = lazy(() => import('./coach-ads/AdminCoachAdsPage'));
 const AdminCoursesPage = lazy(() => import('@/pages/courses/CourseManager').then((m) => ({ default: m.AdminCoursesPage })));
@@ -63,6 +64,7 @@ export const ADMIN_PAGES: Record<string, ReactNode> = {
   commission: <AdminCommissionPage />,
   challenges: <AdminChallengesPage />,
   leagues: <AdminLeaguesPage />,
+  game: <AdminGamePage />,
   'coach-ads': <AdminCoachAdsPage />,
   courses: <AdminCoursesPage />,
   'analytics/financial': <FinancialAnalyticsPage />,

@@ -10,7 +10,7 @@ import type { PaymentDocument } from '../payments/payment.schema.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { toPersianDigits } from '@seko/shared';
-import { splitGross } from '@seko/shared';
+import { RevenueService } from '../revenue/revenue.module.js';
 import { AppException } from '../common/errors.js';
 import { SettingsService } from '../settings/settings.module.js';
 import { addDays, jalaliMonthStart, tehranDate } from '../training/tehran.js';
@@ -34,6 +34,7 @@ export class TuitionService {
     private readonly roster: RosterService,
     private readonly notifications: NotificationsService,
     private readonly settings: SettingsService,
+    private readonly revenue: RevenueService,
   ) {}
 
   private async notifyCoach(doc: TuitionPaymentDocument, amount: number) {
@@ -96,8 +97,7 @@ export class TuitionService {
       return { created: false, body: { alreadyPaid: true, tuition: toTuitionDto(current) } };
     }
     try {
-      await this.transfer(claimed, user._id, cls.title);
-      await this.notifyCoach(claimed, claimed.coachAmount!);
+      await this.debitPayer(claimed, user._id, cls.title);
     } catch (e) {
       await this.tuition.updateOne(
         { _id: doc._id, status: 'paid', method: 'wallet', payerId: user._id },
@@ -105,22 +105,35 @@ export class TuitionService {
       );
       throw e;
     }
+    // The payer has paid: from here nothing may reopen the fee.
+    await this.transfer(claimed, user._id, cls.title);
+    await this.notifyCoach(claimed, claimed.coachAmount!).catch(() => undefined);
     return { created: true, body: { tuition: toTuitionDto(claimed), balance: await this.wallet.balance(user._id) } };
   }
 
   private async coachShare(amount: number) {
-    return splitGross(amount, (await this.settings.get()).revenue.tuitionCoachPercent).coachAmount;
+    return (await this.revenue.split('tuition', amount)).coach;
+  }
+
+  private debitPayer(doc: TuitionPaymentDocument, payerId: Types.ObjectId, classTitle: string) {
+    return this.wallet.debit(payerId, doc.amount, {
+      kind: 'tuition_payment',
+      description: `پرداخت شهریهٔ ${classTitle} — ${periodName(doc.period)}`,
+      idempotencyKey: `tuition:${doc.id}:debit`,
+      ref: { type: 'tuition', id: doc.id },
+    });
   }
 
   private async transfer(doc: TuitionPaymentDocument, payerId: Types.ObjectId, classTitle: string) {
     const [payer, student] = await Promise.all([this.roster.person(payerId, 'parent'), this.roster.person(doc.studentId, 'student')]);
     const label = `${classTitle} — ${periodName(doc.period)}`;
     const ref = { type: 'tuition', id: doc.id };
-    await this.wallet.debit(payerId, doc.amount, { kind: 'tuition_payment', description: `پرداخت شهریهٔ ${label}`, idempotencyKey: `tuition:${doc.id}:debit`, ref });
+    await this.debitPayer(doc, payerId, classTitle);
     const share = doc.coachAmount ?? doc.amount;
     if (share > 0) {
       await this.wallet.credit(doc.coachId, share, { kind: 'tuition_income', description: `دریافت شهریهٔ ${student.name || payer.name} — ${label}`, idempotencyKey: `tuition:${doc.id}:credit`, ref });
     }
+    await this.revenue.record({ service: 'tuition', ref, gross: doc.amount, coach: share });
   }
 
   /** The (class, student, period) fee record, created on first use; a pending one follows the current class fee. */
@@ -167,6 +180,7 @@ export class TuitionService {
           ref: { type: 'tuition', id: mine.id },
         });
       }
+      await this.revenue.record({ service: 'tuition', ref: { type: 'tuition', id: mine.id }, gross: mine.amount, coach: share });
       if (doc.paymentId !== p.id) await this.notifyCoach(mine, share);
       return;
     }

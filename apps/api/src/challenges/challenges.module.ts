@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Injectable, Module, Param, Patch, Post } from '@nestjs/common';
 import { InjectModel, MongooseModule, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type HydratedDocument, type Model, Types, isValidObjectId } from 'mongoose';
 import { ChallengeInput, ChallengePatch, type ChallengeDto } from '@seko/shared';
 import { Roles } from '../auth/roles.decorator.js';
@@ -7,8 +8,8 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 import { AppException } from '../common/errors.js';
-import { SettingsService } from '../settings/settings.module.js';
-import { tehranDate } from '../training/tehran.js';
+import { addDays, tehranDate } from '../training/tehran.js';
+import { DomainEvents, type GameActivityEvent } from '../notifications/domain-events.js';
 import { WalletModule } from '../wallet/wallet.module.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { CoachShareModule, CoachShareService } from '../coach-share/coach-share.module.js';
@@ -54,7 +55,7 @@ export class ChallengesService {
     @InjectModel(Challenge.name) private readonly challenges: Model<Challenge>,
     @InjectModel(ChallengeEntry.name) private readonly entries: Model<ChallengeEntry>,
     private readonly wallet: WalletService,
-    private readonly settings: SettingsService,
+    private readonly events: EventEmitter2,
     private readonly shares: CoachShareService,
   ) {}
 
@@ -81,6 +82,9 @@ export class ChallengesService {
     let entry = await this.entries.findOne(key);
     if (entry?.paid) return toDto(c, entry);
     if (!c.active || c.endDate < tehranDate()) throw new AppException('CHALLENGE_CLOSED', 'ثبت‌نام این چالش بسته شده است.', 409);
+    // Nobody pays for a challenge that can no longer be finished.
+    const first = c.startDate > tehranDate() ? c.startDate : tehranDate();
+    if (!entry && addDays(first, c.target - 1) > c.endDate) throw new AppException('CHALLENGE_TOO_LATE', 'روزهای باقی‌مانده برای رسیدن به هدف این چالش کافی نیست.', 409);
     await this.entries.updateOne(key, { $setOnInsert: { paid: false, days: [] } }, { upsert: true });
     if (c.fee > 0) {
       await this.wallet.debit(user._id, c.fee, {
@@ -88,11 +92,14 @@ export class ChallengesService {
         description: `ثبت‌نام چالش «${c.title}»`,
         idempotencyKey: `challenge:${c.id}:${user.id}`,
         ref: { type: 'challenge', id: c.id },
+      }).catch(async (e: unknown) => {
+        // Not paid (usually too little money): leave no half-made entry behind.
+        await this.entries.deleteOne({ ...key, paid: false });
+        throw e;
       });
     }
     entry = await this.entries.findOneAndUpdate(key, { $set: { paid: true } }, { returnDocument: 'after' });
-    const percent = (await this.settings.get()).revenue.challengeCoachPercent;
-    await this.shares.onChallengeFee({ payerId: user._id, refId: `${c.id}:${user.id}`, refType: 'challenge', title: `چالش ${c.title}`, amount: c.fee }, percent);
+    await this.shares.onFee('challenge', { payerId: user._id, refId: `${c.id}:${user.id}`, refType: 'challenge', title: `چالش ${c.title}`, amount: c.fee });
     return toDto(c, entry);
   }
 
@@ -103,6 +110,7 @@ export class ChallengesService {
     if (today < c.startDate || today > c.endDate) throw new AppException('CHALLENGE_NOT_RUNNING', 'چالش امروز فعال نیست.', 409);
     const entry = await this.entries.findOneAndUpdate({ challengeId: c._id, userId: user._id, paid: true }, { $addToSet: { days: today } }, { returnDocument: 'after' });
     if (!entry) throw new AppException('NOT_JOINED', 'ابتدا در چالش ثبت‌نام کنید.', 409);
+    this.events.emit(DomainEvents.GameActivity, { userId: user.id, kind: 'checkin', ref: `${c.id}:${today}` } satisfies GameActivityEvent);
     return toDto(c, entry);
   }
 

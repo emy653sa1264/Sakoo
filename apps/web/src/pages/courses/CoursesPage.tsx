@@ -20,7 +20,7 @@ export default function CoursesPage() {
         {q.data.items.map((c) => (
           <li key={c.id}>
             <Link to={`/courses/${c.id}`} className="block h-full rounded-card border border-line/70 bg-white p-5 shadow-card hover:border-primary">
-              <Chip tone={c.type === 'platform' ? 'primary' : 'saffron'}>{c.type === 'platform' ? 'دورهٔ سکو' : 'دورهٔ مربی'}</Chip>
+              <Chip tone={c.type === 'platform' ? 'primary' : 'saffron'}>{c.audience === 'parents' ? 'بخش والدین' : c.type === 'platform' ? 'دورهٔ سکو' : 'دورهٔ مربی'}</Chip>
               <h2 className="mt-2 text-[17px] font-extrabold text-ink">{c.title}</h2>
               <p className="mt-1 text-caption font-normal text-ink-2">{c.teacherName} · {faNum(c.lessonCount)} درس</p>
               {c.enrolled ? (

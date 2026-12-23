@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/features/coach/ui';
 import { createLeague, fetchAdminLeagues, leagueKeys, setLeagueActive } from '@/features/leagues/api';
-import { faDate, faNum, parseFaNumber } from '@/lib/format';
+import { faDate, faMoney, faNum, parseFaNumber } from '@/lib/format';
 
 const blank: LeagueMission = { kind: 'coach', title: '', target: 1 };
 
@@ -15,6 +15,7 @@ export default function AdminLeaguesPage() {
   const q = useQuery({ queryKey: leagueKeys.admin, queryFn: fetchAdminLeagues });
   const [title, setTitle] = useState('');
   const [days, setDays] = useState('30');
+  const [fee, setFee] = useState('0');
   const [stages, setStages] = useState<LeagueStage[]>(defaultLeagueStages);
   const onError = (e: unknown) => toast.error((e as Error).message);
   const refresh = () => qc.invalidateQueries({ queryKey: leagueKeys.admin });
@@ -24,7 +25,7 @@ export default function AdminLeaguesPage() {
   const setMission = (i: number, j: number, p: Partial<LeagueMission>) => setStage(i, { ...stages[i]!, missions: stages[i]!.missions.map((m, k) => (k === j ? { ...m, ...p } : m)) });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const parsed = LeagueInput.safeParse({ title, days: parseFaNumber(days), stages });
+    const parsed = LeagueInput.safeParse({ title, days: parseFaNumber(days), fee: fee.trim() ? parseFaNumber(fee) : 0, stages });
     if (parsed.success) create.mutate(parsed.data);
     else toast.error(parsed.error.issues[0]?.message ?? 'ورودی نامعتبر است.');
   };
@@ -40,7 +41,7 @@ export default function AdminLeaguesPage() {
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
                   <p className="text-sm font-bold text-ink">{l.title}</p>
-                  <p className="text-[13px] text-ink-2">تا {faDate(l.endsAt)} · {faNum(l.stages.length)} مرحله · {faNum(l.players)} شرکت‌کننده</p>
+                  <p className="text-[13px] text-ink-2">تا {faDate(l.endsAt)} · {faNum(l.stages.length)} مرحله · {faNum(l.players)} شرکت‌کننده · {l.fee ? faMoney(l.fee) : 'رایگان'}</p>
                 </div>
                 <Button variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: l.id, active: !l.active })}>{l.active ? 'توقف' : 'فعال‌سازی'}</Button>
               </li>
@@ -50,9 +51,10 @@ export default function AdminLeaguesPage() {
       </Panel>
       <Panel title="لیگ جدید" subtitle="از امروز شروع می‌شود. تعداد هر مأموریت خودکار به مرحله‌های قبل اضافه می‌شود.">
         <form onSubmit={submit} noValidate className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
+          <div className="grid gap-3 sm:grid-cols-[1fr_10rem_12rem]">
             <Input aria-label="عنوان لیگ" placeholder="عنوان لیگ" value={title} onChange={(e) => setTitle(e.target.value)} />
             <Input aria-label="مدت (روز)" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
+            <Input aria-label="هزینهٔ ورود (تومان، ۰ = رایگان)" placeholder="هزینهٔ ورود (تومان)" inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} />
           </div>
           {stages.map((s, i) => (
             <details key={i} className="rounded-control border border-line p-3">

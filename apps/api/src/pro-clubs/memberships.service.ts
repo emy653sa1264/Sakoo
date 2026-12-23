@@ -208,7 +208,11 @@ export class MembershipsService {
           { status: 'registered', payment: { $exists: false } },
         ],
       },
-    ).catch(() => null);
+    ).catch((e: unknown) => {
+      // Only «the membership moved on» means a superseded payment; a database error must be retried, not refunded.
+      if (e instanceof AppException) return null;
+      throw e;
+    });
     if (advanced) return;
     const current = await this.memberships.findById(m._id).exec();
     if (current?.payment?.trackId === p.trackId && current?.payment?.status === 'paid') return;

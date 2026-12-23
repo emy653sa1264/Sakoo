@@ -121,6 +121,8 @@ export class CompetitionRegistration {
   @Prop() commissionPercent?: number;
   @Prop() commissionAmount?: number;
   @Prop() ownerEarning?: number;
+  /** A platform-run competition: `ownerEarning` belongs to the athlete's coaches, not to the organizer. */
+  @Prop() toCoaches?: boolean;
   @Prop({ type: String }) payWith?: 'wallet' | 'gateway';
   @Prop({ type: Types.ObjectId }) paymentId?: Types.ObjectId;
   @Prop() holdExpiresAt?: Date;
@@ -257,6 +259,8 @@ export class CompetitionEarning {
   @Prop({ required: true }) commissionPercent: number;
   @Prop({ required: true }) commissionAmount: number;
   @Prop({ required: true }) ownerAmount: number;
+  /** See CompetitionRegistration.toCoaches. */
+  @Prop() toCoaches?: boolean;
   @Prop({ required: true, type: String, default: 'pending' }) status: CompetitionEarningStatus;
   @Prop({ required: true }) paidAt: Date;
   /** The organizer is credited once this instant has passed (end of the competition). */

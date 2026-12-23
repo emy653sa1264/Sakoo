@@ -10,6 +10,7 @@ import { AppException } from '../common/errors.js';
 import { CommissionOverride } from './earnings.schema.js';
 
 const notFound = (what: string) => new AppException('NOT_FOUND', `${what} پیدا نشد.`, 404);
+const SPLIT_RULE = /^(spaces\.commission|revenue\.|coachShare)/;
 type Actor = { id: string; role: string };
 
 @Injectable()
@@ -81,10 +82,10 @@ export class CommissionService {
     return this.get();
   }
 
-  /** Commission-related audit rows: override changes plus platform percent / basis changes. */
+  /** Commission-related audit rows: override changes plus every change of the split rules. */
   async history(limit = 50): Promise<CommissionHistoryItem[]> {
     const [own, platform] = await Promise.all([this.audit.list({ entity: 'commission', limit: 200 }), this.audit.list({ entity: 'settings', limit: 200 })]);
-    const ours = platform.filter((r) => Object.keys(r.changes).some((k) => k === 'spaces.commissionPercent' || k === 'spaces.commissionBasis'));
+    const ours = platform.filter((r) => Object.keys(r.changes).some((k) => SPLIT_RULE.test(k)));
     return [...own, ...ours]
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, limit)

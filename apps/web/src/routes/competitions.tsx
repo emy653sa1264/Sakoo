@@ -18,6 +18,7 @@ export const competitionsPublicRoutes: RouteObject[] = [
     children: [
       page('/courses', () => import('@/pages/courses/CoursesPage')),
       page('/courses/:id', () => import('@/pages/courses/CourseDetailPage')),
+      page('/game', () => import('@/pages/game/GamePage')),
       page('/challenges', () => import('@/pages/challenges/ChallengesPage')),
       page('/competitions/my', () => import('@/pages/competitions/MyRegistrationsPage')),
       page('/competitions/refereeing', () => import('@/pages/competitions/RefereePage')),

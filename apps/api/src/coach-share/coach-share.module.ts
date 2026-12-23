@@ -2,8 +2,8 @@ import { Injectable, Logger, Module } from '@nestjs/common';
 import { InjectConnection, InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { OnEvent } from '@nestjs/event-emitter';
 import { type Connection, type Model, Types } from 'mongoose';
-import { type CoachShareKind, type CoachShareRule, percentOf, splitGross, toPersianDigits } from '@seko/shared';
-import { SettingsService } from '../settings/settings.module.js';
+import { type CoachShareKind, shareOf, toPersianDigits } from '@seko/shared';
+import { RevenueService } from '../revenue/revenue.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { RevenueBeneficiary, RevenueBeneficiarySchema } from './revenue-beneficiary.schema.js';
 import { RevenueShareController } from './revenue-share.controller.js';
@@ -16,13 +16,6 @@ import { ClubEvents, type ClubMembershipStatusChangedEvent } from '../pro-clubs/
 export const MIN_LINK_AGE_DAYS = 7;
 
 const faToman = (n: number) => `${toPersianDigits(n.toLocaleString('en-US')).replace(/,/g, '٬')} تومان`;
-
-/** The share (Toman) a rule yields on `amount`: floor of the percent, or the fixed amount; never more than the purchase. */
-export function shareOf(rule: CoachShareRule, amount: number): number {
-  if (!rule.enabled || amount <= 0) return 0;
-  const raw = rule.mode === 'percent' ? percentOf(amount, rule.value) : rule.value;
-  return Math.min(raw, amount);
-}
 
 /**
  * What SEKO actually keeps of an order: the subtotal of its own delivered parts plus the commission on delivered seller parts
@@ -65,6 +58,8 @@ export interface PurchaseInfo {
   /** Unique id of the purchase (order / membership). */
   refId: string;
   refType: string;
+  /** Tells repeated purchases of one reference apart (a club joined again after a refund); defaults to `refId`. */
+  key?: string;
   title: string;
   amount: number;
   /** Shop orders: the full price delivered. The coach's percent is of this, never more than `amount`. */
@@ -83,7 +78,7 @@ export class CoachShareService {
   private readonly log = new Logger(CoachShareService.name);
 
   constructor(
-    private readonly settings: SettingsService,
+    private readonly revenue: RevenueService,
     private readonly wallet: WalletService,
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(RevenueBeneficiary.name) private readonly model: Model<RevenueBeneficiary>,
@@ -130,22 +125,23 @@ export class CoachShareService {
    * The shares of one purchase never add up to more than `amount`: if the rules would, all are scaled down proportionally.
    */
   async onPurchase(p: PurchaseInfo): Promise<number> {
-    const settings = await this.settings.get();
-    const coachRule = settings.coachShare[p.kind];
-    const coachRaw = coachRule ? shareOf(coachRule, p.gross ?? p.amount) : 0;
+    const gross = p.gross ?? p.amount;
+    const club = p.kind === 'club_fee';
+    const { coach: coachRaw, judges } = await this.revenue.split(club ? 'club' : 'store', gross);
+    /** What may be shared out: the platform's side of an order, or a club fee without the judges' part. */
+    const base = p.amount - judges;
     let coachIds = coachRaw ? await this.eligibleCoaches(p.payerId) : [];
     if (p.kind === 'shop_order') coachIds = coachIds.filter((c) => !!p.referrerId?.equals(c));
     const bens = (await this.model.find({ active: true }).sort({ createdAt: 1, _id: 1 }).lean())
       .map((b) => ({ b, raw: b.rules?.[p.kind] ? shareOf(b.rules[p.kind]!, p.amount) : 0 }))
       .filter((x) => x.raw > 0);
-    if (!coachIds.length && !bens.length) return 0;
-
-    const alloc = allocate(p.amount, [
+    const alloc = allocate(base, [
       ...(coachIds.length ? [{ key: 'coach', raw: coachRaw }] : []),
       ...bens.map((x) => ({ key: String(x.b._id), raw: x.raw })),
     ]);
 
     const paid = await this.creditCoaches(coachIds, alloc.coach ?? 0, p);
+    let shared = 0;
     for (const { b } of bens) {
       const amount = alloc[String(b._id)] ?? 0;
       if (!amount) continue;
@@ -153,14 +149,25 @@ export class CoachShareService {
         await this.wallet.credit(b.userId, amount, {
           kind: 'revenue_share',
           description: `سهم‌بری «${b.name}» از «${p.title}» — مبلغ خرید ${faToman(p.amount)}، سهم شما ${faToman(amount)}`,
-          idempotencyKey: `revenue-share:${p.kind}:${p.refId}:${String(b._id)}`,
+          idempotencyKey: `revenue-share:${p.kind}:${p.key ?? p.refId}:${String(b._id)}`,
           ref: { type: p.refType, id: p.refId },
         });
+        shared += amount;
       } catch (e) {
         // One beneficiary's failure must not block the others.
         this.log.error(`revenue share (${b.name}, ${p.refId}) failed: ${e}`);
       }
     }
+    await this.revenue.record({
+      service: club ? 'club' : 'store',
+      ref: { type: p.refType, id: p.refId },
+      key: p.key,
+      gross,
+      coach: coachIds.length ? (alloc.coach ?? 0) : 0,
+      judges,
+      // The sellers' own money (the price minus what SEKO keeps) and the beneficiaries.
+      others: gross - p.amount + shared,
+    });
     return paid;
   }
 
@@ -175,7 +182,7 @@ export class CoachShareService {
       await this.wallet.credit(coachId, amount, {
         kind: 'coach_share',
         description: `سهم مربی از «${p.title}» — مبلغ خرید ${faToman(p.gross ?? p.amount)}، سهم شما ${faToman(amount)}`,
-        idempotencyKey: `coach-share:${p.kind}:${p.refId}:${String(coachId)}`,
+        idempotencyKey: `coach-share:${p.kind}:${p.key ?? p.refId}:${String(coachId)}`,
         ref: { type: p.refType, id: p.refId },
       });
       paid++;
@@ -183,11 +190,20 @@ export class CoachShareService {
     return paid;
   }
 
-  /** A challenge fee: the buyer's coaches share `percent` of the gross. */
-  async onChallengeFee(p: Omit<PurchaseInfo, 'kind'>, percent: number) {
-    const { coachAmount } = splitGross(p.amount, percent);
-    if (!coachAmount) return;
-    await this.safely(`challenge ${p.refId}`, async () => this.creditCoaches(await this.eligibleCoaches(p.payerId), coachAmount, { ...p, kind: 'challenge_fee' }));
+  /**
+   * A fee of an activity the platform runs: the payer's coaches share the rule's part (or `share`, when it was fixed at
+   * the time of sale) and the sale is recorded. Throws when a credit fails; safe to repeat.
+   */
+  async payFee(service: 'challenge' | 'league' | 'competition', p: Omit<PurchaseInfo, 'kind' | 'gross' | 'referrerId'>, share?: number) {
+    const coach = share ?? (await this.revenue.split(service, p.amount)).coach;
+    const coachIds = coach ? await this.eligibleCoaches(p.payerId) : [];
+    await this.creditCoaches(coachIds, coach, { ...p, kind: `${service}_fee` });
+    await this.revenue.record({ service, ref: { type: p.refType, id: p.refId }, gross: p.amount, coach: coachIds.length ? coach : 0 });
+  }
+
+  /** `payFee` right after a purchase, which it must never fail. */
+  onFee(...args: Parameters<CoachShareService['payFee']>) {
+    return this.safely(`${args[0]} ${args[1].refId}`, () => this.payFee(...args));
   }
 
   private async safely(what: string, fn: () => Promise<unknown>) {
@@ -224,7 +240,7 @@ export class CoachShareService {
     if (e.status !== 'video_pending') return;
     return this.safely(`membership ${e.membershipId}`, async () => {
       const m = await this.col('clubmemberships').findOne({ _id: new Types.ObjectId(e.membershipId) });
-      const pay = m?.payment as { amount?: number; status?: string } | undefined;
+      const pay = m?.payment as { amount?: number; status?: string; trackId?: string } | undefined;
       if (!m || !pay?.amount || pay.status !== 'paid') return;
       const club = await this.col('proclubs').findOne({ _id: new Types.ObjectId(e.clubId) });
       await this.onPurchase({
@@ -232,6 +248,7 @@ export class CoachShareService {
         payerId: new Types.ObjectId(e.userId),
         refId: e.membershipId,
         refType: 'club_membership',
+        key: `${e.membershipId}:${pay.trackId}`,
         title: `عضویت ${(club?.title as string | undefined) ?? 'باشگاه'}`,
         amount: pay.amount,
       });

@@ -42,11 +42,12 @@ export class BookingsExpiryJob implements OnApplicationBootstrap, OnModuleDestro
     const holdsReleased = await this.bookings.releaseExpired(now);
     const unconfirmedCancelled = await this.bookings.cancelUnconfirmed(now);
     const completed = await this.bookings.completeEnded(now);
+    const refunds = await this.bookings.repairRefunds();
     // Owner earnings: back-fill missing ledger rows, then credit the owners of sessions that have ended.
     await this.earnings.recordMissing();
     const settled = await this.earnings.settleDue(now);
-    if (holdsReleased || unconfirmedCancelled || completed || settled) {
-      this.log.log(`released ${holdsReleased} holds, cancelled ${unconfirmedCancelled} unconfirmed, completed ${completed} bookings, settled ${settled} earnings`);
+    if (holdsReleased || unconfirmedCancelled || completed || refunds || settled) {
+      this.log.log(`released ${holdsReleased} holds, cancelled ${unconfirmedCancelled} unconfirmed, completed ${completed} bookings, finished ${refunds} refunds, settled ${settled} earnings`);
     }
     return { holdsReleased, unconfirmedCancelled, completed, settled };
   }

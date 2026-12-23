@@ -1,3 +1,4 @@
+import { DEFAULT_GAME_POINTS, DEFAULT_REVENUE_SETTINGS } from '@seko/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PlatformSettings } from '@/features/admin/platform-api';
@@ -7,7 +8,7 @@ import SettingsPage from './SettingsPage';
 afterEach(() => vi.unstubAllGlobals());
 
 const settings: PlatformSettings = {
-  revenue: { competitionCoachPercent: null, challengeCoachPercent: 0, platformCourseCoachPercent: 5, coachCourseCoachPercent: 85, tuitionCoachPercent: 100, clubJudgesPercent: 30 },
+  revenue: DEFAULT_REVENUE_SETTINGS, gamePoints: DEFAULT_GAME_POINTS,
   platformFeePercent: 0,
   withdrawalMin: 50_000,
   tuitionDueDay: 5,

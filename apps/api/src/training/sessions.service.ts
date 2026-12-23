@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type Model, Types, isValidObjectId } from 'mongoose';
 import type { AttendanceInput, AttendanceStatus } from '@seko/shared';
 import { ClassSession, ClassSessionDocument, ParentLink, TrainingClass } from './training.schemas.js';
@@ -7,6 +8,7 @@ import { ClassesService } from './classes.service.js';
 import { RosterService, type Id, oid } from './roster.service.js';
 import { InsightsService } from './insights.service.js';
 import { BadgesService } from './badges.service.js';
+import { DomainEvents, type GameActivityEvent } from '../notifications/domain-events.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { AppException } from '../common/errors.js';
 import { tehranDate, tehranInstant, weekdayOf } from './tehran.js';
@@ -34,6 +36,7 @@ export class SessionsService {
     private readonly insights: InsightsService,
     private readonly badges: BadgesService,
     private readonly notifications: NotificationsService,
+    private readonly events: EventEmitter2,
   ) {}
 
   /** The coach's agenda for a Tehran date: scheduled classes merged with sessions already opened. */
@@ -135,6 +138,9 @@ export class SessionsService {
       .findOneAndUpdate({ _id: s._id }, { $set: { attendance: merged, recordedAt: new Date() } }, { returnDocument: 'after' })
       .exec();
     const changed = input.records.filter((r) => prior.get(r.studentId) !== r.status);
+    for (const r of changed) {
+      this.events.emit(DomainEvents.GameActivity, { userId: r.studentId, kind: 'attendance', ref: s.id as string, day: s.date, undo: r.status === 'absent' } satisfies GameActivityEvent);
+    }
     this.afterRecord(c?.title ?? '', updated!, changed).catch((e) => this.log.error(`after attendance failed: ${e}`));
     return this.detailDto(updated!);
   }

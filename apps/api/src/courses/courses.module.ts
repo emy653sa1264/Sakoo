@@ -2,14 +2,16 @@ import { Body, Controller, Get, HttpCode, Injectable, Module, type OnModuleInit,
 import { InjectModel, MongooseModule, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { Response } from 'express';
 import { type HydratedDocument, type Model, Types, isValidObjectId } from 'mongoose';
-import { CourseInput, CourseReview, type CourseDto, type CourseStatus, type CourseType, splitGross } from '@seko/shared';
+import { CourseInput, CourseReview, type CourseDto, type CourseAudience, type CourseStatus, type CourseType } from '@seko/shared';
 import { z } from 'zod';
 import { Roles } from '../auth/roles.decorator.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { User, UserSchema, type UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 import { AppException } from '../common/errors.js';
-import { SettingsService } from '../settings/settings.module.js';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { RevenueService } from '../revenue/revenue.module.js';
+import { DomainEvents, type GameActivityEvent } from '../notifications/domain-events.js';
 import { FilesModule } from '../files/files.controller.js';
 import { FilesService } from '../files/files.service.js';
 import { WalletModule } from '../wallet/wallet.module.js';
@@ -29,6 +31,8 @@ export class Lesson {
 @Schema({ collection: 'courses', timestamps: true })
 export class Course {
   @Prop({ required: true, type: String }) type: CourseType;
+  /** `parents`: a service of the parents section, sold to parents only and split by its own rule. */
+  @Prop({ required: true, type: String, default: 'all' }) audience: CourseAudience;
   /** The teaching coach (earns the share). */
   @Prop({ type: Types.ObjectId, required: true, index: true }) coachId: Types.ObjectId;
   @Prop({ required: true }) title: string;
@@ -62,7 +66,11 @@ CourseEnrollmentSchema.index({ courseId: 1, userId: 1 }, { unique: true });
 
 const notFound = () => new AppException('NOT_FOUND', 'دوره پیدا نشد.', 404);
 const isAdmin = (u: UserDocument) => u.roles.some((r) => r.role === 'super_admin' && r.status === 'approved');
+const isParent = (u: UserDocument) => u.roles.some((r) => r.role === 'parent' && r.status === 'approved');
 const PayInput = z.object({ payWith: z.enum(['wallet', 'gateway']) }).strict();
+
+/** Which revenue rule a course sells under. */
+const serviceOf = (c: Course) => (c.audience === 'parents' ? 'parents' : c.type === 'platform' ? 'platformCourse' : 'coachCourse');
 
 @Injectable()
 export class CoursesService implements OnModuleInit {
@@ -72,7 +80,8 @@ export class CoursesService implements OnModuleInit {
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly wallet: WalletService,
     private readonly payments: PaymentsService,
-    private readonly settings: SettingsService,
+    private readonly revenue: RevenueService,
+    private readonly events: EventEmitter2,
     private readonly files: FilesService,
   ) {}
 
@@ -94,6 +103,7 @@ export class CoursesService implements OnModuleInit {
       return {
         id: c.id as string,
         type: c.type,
+        audience: c.audience,
         title: c.title,
         description: c.description,
         price: c.price,
@@ -128,14 +138,14 @@ export class CoursesService implements OnModuleInit {
   /** Published courses, or any the user manages or bought. */
   private async visible(user: UserDocument, id: string) {
     const c = await this.find(id);
-    if (c.status === 'published' || isAdmin(user) || c.coachId.equals(user._id)) return c;
+    if (isAdmin(user) || c.coachId.equals(user._id) || (c.status === 'published' && (c.audience !== 'parents' || isParent(user)))) return c;
     if (await this.enrollments.exists({ courseId: c._id, userId: user._id, paid: true })) return c;
     throw notFound();
   }
 
   async list(user: UserDocument) {
     const bought = await this.enrollments.find({ userId: user._id, paid: true }).distinct('courseId');
-    const rows = await this.courses.find({ $or: [{ status: 'published' }, { _id: { $in: bought } }] }).sort({ createdAt: -1 }).limit(200);
+    const rows = await this.courses.find({ $or: [{ status: 'published', ...(isParent(user) ? {} : { audience: { $ne: 'parents' } }) }, { _id: { $in: bought } }] }).sort({ createdAt: -1 }).limit(200);
     return { items: await this.dtos(rows, user) };
   }
 
@@ -175,6 +185,7 @@ export class CoursesService implements OnModuleInit {
       title: input.title,
       description: input.description,
       price: input.price,
+      audience: input.audience,
       lessons: await this.lessonsOf(user, input, c?.lessons ?? []),
       type,
       coachId,
@@ -197,7 +208,7 @@ export class CoursesService implements OnModuleInit {
     const key = { courseId: c._id, userId: user._id };
     const old = await this.enrollments.findOne(key);
     if (old?.paid) {
-      await this.payTeacher(old, c.title);
+      await this.payTeacher(old, c);
       return { course: await this.dto(c, user) };
     }
     if (c.status !== 'published') throw new AppException('COURSE_CLOSED', 'این دوره در حال فروش نیست.', 409);
@@ -218,25 +229,37 @@ export class CoursesService implements OnModuleInit {
       });
       paidAmount = Math.abs(entry.amount);
     }
-    await this.markPaid(e, c, paidAmount);
+    const paid = await this.markPaid(e, c, paidAmount);
+    // A gateway payment of the same course landed first: the wallet money goes back.
+    if (paidAmount && paid.paymentId) {
+      await this.wallet.credit(user._id, paidAmount, {
+        kind: 'refund',
+        description: `بازگشت وجه پرداخت تکراری دورهٔ «${c.title}»`,
+        idempotencyKey: `course:${e.id}:revert`,
+        ref: { type: 'course_enrollment', id: e.id },
+      });
+    }
     return { course: await this.dto(c, user) };
   }
 
   /** unpaid → paid with the split fixed; one winner under concurrency. */
   private async markPaid(e: EnrollmentDocument, c: CourseDocument, price: number, paymentId?: Types.ObjectId) {
-    const { revenue } = await this.settings.get();
-    const percent = c.type === 'platform' ? revenue.platformCourseCoachPercent : revenue.coachCourseCoachPercent;
+    const { coach } = await this.revenue.split(serviceOf(c), price);
     await this.enrollments.updateOne(
       { _id: e._id, paid: false },
-      { $set: { paid: true, price, coachId: c.coachId, coachAmount: splitGross(price, percent).coachAmount, paidAt: new Date(), ...(paymentId ? { paymentId } : {}) } },
+      { $set: { paid: true, price, coachId: c.coachId, coachAmount: coach, paidAt: new Date(), ...(paymentId ? { paymentId } : {}) } },
     );
     const paid = (await this.enrollments.findById(e._id))!;
-    await this.payTeacher(paid, c.title);
+    await this.payTeacher(paid, c);
     return paid;
   }
 
-  private async payTeacher(e: EnrollmentDocument, title: string) {
-    if (!e.coachAmount) return;
+  private async payTeacher(e: EnrollmentDocument, c: CourseDocument) {
+    if (e.coachAmount) await this.creditTeacher(e, c.title);
+    await this.revenue.record({ service: serviceOf(c), ref: { type: 'course_enrollment', id: e.id }, gross: e.price, coach: e.coachAmount });
+  }
+
+  private async creditTeacher(e: EnrollmentDocument, title: string) {
     await this.wallet.credit(e.coachId, e.coachAmount, {
       kind: 'course_earning',
       description: `درآمد فروش دورهٔ «${title}»`,
@@ -264,7 +287,8 @@ export class CoursesService implements OnModuleInit {
     const c = await this.find(id);
     if (!c.lessons.some((l) => String(l._id) === lessonId)) throw notFound();
     const mine = { courseId: c._id, userId: user._id, paid: true };
-    await this.enrollments.updateOne({ ...mine, done: { $ne: lessonId } }, { $push: { done: lessonId, doneAt: new Date() } });
+    const first = await this.enrollments.updateOne({ ...mine, done: { $ne: lessonId } }, { $push: { done: lessonId, doneAt: new Date() } });
+    if (first.modifiedCount) this.events.emit(DomainEvents.GameActivity, { userId: user.id, kind: 'lesson', ref: `${c.id}:${lessonId}` } satisfies GameActivityEvent);
     if (!(await this.enrollments.exists(mine))) throw new AppException('NOT_ENROLLED', 'ابتدا دوره را بخرید.', 409);
     return this.dto(c, user);
   }

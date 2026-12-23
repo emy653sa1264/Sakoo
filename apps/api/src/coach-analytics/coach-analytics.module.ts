@@ -8,6 +8,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 import { deliveredTotal, platformKept } from '../coach-share/coach-share.module.js';
+import { RevenueService } from '../revenue/revenue.module.js';
 import { SettingsService } from '../settings/settings.module.js';
 import { JALALI_MONTHS, jalali, jalaliMonthStart, tehranDate, tehranInstant } from '../training/tehran.js';
 
@@ -25,11 +26,11 @@ interface Entry {
   refId?: string;
 }
 
-function sourceOf(e: Entry): CoachIncomeSource {
-  if (e.kind === 'tuition_income') return 'parents';
-  if (e.kind === 'course_earning') return 'courses';
+function sourceOf(e: Entry, parents: Set<string>): CoachIncomeSource {
+  if (e.kind === 'tuition_income') return 'tuition';
+  if (e.kind === 'course_earning') return parents.has(e.refId ?? '') ? 'parents' : 'courses';
   if (e.kind === 'space_earning') return 'spaces';
-  if (e.kind === 'competition_earning' || (e.kind === 'coach_share' && e.refType === 'club_membership')) return 'clubs';
+  if (e.kind === 'competition_earning' || (e.kind === 'coach_share' && (e.refType === 'club_membership' || e.refType === 'competition_registration'))) return 'clubs';
   if (e.kind === 'shop_sale' || (e.kind === 'coach_share' && e.refType === 'order')) return 'store';
   return 'other';
 }
@@ -41,6 +42,7 @@ export class CoachAnalyticsController {
   constructor(
     @InjectConnection() private readonly connection: Connection,
     private readonly settings: SettingsService,
+    private readonly revenue: RevenueService,
   ) {}
 
   private col(name: string) {
@@ -51,7 +53,11 @@ export class CoachAnalyticsController {
   private async split(e: Entry): Promise<{ gross: number | null; platform: number | null }> {
     const unknown = { gross: null, platform: null };
     const id = e.refId;
-    if (!id || !isValidObjectId(id)) return unknown;
+    if (!id) return unknown;
+    // The engine's own record; the look-ups below cover sales made before it existed. A seller's part is not the whole order.
+    const row = e.refType && e.kind !== 'shop_sale' ? await this.revenue.find(e.refType, id) : null;
+    if (row) return { gross: row.gross, platform: row.platform };
+    if (!isValidObjectId(id)) return unknown;
     const oid = new Types.ObjectId(id);
     if (e.kind === 'tuition_income') {
       const r = await this.col('tuition_payments').findOne({ _id: oid });
@@ -97,10 +103,14 @@ export class CoachAnalyticsController {
       .toArray()) as unknown as Entry[];
     const months = starts.map((s) => ({ label: JALALI_MONTHS[jalali(s).m - 1]!, total: 0, bySource: zero() }));
     const bySource = zero();
+    const sold = await this.col('revenue_ledger')
+      .find({ service: 'parents', refId: { $in: entries.filter((e) => e.kind === 'course_earning').map((e) => e.refId ?? '') } }, { projection: { refId: 1 } })
+      .toArray();
+    const parents = new Set(sold.map((r) => r.refId as string));
     for (const e of entries) {
       const day = tehranDate(e.createdAt);
       const m = months[starts.filter((s) => day >= s).length - 1]!;
-      const src = sourceOf(e);
+      const src = sourceOf(e, parents);
       m.bySource[src] += e.amount;
       m.total += e.amount;
       bySource[src] += e.amount;
@@ -111,7 +121,7 @@ export class CoachAnalyticsController {
       this.col('course_enrollments').distinct('userId', { coachId: user._id, paid: true }),
     ]);
     const transactions = await Promise.all(
-      entries.slice(0, 50).map(async (e) => ({ id: String(e._id), at: e.createdAt.toISOString(), description: e.description, source: sourceOf(e), coach: e.amount, ...(await this.split(e)) })),
+      entries.slice(0, 50).map(async (e) => ({ id: String(e._id), at: e.createdAt.toISOString(), description: e.description, source: sourceOf(e, parents), coach: e.amount, ...(await this.split(e)) })),
     );
     return { total: months.reduce((n, m) => n + m.total, 0), bySource, months, activeStudents, newStudents, courseBuyers: buyers.length, transactions };
   }

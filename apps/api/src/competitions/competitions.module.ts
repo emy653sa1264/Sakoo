@@ -27,6 +27,7 @@ import { PaymentsModule } from '../payments/payments.module.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { EarningsModule } from '../earnings/earnings.module.js';
+import { CoachShareModule } from '../coach-share/coach-share.module.js';
 import { CompetitionsService } from './competitions.service.js';
 import { RegistrationsService } from './registrations.service.js';
 import { BracketsService } from './brackets.service.js';
@@ -63,6 +64,7 @@ import {
     PaymentsModule,
     SettingsModule,
     EarningsModule,
+    CoachShareModule,
   ],
   providers: [CompetitionsService, RegistrationsService, BracketsService, CardsService, CompetitionEarningsService, CompetitionsJob],
   // Static prefixes (`manage`, `registrations`, `cards`, `matches`, ...) are registered before the public `competitions/:id`.

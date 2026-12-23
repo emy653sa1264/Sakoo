@@ -55,7 +55,8 @@ export class RevenueShareController {
     const user = await this.users.findOne({ mobile: input.mobile }).select({ _id: 1 }).lean();
     if (!user) throw new AppException('USER_NOT_FOUND', 'کاربری با این شمارهٔ موبایل یافت نشد؛ ذی‌نفع باید کاربر ثبت‌نام‌شده باشد.', 404);
     const others = (await this.model.find(selfId ? { _id: { $ne: new Types.ObjectId(selfId) } } : {}).lean()).map((o) => ({ active: o.active, rules: o.rules }));
-    assertPercentRoom((await this.settings.get()).coachShare, [...others, { active: input.active, rules: input.rules }]);
+    const settings = await this.settings.get();
+    assertPercentRoom(settings.coachShare, [...others, { active: input.active, rules: input.rules }], settings.revenue.clubJudgesPercent);
     const { mobile: _mobile, ...rest } = input;
     return { ...rest, userId: user._id };
   }

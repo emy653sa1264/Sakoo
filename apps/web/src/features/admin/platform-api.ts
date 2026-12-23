@@ -114,6 +114,7 @@ export interface PlatformSettings {
   /** Coach revenue share per purchase kind. */
   coachShare: Record<CoachShareKind, CoachShareRule>;
   revenue: import('@seko/shared').RevenueSettings;
+  gamePoints: import('@seko/shared').GamePoints;
   updatedAt?: string;
 }
 

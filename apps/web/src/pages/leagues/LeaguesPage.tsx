@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { LoadError, Loading, Panel } from '@/features/coach/ui';
 import { fetchLeagues, joinLeague, leagueKeys } from '@/features/leagues/api';
 import { ProgressLine } from '@/features/onboarding/GettingStarted';
-import { faDate, faNum } from '@/lib/format';
+import { faDate, faMoney, faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /** Where a student goes to do an automatically counted mission. */
@@ -33,12 +33,12 @@ function Stages({ league }: { league: LeagueDto }) {
         <ul className="mt-3 space-y-2">
           {stage.missions.map((m, j) => {
             const done = p?.missions[j]?.done;
-            const action = m.kind !== 'coach' && live && !done && !p?.locked ? ACTION[m.kind] : undefined;
+            const action = m.kind !== 'coach' && m.kind !== 'parent' && live && !done && !p?.locked ? ACTION[m.kind] : undefined;
             return (
               <li key={j} className="flex items-center justify-between gap-3 rounded-control bg-white p-3">
                 <div>
                   <p className="text-sm font-bold text-ink">{m.title}</p>
-                  <p className="text-[13px] text-ink-2">{done ? 'انجام شد ✓' : m.kind === 'coach' ? 'مربی شما تأیید می‌کند' : `${faNum(p?.missions[j]?.have ?? 0)} از ${faNum(m.target)}`}</p>
+                  <p className="text-[13px] text-ink-2">{done ? 'انجام شد ✓' : m.kind === 'coach' ? 'مربی شما تأیید می‌کند' : m.kind === 'parent' ? 'والدین شما تأیید می‌کنند (اگر وصل نیستند، مربی)' : `${faNum(p?.missions[j]?.have ?? 0)} از ${faNum(m.target)}`}</p>
                 </div>
                 {action && (
                   <Button asChild size="sm"><Link to={action[0]}>{action[1]}</Link></Button>
@@ -90,7 +90,7 @@ export default function LeaguesPage() {
               </p>
             </div>
           ) : (
-            !l.ended && l.active && <Button className="mb-4" disabled={join.isPending} onClick={() => join.mutate(l.id)}>پیوستن به لیگ</Button>
+            !l.ended && l.active && <Button className="mb-4" disabled={join.isPending} onClick={() => join.mutate(l.id)}>{l.fee ? `پرداخت ${faMoney(l.fee)} از کیف پول و پیوستن` : 'پیوستن رایگان به لیگ'}</Button>
           )}
           <Stages league={l} />
           {!!l.ranking.length && (

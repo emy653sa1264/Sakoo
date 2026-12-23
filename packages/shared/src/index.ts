@@ -21,3 +21,4 @@ export * from './analytics';
 export * from './competition-engine';
 export * from './competition-bracket';
 export * from './competition';
+export * from './game';

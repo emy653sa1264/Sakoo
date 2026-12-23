@@ -1,3 +1,4 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, type QueryFilter, Types, isValidObjectId } from 'mongoose';
@@ -23,6 +24,7 @@ import { WalletService } from '../wallet/wallet.service.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import type { PaymentDocument } from '../payments/payment.schema.js';
 import { SettingsService } from '../settings/settings.module.js';
+import { DomainEvents, type GameActivityEvent } from '../notifications/domain-events.js';
 import { AppException } from '../common/errors.js';
 import type { UserDocument } from '../users/user.schema.js';
 
@@ -47,6 +49,7 @@ export class RegistrationsService {
     private readonly wallet: WalletService,
     private readonly payments: PaymentsService,
     private readonly settings: SettingsService,
+    private readonly events: EventEmitter2,
   ) {}
 
   // ── dto ────────────────────────────────────────────────────────────────
@@ -226,7 +229,7 @@ export class RegistrationsService {
     const paid = await this.regs.findOneAndUpdate(
       filter,
       {
-        $set: { status: 'registered', paymentStatus: 'paid', paidAt: now, payWith: extra.payWith, commissionPercent: q.commissionPercent, commissionAmount: q.commissionAmount, ownerEarning: q.ownerEarning, ...(extra.paymentId ? { paymentId: extra.paymentId } : {}) },
+        $set: { status: 'registered', paymentStatus: 'paid', paidAt: now, payWith: extra.payWith, commissionPercent: q.commissionPercent, commissionAmount: q.commissionAmount, ownerEarning: q.ownerEarning, toCoaches: q.toCoaches, ...(extra.paymentId ? { paymentId: extra.paymentId } : {}) },
         $unset: { holdExpiresAt: '' },
       },
       { returnDocument: 'after' },
@@ -242,11 +245,16 @@ export class RegistrationsService {
     await this.earnings.record(paid, comp);
     let current = paid;
     if (comp.rules.autoCategorize && !paid.categoryId) current = (await this.recategorize(paid, comp)).reg;
+    this.played(paid, false);
     const card = await this.cards.issue(current, comp);
     const done = await this.regs.findOneAndUpdate({ _id: paid._id }, { $set: { cardCode: card.code, bibNumber: card.bibNumber } }, { returnDocument: 'after' });
     this.comps.notify([paid.payerId], 'Registered', `ثبت‌نام «${paid.athleteName}» در «${comp.title}» انجام شد.${card.bibNumber ? ` شمارهٔ شرکت‌کننده: ${card.bibNumber}` : ''}`, '/competitions/registrations', { competitionId: comp.id, registrationId: paid.id });
     this.comps.notify([comp.ownerId], 'Registered', `ثبت‌نام جدید در «${comp.title}»: ${paid.athleteName}`, '/club/competitions', { competitionId: comp.id });
     return done ?? current;
+  }
+
+  private played(r: CompetitionRegistrationDocument, undo: boolean) {
+    this.events.emit(DomainEvents.GameActivity, { userId: String(r.athleteId), kind: 'competition', ref: r.id as string, undo } satisfies GameActivityEvent);
   }
 
   /** Resumes payment of a held registration. */
@@ -329,6 +337,7 @@ export class RegistrationsService {
     }
     await this.earnings.voidFor(reg._id);
     await this.cards.revoke(reg._id);
+    this.played(reg, true);
     const done = await this.regs.findOneAndUpdate({ _id: reg._id }, { $set: { paymentStatus: 'refunded', refundAmount: reg.fee } }, { returnDocument: 'after' });
     this.comps.notify([reg.payerId], 'Registered', `ثبت‌نام «${reg.athleteName}» در «${reg.competitionTitle}» لغو شد.${reg.fee ? ' مبلغ پرداختی به کیف پول برگشت.' : ''} ${note}`.trim(), '/competitions/registrations', { registrationId: reg.id });
     return done ?? reg;
@@ -384,6 +393,15 @@ export class RegistrationsService {
     await this.comps.record(actorOf(user), 'competition.cancel', comp.id, { status: { before: comp.status, after: 'cancelled' }, reason: { before: null, after: reason } });
     await this.sweepCancelled(comp._id, now, reason);
     return this.comps.toDto((await this.competitions.findById(comp._id))!, { owner: true });
+  }
+
+  /** Finishes the sweep of every cancelled competition that still has open holds or unrefunded registrations. */
+  async sweepAllCancelled(now: Date): Promise<number> {
+    const open = await this.regs.distinct('competitionId', { $or: [{ status: 'pending_payment' }, { status: 'registered', paymentStatus: 'paid' }] });
+    const cancelled = await this.competitions.find({ _id: { $in: open }, status: CompetitionStatus.Cancelled }).select({ _id: 1 }).lean();
+    let n = 0;
+    for (const c of cancelled) n += await this.sweepCancelled(c._id, now);
+    return n;
   }
 
   /** Releases holds and refunds paid registrations of a cancelled competition (also run by the job after a crash). */

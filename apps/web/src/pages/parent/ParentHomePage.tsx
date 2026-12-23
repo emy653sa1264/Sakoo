@@ -1,6 +1,8 @@
 import { GettingStarted } from '@/features/onboarding/GettingStarted';
 import type { AttendanceStatus } from '@seko/shared';
 import { CalendarCheck, CalendarClock, Check, ClipboardList, Clock, MessageSquare, TrendingUp, X } from 'lucide-react';
+import { GameCard } from '@/features/game/GameCard';
+import { PendingMissions } from '@/features/leagues/PendingMissions';
 import { CoachAdsStrip } from '@/features/engagement/CoachAds';
 import { Link } from 'react-router';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -70,6 +72,8 @@ function ChildOverview({ child }: { child: ChildSummary }) {
       {d && (
         <div className="space-y-4">
           <TodayCard d={d} first={first} />
+          <PendingMissions as="parent" hideEmpty />
+          <GameCard />
           <CoachAdsStrip />
 
           <div className="grid gap-4 lg:grid-cols-3">

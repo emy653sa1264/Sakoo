@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { Model } from 'mongoose';
 import { toPersianDigits } from '@seko/shared';
 import { Badge, type BadgeKind, ClassSession, ParentLink } from './training.schemas.js';
 import { type Id, oid } from './roster.service.js';
+import { DomainEvents, type GameActivityEvent } from '../notifications/domain-events.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 
 /** Attendance milestones (present or late marks) that earn a badge. */
@@ -16,6 +18,7 @@ export class BadgesService {
     @InjectModel(ClassSession.name) private readonly sessions: Model<ClassSession>,
     @InjectModel(ParentLink.name) private readonly parentLinks: Model<ParentLink>,
     private readonly notifications: NotificationsService,
+    private readonly events: EventEmitter2,
   ) {}
 
   /** Awards a badge once per (student, key). Returns the badge and whether it was newly created. */
@@ -41,6 +44,8 @@ export class BadgesService {
     const created = r.upsertedCount > 0;
     const badge = (await this.badges.findOne({ studentId: oid(studentId), key: b.key }).lean())!;
     if (created) {
+      // Badges the game itself gives must not earn points again.
+      if (!b.key.startsWith('game:')) this.events.emit(DomainEvents.GameActivity, { userId: String(studentId), kind: 'badge', ref: b.key } satisfies GameActivityEvent);
       const parents = (await this.parentLinks.find({ studentId: oid(studentId) }, { parentId: 1 }).lean()).map((l) => l.parentId);
       await this.notifications.notifyMany([oid(studentId), ...parents], {
         type: 'badge_awarded',

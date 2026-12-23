@@ -9,8 +9,8 @@ import { faDate, faMoney, faNum } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /** Fixed hue per source (CVD-validated order); text stays in ink, and every value is also in a label or table. */
-const COLOR: Record<CoachIncomeSource, string> = { parents: '#2a78d6', courses: '#1baf7a', clubs: '#eda100', store: '#008300', spaces: '#4a3aa7', other: '#e34948' };
-const RANGES = [3, 6, 12] as const;
+const COLOR: Record<CoachIncomeSource, string> = { parents: '#e87ba4', tuition: '#2a78d6', courses: '#1baf7a', clubs: '#eda100', store: '#008300', spaces: '#4a3aa7', other: '#e34948' };
+const RANGES = [1, 3, 6, 12] as const;
 
 const Dot = ({ s }: { s: CoachIncomeSource }) => <span aria-hidden="true" className="inline-block size-3 shrink-0 rounded-[3px]" style={{ background: COLOR[s] }} />;
 
@@ -85,7 +85,7 @@ export default function CoachAnalyticsPage() {
         <div role="group" aria-label="بازهٔ زمانی" className="flex rounded-control bg-white p-1 shadow-card">
           {RANGES.map((r) => (
             <button key={r} type="button" aria-pressed={r === range} onClick={() => setRange(r)} className={cn('rounded-control px-4 py-2 text-sm font-bold', r === range ? 'bg-primary text-white' : 'text-ink-2')}>
-              {faNum(r)} ماه
+              {r === 1 ? 'این ماه' : `${faNum(r)} ماه`}
             </button>
           ))}
         </div>

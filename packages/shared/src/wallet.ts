@@ -41,6 +41,7 @@ export const WalletEntryKind = {
   TuitionIncome: 'tuition_income',
   ClubFee: 'club_fee',
   ChallengeFee: 'challenge_fee',
+  LeagueFee: 'league_fee',
   CourseFee: 'course_fee',
   CourseEarning: 'course_earning',
   ShopOrder: 'shop_order',
@@ -79,6 +80,7 @@ export const WalletEntryKindLabels: Record<WalletEntryKind, string> = {
   tuition_income: 'دریافت شهریه',
   club_fee: 'هزینه عضویت کلوب',
   challenge_fee: 'هزینه ثبت‌نام چالش',
+  league_fee: 'هزینه ورود به لیگ',
   course_fee: 'خرید دوره',
   course_earning: 'درآمد دوره',
   shop_order: 'خرید از فروشگاه',
@@ -194,10 +196,10 @@ export type RevenueBeneficiaryInput = z.infer<typeof revenueBeneficiaryInput>;
 
 type Rules = Partial<Record<CoachShareKind, CoachShareRule>>;
 
-/** Sum of the percent shares enabled for `kind`: the coach rule plus every active beneficiary. Must stay <= 100. */
-export function percentTotal(kind: CoachShareKind, coach: Rules | undefined, beneficiaries: { active: boolean; rules?: Rules }[]): number {
+/** Sum of the percent shares enabled for `kind`: the coach rule, the judges (club fees) and every active beneficiary. Must stay <= 100. */
+export function percentTotal(kind: CoachShareKind, coach: Rules | undefined, beneficiaries: { active: boolean; rules?: Rules }[], judgesPercent = 0): number {
   const pct = (r?: CoachShareRule) => (r?.enabled && r.mode === 'percent' ? r.value : 0);
-  return pct(coach?.[kind]) + beneficiaries.reduce((n, b) => n + (b.active ? pct(b.rules?.[kind]) : 0), 0);
+  return pct(coach?.[kind]) + (kind === 'club_fee' ? judgesPercent : 0) + beneficiaries.reduce((n, b) => n + (b.active ? pct(b.rules?.[kind]) : 0), 0);
 }
 
-export const PERCENT_TOTAL_ERROR = 'مجموع سهم‌های درصدی (مربی و سایر ذی‌نفعان) برای یک نوع خرید نمی‌تواند از ۱۰۰٪ بیشتر شود.';
+export const PERCENT_TOTAL_ERROR = 'مجموع سهم‌های درصدی (مربی، داوران و سایر ذی‌نفعان) برای یک نوع خرید نمی‌تواند از ۱۰۰٪ بیشتر شود.';

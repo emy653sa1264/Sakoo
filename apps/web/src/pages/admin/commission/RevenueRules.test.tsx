@@ -7,7 +7,7 @@ import { RevenueRules } from './RevenueRules';
 const save = vi.hoisted(() => vi.fn(async () => ({})));
 vi.mock('@/features/admin/platform-api', () => ({
   saveSettings: save,
-  fetchSettings: async () => ({ revenue: DEFAULT_REVENUE_SETTINGS, coachShare: { club_fee: { enabled: false, mode: 'percent', value: 10 } } }),
+  fetchSettings: async () => ({ revenue: DEFAULT_REVENUE_SETTINGS, coachShare: { club_fee: { enabled: false, mode: 'percent', value: 10 }, shop_order: { enabled: true, mode: 'percent', value: 10 } } }),
 }));
 
 describe('RevenueRules', () => {
@@ -23,6 +23,6 @@ describe('RevenueRules', () => {
     expect(within(row).getByText('۶۰٪')).toBeTruthy();
     fireEvent.click(button);
     await waitFor(() => expect(save).toHaveBeenCalled());
-    expect(save.mock.calls[0]).toMatchObject([{ revenue: { clubJudgesPercent: 30, competitionCoachPercent: null }, coachShare: { club_fee: { enabled: true, mode: 'percent', value: 10 } } }]);
+    expect(save.mock.calls[0]).toMatchObject([{ revenue: { clubJudgesPercent: 30, competitionCoachPercent: null, platformCompetitionCoachPercent: 15, parentsCoachPercent: 85, leagueCoachPercent: 0 }, coachShare: { club_fee: { enabled: true, mode: 'percent', value: 10 } } }]);
   });
 });
