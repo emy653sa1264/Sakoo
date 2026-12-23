@@ -60,9 +60,10 @@ export default function CompetitionsPage() {
           <p className="mt-1 text-sm text-ink-2">مسابقه‌های رشته‌های ورزشی را ببینید، ثبت‌نام کنید و کارت دیجیتال ورزشکار بگیرید.</p>
         </div>
         {user && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" size="sm"><Link to="/competitions/my">ثبت‌نام‌های من</Link></Button>
             <Button asChild variant="outline" size="sm"><Link to="/competitions/cards">کارت‌های من</Link></Button>
+            <Button asChild variant="outline" size="sm"><Link to="/competitions/refereeing">داوری من</Link></Button>
           </div>
         )}
       </div>

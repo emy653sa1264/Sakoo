@@ -27,7 +27,7 @@ export default function StudentLinkParentPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-4 lg:space-y-5">
-      <PageTitle title="اتصال حساب والدین" subtitle="والدین فقط حضور، پیشرفت، نشان‌ها و برنامهٔ شما را می‌بینند." />
+      <PageTitle title="اتصال حساب والدین" subtitle="والدین حضور، پیشرفت، نشان‌ها و برنامهٔ شما را می‌بینند و اگر زیر ۱۸ سال باشید، خریدها و ثبت‌نام‌ها را تأیید می‌کنند." />
 
       <Panel title="کد اتصال" as="section">
         {code ? (

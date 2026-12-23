@@ -275,7 +275,7 @@ export const fetchStudents = () => api<StudentRow[]>('/coach/students');
  * The coach registers one of their own students (approved at once; the student gets a sign-in SMS), or — for an
  * existing student account — sends an invitation (`invited: true`) the student must accept.
  */
-export const addStudent = (body: { firstName: string; lastName: string; mobile: string; nationalId: string }) =>
+export const addStudent = (body: { firstName: string; lastName: string; mobile: string; nationalId: string; birthDate: string }) =>
   api<{ id: string; name: string; created?: boolean; invited?: boolean }>('/coach/students', { method: 'POST', body });
 /** «حذف از شاگردان»: ends the link and unenrolls the student from this coach's classes. */
 export const removeStudent = (id: string) => api<void>(`/coach/students/${e(id)}`, { method: 'DELETE' });

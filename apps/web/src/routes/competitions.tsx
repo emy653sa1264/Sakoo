@@ -8,8 +8,8 @@ const page = (path: string, load: () => Promise<{ default: ComponentType }>): Ro
   HydrateFallback: FullPageLoader,
 });
 
-/** Public competitions area, mounted inside PublicLayout. Static segments (`my`, `cards`, `verify`) outrank `:id`. */
-export const competitionsPublicRoutes: RouteObject[] = [
+/** Competitions, courses, game and challenges, mounted inside MemberShell. Static segments (`my`, `cards`, `verify`) outrank `:id`. */
+export const memberRoutes: RouteObject[] = [
   page('/competitions', () => import('@/pages/competitions/CompetitionsPage')),
   page('/competitions/verify/:code', () => import('@/pages/competitions/VerifyCardPage')),
   page('/competitions/:id', () => import('@/pages/competitions/CompetitionDetailPage')),

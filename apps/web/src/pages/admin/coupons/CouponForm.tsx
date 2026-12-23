@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Copy, Wand2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { JalaliDateTimeInput } from '@/components/common/JalaliDateInput';
 import { REQUIRED_LABEL } from '@/components/common/RequiredMark';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +14,7 @@ import { useDisciplines } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 const pad = (n: number) => String(n).padStart(2, '0');
-/** ISO instant → value for `<input type="datetime-local">` in the viewer's zone. */
+/** ISO instant → `YYYY-MM-DDTHH:mm` in the viewer's zone. */
 const toLocal = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const toIso = (v: string) => (v && !Number.isNaN(new Date(v).getTime()) ? new Date(v).toISOString() : '');
 const optNum = (s: string) => (s.trim() === '' ? null : parseFaNumber(s));
@@ -165,10 +166,10 @@ export function CouponForm({ mode, coupon, onDone }: { mode: 'create' | 'edit' |
           <Input id="cp-cap" inputMode="numeric" className={FIELD} value={cap} onChange={(e) => setCap(e.target.value)} />
         </Field>
         <Field id="cp-start" label="شروع" required>
-          <Input id="cp-start" aria-required type="datetime-local" className={FIELD} value={start} onChange={(e) => setStart(e.target.value)} />
+          <JalaliDateTimeInput id="cp-start" aria-required value={start} onChange={setStart} />
         </Field>
         <Field id="cp-end" label="انقضا" required>
-          <Input id="cp-end" aria-required type="datetime-local" className={FIELD} value={end} onChange={(e) => setEnd(e.target.value)} />
+          <JalaliDateTimeInput id="cp-end" aria-required defaultTime="23:59" value={end} onChange={setEnd} />
         </Field>
         <Field id="cp-total" label="سقف کل استفاده" hint="خالی = نامحدود">
           <Input id="cp-total" inputMode="numeric" className={FIELD} value={total} onChange={(e) => setTotal(e.target.value)} />

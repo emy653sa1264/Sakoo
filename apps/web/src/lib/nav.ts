@@ -10,10 +10,8 @@ import {
   ClipboardCheck,
   ClipboardList,
   CreditCard,
-  Dumbbell,
   FileBadge,
   Home,
-  KeyRound,
   LayoutGrid,
   Megaphone,
   Menu,
@@ -76,6 +74,7 @@ export const ROLE_BASE: Record<Role, string> = {
 
 const wallet = (base: string): NavItem => ({ to: `${base}/wallet`, label: 'کیف پول', icon: Wallet });
 const competitions: NavItem = { to: '/competitions', label: 'مسابقات', icon: Trophy };
+const refereeing: NavItem = { to: '/competitions/refereeing', label: 'داوری من', icon: ClipboardCheck };
 const courses: NavItem = { to: '/courses', label: 'دوره‌های آموزشی', icon: GraduationCap };
 const challenges: NavItem = { to: '/challenges', label: 'چالش‌ها', icon: Flame };
 const game: NavItem = { to: '/game', label: 'بازی و امتیاز', icon: Gamepad2 };
@@ -100,6 +99,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/coach/courses', label: 'دوره‌های من', icon: BookOpen, section: 'رشد' },
     { to: '/coach/leagues', label: 'مأموریت‌های لیگ', icon: Medal },
     { to: '/coach/competitions', label: 'مسابقات من', icon: Trophy },
+    refereeing,
     { to: '/coach/offers', label: 'پیشنهادهای تخفیفی', icon: Percent },
     { to: '/coach/spaces', label: 'فضاهای تمرینی', icon: Warehouse, section: 'فضا و رزرو' },
     { to: '/coach/bookings', label: 'رزروها', icon: CalendarCheck },
@@ -134,6 +134,7 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   parent: [
     { to: '/parent', label: 'خانه', icon: Home, end: true },
+    { to: '/parent/consents', label: 'اجازه‌های فرزندان', icon: ShieldCheck, badgeKey: 'pendingConsents' },
     { to: '/parent/services', label: 'بخش والدین', icon: HeartHandshake },
     { to: '/parent/progress', label: 'پیشرفت', icon: TrendingUp },
     { to: '/parent/payments', label: 'پرداخت', icon: CreditCard },
@@ -156,9 +157,10 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: '/club/programs', label: 'برنامه‌های تمرینی', icon: ClipboardList },
     { to: '/club/attendance', label: 'حضور و غیاب', icon: ClipboardCheck },
     { to: '/club/progress', label: 'گزارش پیشرفت', icon: TrendingUp },
-    { to: '/club/registrations', label: 'ثبت‌نام‌ها', icon: FileBadge, badgeKey: 'pendingRegistrations', section: 'باشگاه من' },
+    { to: '/club/registrations', label: 'ثبت‌نام‌ها', icon: FileBadge, section: 'باشگاه من' },
     { to: '/club/announcements', label: 'اطلاعیه‌ها', icon: Megaphone },
     { to: '/club/competitions', label: 'مسابقات من', icon: Trophy },
+    refereeing,
     { to: '/club/offers', label: 'پیشنهادهای تخفیفی', icon: Percent },
     { to: '/club/profile', label: 'پروفایل باشگاه', icon: Building2 },
     { to: '/club/earnings', label: 'درآمد من', icon: HandCoins, section: 'درآمد' },
@@ -178,15 +180,10 @@ export const NAV: Record<Role, NavItem[]> = {
   legal_entity: [
     { to: '/org', label: 'خانه', icon: Home, end: true },
     { to: '/org/profile', label: 'پروفایل سازمان', icon: Building2 },
-    { to: '/org/members', label: 'اعضا', icon: Users },
     { to: '/org/coaches', label: 'مربیان', icon: UserCog },
     { to: '/org/clubs', label: 'باشگاه‌ها', icon: Network },
-    { to: '/org/classes', label: 'کلاس‌ها', icon: CalendarDays },
-    { to: '/org/programs', label: 'برنامه‌های ورزشی', icon: Dumbbell },
     { to: '/org/performance', label: 'گزارش عملکرد', icon: TrendingUp },
-    { to: '/org/finance', label: 'گزارش مالی', icon: Receipt },
     { to: '/org/notifications', label: 'اعلان‌ها', icon: Bell, badgeKey: 'unreadNotifications' },
-    { to: '/org/access', label: 'مدیریت دسترسی', icon: KeyRound },
     wallet('/org'),
     { to: '/shop', label: 'فروشگاه', icon: Store, section: 'سکو' },
     findSpaces,

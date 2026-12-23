@@ -9,14 +9,14 @@ afterEach(() => vi.unstubAllGlobals());
 
 function renderAt(path: string, auth: AuthContextValue = fakeAuth()) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(
+  const view = render(
     <QueryClientProvider client={new QueryClient()}>
       <AuthContext.Provider value={auth}>
         <RouterProvider router={router} />
       </AuthContext.Provider>
     </QueryClientProvider>,
   );
-  return router;
+  return Object.assign(router, { view });
 }
 
 describe('public and auth routes', () => {
@@ -40,6 +40,18 @@ describe('public and auth routes', () => {
     mockFetch({});
     renderAt('/register', fakeAuth({ user: me() }));
     expect(await screen.findByRole('heading', { name: 'با چه نقشی وارد می‌شوید؟' })).toBeInTheDocument();
+  });
+
+  it('/competitions keeps the member menu for members and the public site for visitors', async () => {
+    mockFetch({});
+    const { unmount } = renderAt('/competitions').view;
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.getAllByRole('navigation', { name: 'منوی سایت' }).length).toBeGreaterThan(0);
+    unmount();
+    renderAt('/competitions', fakeAuth({ user: me({ roles: [{ role: 'student', status: 'approved' }] }) }));
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'منوی سایت' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('navigation', { name: 'منوی اصلی' }).length).toBeGreaterThan(0);
   });
 
   it('/register/status requires sign-in', async () => {

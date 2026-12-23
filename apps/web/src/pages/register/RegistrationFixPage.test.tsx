@@ -84,6 +84,24 @@ describe('RegistrationFixPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('lastName: خطا');
   });
 
+  it('asks an old student application for the birth date even when only a document was rejected', async () => {
+    const u = userEvent.setup();
+    upload.mockResolvedValue({ id: 'p2', mime: 'image/jpeg', size: 2048, originalName: 'me.jpg' });
+    let patched: unknown;
+    mockFetch({
+      ...REF,
+      'GET /registrations/mine': () => [
+        { ...APP, role: 'student', data: { firstName: 'علی', lastName: 'رضایی', nationalId: '0084575948', coachCode: '4218', photoFileId: 'p1' }, items: [{ key: 'personal', status: 'ok' }, { key: 'photo', status: 'rejected' }] },
+      ],
+      'PATCH /registrations/a1': (body) => ((patched = body), { ...APP, status: 'pending' }),
+    });
+    renderPage(<RegistrationFixPage />, { path: '/register/fix/a1', pattern: '/register/fix/:id', auth: fakeAuth({ user: me() }) });
+    await u.upload(await screen.findByLabelText('بارگذاری نسخهٔ جدید'), new File(['x'], 'me.jpg', { type: 'image/jpeg' }));
+    await u.type(screen.getByLabelText('تاریخ تولد'), '1370/01/01');
+    await u.click(await screen.findByRole('button', { name: 'ارسال دوباره' }));
+    await waitFor(() => expect(patched).toEqual({ photoFileId: 'p2', birthDate: '1991-03-21' }));
+  });
+
   it('explains when the application is not editable', async () => {
     mockFetch({ ...REF, 'GET /registrations/mine': () => [{ ...APP, status: 'pending' }] });
     renderPage(<RegistrationFixPage />, { path: '/register/fix/a1', pattern: '/register/fix/:id', auth: fakeAuth({ user: me() }) });

@@ -99,7 +99,7 @@ describe('CouponForm', () => {
     await user.type(screen.getByLabelText(/نام کمپین/), 'تست');
     await user.type(screen.getByLabelText(/^کد/), 'TEST-1');
     await user.type(screen.getByLabelText(/مقدار/), '10');
-    fireEvent.change(screen.getByLabelText(/انقضا/), { target: { value: '2000-01-01T00:00' } });
+    fireEvent.change(screen.getByLabelText(/انقضا/), { target: { value: '1378/10/11' } });
     await user.click(screen.getByRole('button', { name: 'فعال‌سازی' }));
     expect(await screen.findByText('تاریخ انقضا باید بعد از تاریخ شروع باشد.')).toBeInTheDocument();
     expect(posted).toEqual([]);

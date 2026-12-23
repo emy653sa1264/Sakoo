@@ -82,7 +82,7 @@ export default function CoachAnalyticsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[26px] font-extrabold text-ink">داشبورد درآمد</h1>
-        <div role="group" aria-label="بازهٔ زمانی" className="flex rounded-control bg-white p-1 shadow-card">
+        <div role="group" aria-label="بازهٔ زمانی" className="flex flex-wrap rounded-control bg-white p-1 shadow-card">
           {RANGES.map((r) => (
             <button key={r} type="button" aria-pressed={r === range} onClick={() => setRange(r)} className={cn('rounded-control px-4 py-2 text-sm font-bold', r === range ? 'bg-primary text-white' : 'text-ink-2')}>
               {r === 1 ? 'این ماه' : `${faNum(r)} ماه`}
@@ -98,7 +98,7 @@ export default function CoachAnalyticsPage() {
             <StatCard icon={UserPlus} label="شاگردان جدید در بازه" value={d.newStudents} tone="saffron" />
             <StatCard icon={GraduationCap} label="خریداران دوره" value={d.courseBuyers} tone="navy" />
           </div>
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="grid gap-4 *:min-w-0 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <Panel title="درآمد ماهانه به تفکیک منبع"><MonthlyChart months={d.months} /></Panel>
             <Panel title="سهم هر منبع"><SourceBars d={d} /></Panel>
           </div>

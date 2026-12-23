@@ -9,7 +9,6 @@ afterEach(() => vi.unstubAllGlobals());
 
 const settings: PlatformSettings = {
   revenue: DEFAULT_REVENUE_SETTINGS, gamePoints: DEFAULT_GAME_POINTS,
-  platformFeePercent: 0,
   withdrawalMin: 50_000,
   tuitionDueDay: 5,
   supportPhone: '',
@@ -32,9 +31,9 @@ describe('/admin/settings', () => {
     const fn = api();
     render();
     expect(await screen.findByRole('heading', { level: 1, name: 'تنظیمات' })).toBeInTheDocument();
-    const fee = await screen.findByLabelText('کارمزد پلتفرم (درصد)');
+    const fee = await screen.findByLabelText('کارمزد فروش فروشندگان (درصد)');
     await userEvent.clear(fee);
-    await userEvent.type(fee, '۷٫۵');
+    await userEvent.type(fee, '۷');
     const min = screen.getByLabelText('حداقل مبلغ برداشت');
     await userEvent.clear(min);
     await userEvent.type(min, '۱۰۰۰۰۰');
@@ -46,11 +45,10 @@ describe('/admin/settings', () => {
     await userEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }));
     await waitFor(() =>
       expect(calls(fn, 'PATCH')[0]?.body).toEqual({
-        platformFeePercent: 7.5,
         withdrawalMin: 100_000,
         tuitionDueDay: 10,
         supportPhone: '02188887777',
-        sellerCommissionPercent: 10,
+        sellerCommissionPercent: 7,
         coachShare: settings.coachShare,
         registrationOpen: { coach: false, student: true, parent: true, club_manager: true, legal_entity: true, seller: true },
       }),
@@ -103,20 +101,10 @@ describe('/admin/settings', () => {
     expect(screen.getByText('روز ماه شمسی (۱ تا ۲۹)؛ شهریهٔ پرداخت‌نشده پس از این روز معوق می‌شود.')).toBeInTheDocument();
   });
 
-  it('reads a decimal fee typed with «/» like the shared number parser', async () => {
-    const fn = api();
-    render();
-    const fee = await screen.findByLabelText('کارمزد پلتفرم (درصد)');
-    await userEvent.clear(fee);
-    await userEvent.type(fee, '۲/۵');
-    await userEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }));
-    await waitFor(() => expect(calls(fn, 'PATCH')[0]?.body).toMatchObject({ platformFeePercent: 2.5 }));
-  });
-
   it('shows validation errors and does not save', async () => {
     const fn = api();
     render();
-    const fee = await screen.findByLabelText('کارمزد پلتفرم (درصد)');
+    const fee = await screen.findByLabelText('کارمزد فروش فروشندگان (درصد)');
     await userEvent.clear(fee);
     await userEvent.type(fee, '۶۰');
     const min = screen.getByLabelText('حداقل مبلغ برداشت');
@@ -126,7 +114,7 @@ describe('/admin/settings', () => {
     await userEvent.clear(day);
     await userEvent.type(day, '۳۱');
     await userEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }));
-    expect(await screen.findByText('کارمزد حداکثر ۵۰٪ است.')).toBeInTheDocument();
+    expect(await screen.findByText('کارمزد فروشندگان باید عدد صحیح بین ۰ و ۵۰ باشد.')).toBeInTheDocument();
     expect(screen.getByText('حداقل برداشت نمی‌تواند کمتر از ۵۰٬۰۰۰ تومان باشد.')).toBeInTheDocument();
     expect(screen.getByText('روز سررسید بین ۱ تا ۲۹ است.')).toBeInTheDocument();
     expect(calls(fn, 'PATCH')).toHaveLength(0);

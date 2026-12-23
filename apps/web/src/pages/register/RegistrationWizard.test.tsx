@@ -209,7 +209,18 @@ describe('RegistrationWizard — student', () => {
     renderPage(<RegistrationWizard />, { path: '/register?role=student', pattern: '/register', auth: fakeAuth({ user: me() }) });
     await fillPerson(u);
     await u.upload(screen.getByLabelText('عکس ۳×۴'), new File(['p'], 'me.jpg', { type: 'image/jpeg' }));
+    // Under 18: a parent's number (not the student's own) and consent are needed too.
+    expect(screen.queryByLabelText('موبایل پدر یا مادر')).not.toBeInTheDocument();
+    await u.type(screen.getByLabelText('تاریخ تولد'), '1395/04/07');
+    await u.type(screen.getByLabelText('موبایل پدر یا مادر'), '09121234567');
     await u.click(await screen.findByRole('button', { name: 'ادامه' }));
+    expect(screen.getByText('رضایت پدر یا مادر الزامی است.')).toBeInTheDocument();
+    await u.click(screen.getByRole('checkbox', { name: /پدر یا مادرم/ }));
+    await u.click(screen.getByRole('button', { name: 'ادامه' }));
+    expect(screen.queryByRole('heading', { name: 'مربی خود را پیدا کنید' })).not.toBeInTheDocument();
+    await u.clear(screen.getByLabelText('موبایل پدر یا مادر'));
+    await u.type(screen.getByLabelText('موبایل پدر یا مادر'), '09121234568');
+    await u.click(screen.getByRole('button', { name: 'ادامه' }));
 
     expect(await screen.findByRole('heading', { name: 'مربی خود را پیدا کنید' })).toBeInTheDocument();
     // Before typing, the hint box is a white card so it stands out on the grey phone background (board 03).

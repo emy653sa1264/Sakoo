@@ -147,11 +147,11 @@ export class OrdersService {
       history: [{ status: 'pending_payment', at: new Date(), by: user._id }],
     });
 
-    if (input.payWith === 'gateway') return this.startGateway(user, order);
     try {
+      if (input.payWith === 'gateway') return await this.startGateway(user, order);
       return { order: await this.payFromWallet(user, order) };
     } catch (e) {
-      // Placing + paying is one step for the user: if the wallet can't cover it, don't leave stock reserved.
+      // Placing + paying is one step for the user: if it can't start (wallet too low, gateway down), leave no order or reserved stock behind.
       await this.cancel(order, 'pending_payment', user._id);
       throw e;
     }

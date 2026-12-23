@@ -1,12 +1,12 @@
 import { RevenueServiceLabels, type RevenueReportDto } from '@seko/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { JalaliDateInput } from '@/components/common/JalaliDateInput';
 import { LoadError, Loading, Panel } from '@/features/coach/ui';
 import { api } from '@/lib/api';
 import { faMoney, faNum } from '@/lib/format';
 
 const MONEY = ['gross', 'coach', 'judges', 'others', 'platform'] as const;
-const dateInput = 'h-11 rounded-control border border-line bg-white px-3 text-sm text-ink';
 
 /** What every section sold and who got it, from the revenue engine's own ledger. */
 export function RevenueReport() {
@@ -18,8 +18,8 @@ export function RevenueReport() {
   return (
     <Panel title="درآمد هر بخش و سهم هر طرف" subtitle="فقط پرداخت‌های نهایی‌شده؛ درآمد مسابقه و رزرو پس از برگزاری ثبت می‌شود.">
       <div className="mb-3 flex flex-wrap gap-3">
-        <input aria-label="گزارش بخش‌ها از تاریخ" type="date" dir="ltr" value={from} onChange={(e) => setFrom(e.target.value)} className={dateInput} />
-        <input aria-label="گزارش بخش‌ها تا تاریخ" type="date" dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} className={dateInput} />
+        <JalaliDateInput aria-label="گزارش بخش‌ها از تاریخ" value={from} onChange={setFrom} className="w-40" />
+        <JalaliDateInput aria-label="گزارش بخش‌ها تا تاریخ" value={to} onChange={setTo} className="w-40" />
       </div>
       {q.isLoading ? <Loading className="min-h-32" /> : !d ? <LoadError error={q.error} /> : !d.rows.length ? <p className="text-sm text-ink-2">در این بازه فروشی ثبت نشده است.</p> : (
         <div className="overflow-x-auto">

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { downloadExport, type AnalyticsFilters } from '@/features/analytics/api';
 import { useCities, useDisciplines, useProvinces } from '@/lib/queries';
+import { JalaliDateInput } from '@/components/common/JalaliDateInput';
 import { cn } from '@/lib/utils';
 
 const field = 'h-11 rounded-control border border-line bg-white px-3 text-sm text-ink outline-none focus:border-primary';
@@ -57,11 +58,11 @@ export function FilterBar({ value, onChange, kind }: { value: AnalyticsFilters; 
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-[13px] text-ink-2">
           از تاریخ
-          <input aria-label="از تاریخ" type="date" dir="ltr" value={value.from ?? ''} onChange={(e) => set({ from: e.target.value || undefined })} className={cn(field, 'mt-1 block')} />
+          <JalaliDateInput aria-label="از تاریخ" value={value.from ?? ''} onChange={(d) => set({ from: d || undefined })} className="mt-1 w-40" />
         </label>
         <label className="text-[13px] text-ink-2">
           تا تاریخ
-          <input aria-label="تا تاریخ" type="date" dir="ltr" value={value.to ?? ''} onChange={(e) => set({ to: e.target.value || undefined })} className={cn(field, 'mt-1 block')} />
+          <JalaliDateInput aria-label="تا تاریخ" value={value.to ?? ''} onChange={(d) => set({ to: d || undefined })} className="mt-1 w-40" />
         </label>
         <select aria-label="رشته" className={field} value={value.sportId ?? ''} onChange={(e) => set({ sportId: e.target.value || undefined })}>
           <option value="">رشته: همه</option>

@@ -104,7 +104,7 @@ describe('registration', () => {
   it('previews the category and registers with the wallet', async () => {
     const fetch = mockFetch({ ...base, 'POST /competitions/c1/register': () => ({ registration: { id: 'r1' } }), 'GET /competitions/cards/mine': () => [] });
     const router = renderAt('/competitions/c1/register', student());
-    await userEvent.type(await screen.findByLabelText(/تاریخ تولد/), '2012-03-01');
+    await userEvent.type(await screen.findByLabelText(/^تاریخ تولد/), '1390/12/11');
     await userEvent.selectOptions(screen.getByLabelText(/جنسیت/), 'male');
     await userEvent.type(screen.getByLabelText(/وزن اعلامی/), '50');
     expect(await screen.findByText(/دستهٔ شما: نوجوانان/)).toBeInTheDocument();
@@ -116,7 +116,7 @@ describe('registration', () => {
   it('blocks an ineligible weight with the engine message', async () => {
     mockFetch(base);
     renderAt('/competitions/c1/register', student());
-    await userEvent.type(await screen.findByLabelText(/تاریخ تولد/), '2012-03-01');
+    await userEvent.type(await screen.findByLabelText(/^تاریخ تولد/), '1390/12/11');
     await userEvent.selectOptions(screen.getByLabelText(/جنسیت/), 'male');
     await userEvent.type(screen.getByLabelText(/وزن اعلامی/), '80');
     expect(await screen.findByText(/دسته‌های وزنی/)).toBeInTheDocument();
@@ -132,7 +132,7 @@ describe('registration', () => {
     });
     renderAt('/competitions/c1/register', fakeAuth({ user: me({ roles: [{ role: 'parent', status: 'approved' }], activeRole: 'parent' }) }));
     await userEvent.selectOptions(await screen.findByLabelText(/فرزند/), 'kid1');
-    await userEvent.type(screen.getByLabelText(/تاریخ تولد/), '2012-03-01');
+    await userEvent.type(screen.getByLabelText(/^تاریخ تولد/), '1390/12/11');
     await userEvent.selectOptions(screen.getByLabelText(/جنسیت/), 'female');
     await userEvent.type(screen.getByLabelText(/وزن اعلامی/), '50');
     await userEvent.click(screen.getByRole('button', { name: /پرداخت .* و ثبت‌نام/ }));

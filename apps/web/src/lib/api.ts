@@ -58,6 +58,17 @@ export function onSessionExpired(cb: () => void): () => void {
   return () => expiredListeners.delete(cb);
 }
 
+/* ---------- under-18 approval ---------- */
+
+const consentListeners = new Set<(e: ApiError) => void>();
+const CONSENT_CODES = new Set(['BIRTH_DATE_REQUIRED', 'GUARDIAN_REQUIRED', 'GUARDIAN_APPROVAL_REQUIRED', 'GUARDIAN_REJECTED']);
+
+/** Called when a payment is refused until an age or a parent's approval is given. Returns an unsubscribe fn. */
+export function onConsentRefused(cb: (e: ApiError) => void): () => void {
+  consentListeners.add(cb);
+  return () => consentListeners.delete(cb);
+}
+
 /* ---------- single-flight refresh ---------- */
 
 let refreshing: Promise<boolean> | null = null;
@@ -130,7 +141,9 @@ async function toApiError(res: Response): Promise<ApiError> {
   } catch {
     /* non-JSON error body */
   }
-  return new ApiError(res.status, code, message);
+  const error = new ApiError(res.status, code, message);
+  if (res.status === 403 && CONSENT_CODES.has(code)) for (const cb of [...consentListeners]) cb(error);
+  return error;
 }
 
 async function send(path: string, init: ApiInit): Promise<Response> {

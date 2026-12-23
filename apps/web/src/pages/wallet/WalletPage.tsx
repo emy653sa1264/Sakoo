@@ -46,7 +46,7 @@ function BalanceCard() {
         <WalletCards className="size-4" aria-hidden="true" />
         موجودی قابل استفاده
       </div>
-      <div className="mt-4 flex items-baseline gap-2">
+      <div className="mt-4 flex flex-wrap items-baseline gap-2">
         {wallet.data ? (
           <span data-testid="wallet-balance" className="text-[40px] leading-none font-black sm:text-[44px]">
             {groupDigits(wallet.data.balance)}
@@ -123,17 +123,17 @@ const DIRECTIONS: { v: Direction; label: string }[] = [
 function LedgerRow({ e }: { e: WalletEntryDto }) {
   const credit = e.amount >= 0;
   return (
-    <li className="flex items-center gap-3 py-3.5">
+    <li className="flex flex-wrap items-center gap-3 py-3.5">
       <span className={cn('grid size-10 shrink-0 place-items-center rounded-full', credit ? 'bg-success-50 text-success' : 'bg-danger-50 text-danger')}>
         {credit ? <ArrowDownLeft className="size-4" aria-hidden="true" /> : <ArrowUpRight className="size-4" aria-hidden="true" />}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-24">
         <div className="text-sm font-bold text-ink [overflow-wrap:anywhere]">{faNum(e.description)}</div>
         <div className="mt-0.5 text-xs text-ink-2">
           {WalletEntryKindLabels[e.kind]} · {faDate(e.createdAt)} · {faTime(e.createdAt)}
         </div>
       </div>
-      <div className="shrink-0 text-end">
+      <div className="ms-auto shrink-0 text-end">
         <div className={cn('text-sm font-extrabold whitespace-nowrap', credit ? 'text-success' : 'text-ink')}>{signed(e.amount)}</div>
         <div className="mt-0.5 text-[11px] text-ink-2">مانده {groupDigits(e.balanceAfter)}</div>
       </div>
@@ -157,7 +157,7 @@ function Ledger() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-extrabold text-ink">تراکنش‌ها</h2>
         <div className="flex flex-wrap items-center gap-2">
-          <div role="radiogroup" aria-label="جهت تراکنش" className="flex rounded-pill bg-surface p-1">
+          <div role="radiogroup" aria-label="جهت تراکنش" className="flex flex-wrap rounded-pill bg-surface p-1">
             {DIRECTIONS.map((d) => (
               <button
                 key={d.v}
@@ -329,11 +329,11 @@ export default function WalletPage() {
   return (
     <div className="space-y-5">
       <PageTitle title="کیف پول" subtitle="موجودی، شارژ، تراکنش‌ها و برداشت" />
-      <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
+      <div className="grid gap-5 *:min-w-0 lg:grid-cols-[1.25fr_1fr]">
         <BalanceCard />
         <TopupCard />
       </div>
-      <div className="grid items-start gap-5 lg:grid-cols-[1.25fr_1fr]">
+      <div className="grid items-start gap-5 *:min-w-0 lg:grid-cols-[1.25fr_1fr]">
         <Ledger />
         <WithdrawalCard />
       </div>

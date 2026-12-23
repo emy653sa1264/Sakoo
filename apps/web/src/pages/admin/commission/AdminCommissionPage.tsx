@@ -2,6 +2,7 @@ import type { CoachShareRule, CommissionBasis, CommissionOverrideScope } from '@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { JalaliDateInput } from '@/components/common/JalaliDateInput';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -94,7 +95,6 @@ export default function AdminCommissionPage() {
   const parsedOverride = parseFaNumber(overrideText);
   const validOverride = targetId.trim().length > 0 && Number.isInteger(parsedOverride) && parsedOverride >= 0 && parsedOverride <= 100;
   const o = overview.data;
-  const dateInput = 'h-11 rounded-control border border-line bg-white px-3 text-sm text-ink';
 
   return (
     <div className="space-y-6">
@@ -155,8 +155,8 @@ export default function AdminCommissionPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-[20px] font-extrabold text-ink">گزارش درآمد رزروها</h2>
           <div className="flex gap-3">
-            <input aria-label="از تاریخ" type="date" dir="ltr" value={from} onChange={(e) => setFrom(e.target.value)} className={dateInput} />
-            <input aria-label="تا تاریخ" type="date" dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} className={dateInput} />
+            <JalaliDateInput aria-label="از تاریخ" value={from} onChange={setFrom} className="w-40" />
+            <JalaliDateInput aria-label="تا تاریخ" value={to} onChange={setTo} className="w-40" />
           </div>
         </div>
         {overview.isLoading ? (

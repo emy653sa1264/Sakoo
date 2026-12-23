@@ -5,13 +5,7 @@ import { ROLE_PAGES } from '@/routes/router';
 
 const roles = Object.keys(ROLE_BASE) as Role[];
 /** Absolute paths mounted outside the role areas (public layout, standalone routes). */
-const TOP_LEVEL = ['/shop', '/challenges', '/game', '/courses', '/competitions', '/spaces', '/bookings'];
-
-/** Placeholders that predate the marketplace (club-manager and organisation dashboards); new ones must not appear. */
-const LEGACY_PLACEHOLDERS: Partial<Record<Role, string[]>> = {
-  club_manager: ['/club/classes', '/club/programs', '/club/attendance', '/club/progress', '/club/finance', '/club/registrations', '/club/announcements'],
-  legal_entity: ['/org/profile', '/org/members', '/org/coaches', '/org/classes', '/org/programs', '/org/performance', '/org/finance', '/org/access'],
-};
+const TOP_LEVEL = ['/shop', '/challenges', '/game', '/courses', '/competitions', '/competitions/refereeing', '/spaces', '/bookings'];
 
 describe('navigation has no dead links', () => {
   it.each(roles)('%s: every in-area nav item has a real page (no placeholder) and every other link is a known top-level route', (role) => {
@@ -25,8 +19,7 @@ describe('navigation has no dead links', () => {
         if (!(ROLE_PAGES[role]?.[rel] ?? SHARED_ROLE_PAGES[rel])) placeholders.push(item.to);
       } else if (!TOP_LEVEL.includes(item.to)) unknown.push(item.to);
     }
-    const legacy = LEGACY_PLACEHOLDERS[role] ?? [];
-    expect({ placeholders: [...new Set(placeholders)].filter((p) => !legacy.includes(p)), unknown }).toEqual({ placeholders: [], unknown: [] });
+    expect({ placeholders, unknown }).toEqual({ placeholders: [], unknown: [] });
   });
 
   it('owners reach their marketplace tools and admins reach every admin module', () => {
@@ -39,8 +32,6 @@ describe('navigation has no dead links', () => {
 
 it.each(roles)('%s can open the full menu on a phone', (role) => {
   expect(MOBILE_TABS[role].at(-1)?.more).toBe(true);
-  // The few phone tabs never lead to a page that is not built yet.
-  expect(MOBILE_TABS[role].map((i) => i.to).filter((to) => LEGACY_PLACEHOLDERS[role]?.includes(to))).toEqual([]);
 });
 
 describe('customer marketplace entries', () => {

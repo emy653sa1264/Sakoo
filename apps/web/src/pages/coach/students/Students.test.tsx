@@ -51,9 +51,10 @@ describe('StudentsPage — افزودن هنرجو', () => {
     await u.type(within(dialog).getByLabelText('نام خانوادگی'), 'احمدی');
     await u.type(within(dialog).getByLabelText('شمارهٔ موبایل هنرجو'), '۰۹۱۲۱۶۰۰۰۱۱');
     await u.type(within(dialog).getByLabelText('کد ملی'), '۰۰۸۴۵۷۵۹۴۸');
+    await u.type(within(dialog).getByLabelText('تاریخ تولد'), '1392/04/07');
     await u.click(within(dialog).getByRole('button', { name: 'افزودن هنرجو' }));
     await waitFor(() =>
-      expect(bodyOf(fetch, 'POST', '/coach/students')).toEqual({ firstName: 'نیما', lastName: 'احمدی', mobile: '09121600011', nationalId: '0084575948' }),
+      expect(bodyOf(fetch, 'POST', '/coach/students')).toEqual({ firstName: 'نیما', lastName: 'احمدی', mobile: '09121600011', nationalId: '0084575948', birthDate: '2013-06-28' }),
     );
     expect(await screen.findByRole('link', { name: /نیما احمدی/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -73,6 +74,7 @@ describe('StudentsPage — افزودن هنرجو', () => {
     await u.type(within(dialog).getByLabelText('نام خانوادگی'), 'احمدی');
     await u.type(within(dialog).getByLabelText('شمارهٔ موبایل هنرجو'), '09121600032');
     await u.type(within(dialog).getByLabelText('کد ملی'), '0084575948');
+    await u.type(within(dialog).getByLabelText('تاریخ تولد'), '1392/04/07');
     await u.click(within(dialog).getByRole('button', { name: 'افزودن هنرجو' }));
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith('دعوت برای نیما احمدی فرستاده شد؛ پس از پذیرش، در شاگردان شما نمایش داده می‌شود.'),
@@ -97,6 +99,7 @@ describe('StudentsPage — افزودن هنرجو', () => {
     await u.type(within(dialog).getByLabelText('نام خانوادگی'), 'احمدی');
     await u.type(within(dialog).getByLabelText('شمارهٔ موبایل هنرجو'), '09121600032');
     await u.type(within(dialog).getByLabelText('کد ملی'), '0084575948');
+    await u.type(within(dialog).getByLabelText('تاریخ تولد'), '1392/04/07');
     await u.click(within(dialog).getByRole('button', { name: 'افزودن هنرجو' }));
     expect(await within(dialog).findByText('این شماره در سِکو حساب دارد.')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('شمارهٔ موبایل هنرجو')).toHaveAttribute('aria-invalid', 'true');

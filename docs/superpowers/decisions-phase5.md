@@ -151,3 +151,15 @@
 - **Sponsoring**: a mission can carry a sponsor name and https link. The sponsor's contract and payment stay outside the platform.
 - **Paid joins** (challenge, league): the debit comes first and only a paid join writes the entry. A join interrupted after its debit is completed on the next try, even if the activity has closed.
 - **Phone menu**: students and parents now have «بیشتر» like every other role (it replaced the profile tab; profile is in the menu). Without it leagues, courses, wallet and bookings had no way in on a phone.
+
+## Birth date, parental consent and the remaining gaps (2026-12-23)
+- **Under 18 is a minor** (`isMinor`, Tehran calendar). A minor needs a linked parent and that parent's approval for bookings, competitions, shop orders, courses, club fees, tuition, paid challenges and leagues, and withdrawals. Wallet top-ups and finishing an item that was already approved are not blocked. If wrong: change the age in `packages/shared/src/consent.ts`.
+- **One approval, one purchase.** An approval is valid 7 days, is bound to the item, its details and its price, and is spent by one purchase. A changed price or withdrawal account asks again. A rejection holds for 24 hours. If the purchase does not go through, the approval is given back.
+- **No birth date means no payment.** Only accounts with an admin-approved adult role (coach, parent, club manager, legal entity, seller, admin) pass without one. Everyone else is asked once, in a dialog at the first payment or on the student home.
+- **The first birth date stays.** A later application cannot change it, so a child cannot post an adult's date. Only a super admin corrects it on the user page (audited). Weakness: the first date is self-declared; the admin sees it with the application.
+- **Student sign-up** asks for the birth date; under 18 also a parent's mobile (not the student's own) and their consent. An older application without a birth date must add it when it is resubmitted. A coach who adds a student enters the birth date.
+- **Jalali dates.** Every date field is typed as `۱۴۰۵/۱۰/۰۲` or picked from a calendar; the API still stores Gregorian ISO days.
+- **Club reports**: classes, programs, attendance, progress, finance, registrations and announcements were built. Finance shows only the club's own wallet: a coach's income stays private to the coach. Announcements are in-app notifications, at most 5 a day.
+- **Legal entity menu**: profile, coaches and performance were built, with totals only. Members, classes, programs, finance and access were removed from the menu: a province body has no reason to see personal data of students or clubs' money. If wrong: add them back in `lib/nav.ts` with their own endpoints.
+- **Member menu**: competitions, courses, game and challenges keep the role's own menu and bottom tabs; visitors still see the public site. «داوری من» is in the coach and club menus and on the competitions page.
+- **«کارمزد پلتفرم»** was removed from settings: nothing used it. The real shares are in «کارمزد و درآمد».

@@ -1,4 +1,4 @@
-import { ApplicantRoles, type ApplicantRole } from '@seko/shared';
+import { ApplicantRoles, formatJalali, type ApplicantRole } from '@seko/shared';
 import { Check } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -20,7 +20,7 @@ import {
   DOCS,
   emptyDraft,
   FIELD_LABEL,
-  INFO_FIELDS,
+  infoFieldsOf,
   loadDraft,
   NATIONAL_ID_ERRORS,
   RELATION_LABEL,
@@ -78,7 +78,7 @@ export function RegistrationWizard() {
     if (!identity) return;
     setDraft((d) => {
       const pick = (k: 'firstName' | 'lastName' | 'nationalId') => (identity.locked || !d[k] ? identity[k] || d[k] : d[k]);
-      return { ...d, firstName: pick('firstName'), lastName: pick('lastName'), nationalId: pick('nationalId') };
+      return { ...d, firstName: pick('firstName'), lastName: pick('lastName'), nationalId: pick('nationalId'), birthDate: identity.birthDate ?? d.birthDate };
     });
   }, [identity]);
 
@@ -104,7 +104,7 @@ export function RegistrationWizard() {
   };
 
   function next() {
-    const errs = validateStep(draft.role, step, draft);
+    const errs = validateStep(draft.role, step, draft, me.mobile);
     setErrors(errs);
     if (Object.keys(errs).length) return;
     saveDraft(me.id, draft, index + 1);
@@ -115,6 +115,13 @@ export function RegistrationWizard() {
     const errs = validateStep(draft.role, 'review', draft);
     setErrors(errs);
     if (Object.keys(errs).length) return;
+    // A restored draft comes back without its identity fields.
+    const missing = validateStep(draft.role, 'info', draft, me.mobile);
+    if (Object.keys(missing).length) {
+      goTo(steps.indexOf('info'));
+      setErrors(missing);
+      return;
+    }
     setSubmitting(true);
     setServerError('');
     try {
@@ -194,7 +201,7 @@ export function RegistrationWizard() {
         )}
         {step === 'info' && (
           <div className="space-y-5">
-            <InfoFields role={draft.role} draft={draft} errors={errors} onChange={update} identityLocked={identityLocked} />
+            <InfoFields role={draft.role} draft={draft} errors={errors} onChange={update} identityLocked={identityLocked} birthDateLocked={!!identity?.birthDate} />
             {docs.map((d) => (
               <DocField
                 key={d.field}
@@ -338,7 +345,7 @@ function ReviewStep({
   const cities = useCities(draft.provinceId || undefined);
   const disciplines = useDisciplines();
   const sportName = (id: string) => nameOf([...(disciplines.data ?? []), ...(draft.customDisciplines ?? [])], id);
-  const fields = new Set(INFO_FIELDS[draft.role]);
+  const fields = new Set(infoFieldsOf(draft.role, draft));
   const docsStep: StepKey = draft.role === 'student' ? 'info' : 'docs';
   const docs = DOCS[draft.role];
 
@@ -352,6 +359,8 @@ function ReviewStep({
       <ReviewSection id="review-personal" title="اطلاعات فردی" onEdit={() => onEdit('info')}>
         <Row label="نام">{`${draft.firstName} ${draft.lastName}`.trim()}</Row>
         <Row label={FIELD_LABEL.nationalId}>{faNum(draft.nationalId)}</Row>
+        {fields.has('birthDate') && <Row label={FIELD_LABEL.birthDate}>{draft.birthDate && faNum(formatJalali(draft.birthDate))}</Row>}
+        {fields.has('guardianMobile') && <Row label={FIELD_LABEL.guardianMobile}>{faNum(draft.guardianMobile)}</Row>}
         {fields.has('relation') && draft.relation && <Row label={FIELD_LABEL.relation}>{RELATION_LABEL[draft.relation]}</Row>}
         {fields.has('studentName') && <Row label="فرزند">{draft.studentName}</Row>}
         {fields.has('disciplineId') && <Row label="رشته">{sportName(draft.disciplineId)}</Row>}

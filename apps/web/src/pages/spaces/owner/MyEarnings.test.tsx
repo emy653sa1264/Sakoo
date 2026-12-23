@@ -32,7 +32,7 @@ describe('MyEarningsPage', () => {
     });
     renderPage(<MyEarningsPage />, { path: '/club/earnings' });
     expect(await screen.findByText('هنوز درآمدی ثبت نشده')).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('از تاریخ'), '2026-11-01');
+    await userEvent.type(screen.getByLabelText('از تاریخ'), '1405/08/10');
     await waitFor(() => expect(fetch.mock.calls.some(([u]) => String(u).includes('from=2026-11-01'))).toBe(true));
   });
 });

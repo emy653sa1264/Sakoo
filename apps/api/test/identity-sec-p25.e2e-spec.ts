@@ -42,7 +42,7 @@ describe('p25 security review', () => {
       const s = await makeStudent(t, '09121700011', other.id);
       const nid = nationalIdFor('09121700011');
       await t.mongo.collection('users').updateOne({ _id: new Types.ObjectId(s.id) }, { $set: { nationalId: nid, identityVerified: true } });
-      const body = { firstName: 'سارا', lastName: 'رضوی', mobile: '09121700011', nationalId: nid };
+      const body = { firstName: 'سارا', lastName: 'رضوی', mobile: '09121700011', nationalId: nid, birthDate: '2012-04-12' };
       await addStudent(coach.token, body).expect(201);
       await t.http().post(`/api/v1/student/coach-invites/${coach.id}/decline`).set(auth(s.token)).expect(204);
       expect((await addStudent(coach.token, body).expect(409)).body.code).toBe('INVITE_DECLINED');
@@ -65,7 +65,7 @@ describe('p25 security review', () => {
       const coach = await makeCoach(t, '09121700001', '4218');
       const other = await makeCoach(t, '09121700002', '5218', 'مهدی', 'کریمی');
       await makeStudent(t, '09121700011', other.id);
-      const guess = (n: number) => addStudent(coach.token, { firstName: 'سارا', lastName: 'رضوی', mobile: '09121700011', nationalId: nationalIdFor(`0912170009${n}`) });
+      const guess = (n: number) => addStudent(coach.token, { firstName: 'سارا', lastName: 'رضوی', mobile: '09121700011', nationalId: nationalIdFor(`0912170009${n}`), birthDate: '2012-04-12' });
       for (let i = 0; i < 3; i++) expect((await guess(i).expect(409)).body.code).toBe('HAS_ACCOUNT');
       expect((await guess(3).expect(429)).body.code).toBe('TOO_MANY_REQUESTS');
       // Even the right id is refused once the tries are used up.

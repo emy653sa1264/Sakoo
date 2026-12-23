@@ -62,7 +62,7 @@ function LogPanel({ d }: { d: GameDto }) {
           <NumberForm kind="weight" label="وزن این هفته" unit="کیلوگرم" hint={last ? `آخرین ثبت: ${faNum(last.value)} کیلوگرم، ${faDate(last.day)}. فقط خودتان می‌بینید.` : 'برای ثبت منظم امتیاز می‌گیرید، نه برای کم‌شدن وزن. فقط خودتان می‌بینید.'} />
         )}
         {d.children.map((c) => (
-          <div key={c.id} className="flex items-center justify-between gap-3">
+          <div key={c.id} className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-bold text-ink">فعالیت ورزشی با {c.name}</p>
             <Button variant="outline" disabled={c.doneToday || log.isPending} onClick={() => log.mutate({ kind: 'family', childId: c.id })}>{c.doneToday ? 'امروز ثبت شد' : 'انجام دادیم'}</Button>
           </div>
@@ -105,7 +105,7 @@ function Missions({ d }: { d: GameDto }) {
 
 function Pick<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-control bg-surface p-1">
+    <div role="group" aria-label={label} className="flex flex-wrap rounded-control bg-surface p-1">
       {options.map(([v, text]) => (
         <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)} className={cn('h-9 flex-1 rounded-control px-3 text-sm font-bold whitespace-nowrap', v === value ? 'bg-white text-ink shadow-card' : 'text-ink-2')}>{text}</button>
       ))}

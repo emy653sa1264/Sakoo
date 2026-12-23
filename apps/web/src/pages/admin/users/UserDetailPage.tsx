@@ -1,15 +1,16 @@
-import { WalletEntryKindLabels } from '@seko/shared';
+import { isMinor, WalletEntryKindLabels } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Ban, FileBadge, Receipt, RotateCcw, UserX, Wallet } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { EmptyState } from '@/components/common/EmptyState';
 import { StatusBadge } from '@/components/common/StatusBadge';
+import { JalaliDateInput } from '@/components/common/JalaliDateInput';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { ROLE_LABEL, ROW_STATUS_LABEL } from '@/features/admin/labels';
-import { fetchUser, platformKeys, setUserSuspended } from '@/features/admin/platform-api';
+import { fetchUser, platformKeys, setUserBirthDate, setUserSuspended } from '@/features/admin/platform-api';
 import { OrderStatusLabels, type OrderStatus } from '@seko/shared';
 import { groupDigits } from '@/features/commerce/money';
 import { faDate, faMoney, faNum, faRelative, faTime } from '@/lib/format';
@@ -37,6 +38,23 @@ function Field({ label, value, ltr }: { label: string; value?: ReactNode; ltr?: 
       <dd className="mt-1 truncate font-bold text-ink" dir={ltr ? 'ltr' : undefined} style={ltr ? { textAlign: 'right' } : undefined}>
         {value ?? '—'}
       </dd>
+    </div>
+  );
+}
+
+/** Decides whether a parent must approve this person's payments; a correction is recorded in the audit log. */
+function BirthDate({ id, value = '' }: { id: string; value?: string }) {
+  const qc = useQueryClient();
+  const [date, setDate] = useState(value);
+  const m = useMutation({ mutationFn: () => setUserBirthDate(id, date), onSuccess: () => qc.invalidateQueries({ queryKey: platformKeys.user(id) }) });
+  return (
+    <div className="mt-4 border-t border-line pt-4">
+      <p className="text-[12px] text-ink-2">تاریخ تولد{value && isMinor(value) ? ' (زیر ۱۸ سال)' : ''}</p>
+      <div className="mt-1 flex gap-2">
+        <JalaliDateInput aria-label="تاریخ تولد" className="min-w-0 flex-1" years={[-100, 0]} value={date} onChange={setDate} />
+        <Button variant="outline" disabled={!date || date === value || m.isPending} onClick={() => m.mutate()}>ذخیره</Button>
+      </div>
+      {m.error && <p role="alert" className="mt-1 text-[13px] text-danger">{errText(m.error)}</p>}
     </div>
   );
 }
@@ -124,6 +142,7 @@ export default function UserDetailPage() {
             <Field label="نقش فعال" value={u.activeRole ? roleText({ role: u.activeRole, status: 'approved' }) : undefined} />
             <Field label="نقش‌ها" value={u.roles.length ? u.roles.map(roleText).join('، ') : 'بدون نقش'} />
           </dl>
+          <BirthDate key={u.birthDate} id={u.id} value={u.birthDate} />
         </Card>
 
         <Card title="کیف پول" icon={Wallet}>

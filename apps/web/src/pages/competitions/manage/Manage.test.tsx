@@ -55,8 +55,9 @@ describe('organizer', () => {
     await userEvent.type(screen.getByLabelText(/نام سالن/), 'سالن آزادی');
     await userEvent.selectOptions(screen.getByLabelText('استان'), 'pf');
     await userEvent.selectOptions(await screen.findByRole('option', { name: 'شیراز' }).then(() => screen.getByLabelText('شهر')), 'cs');
-    await userEvent.type(screen.getByLabelText(/روز مسابقه/), '2027-01-20');
-    fireEvent.change(screen.getByLabelText(/مهلت ثبت‌نام/), { target: { value: '2027-01-10T12:00' } });
+    await userEvent.type(screen.getByLabelText(/روز مسابقه/), '1405/10/30');
+    fireEvent.change(screen.getByLabelText(/مهلت ثبت‌نام/), { target: { value: '1405/10/20' } });
+    fireEvent.change(screen.getByLabelText('ساعت'), { target: { value: '12:00' } });
     await userEvent.type(screen.getByLabelText(/ظرفیت/), '16');
     await userEvent.click(screen.getByRole('button', { name: 'ساخت پیش‌نویس' }));
     await waitFor(() => expect(posts(fetch)).toHaveLength(1));

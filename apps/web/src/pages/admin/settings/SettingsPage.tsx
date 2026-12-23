@@ -17,7 +17,6 @@ const SELLER_FEE_ERROR = 'کارمزد فروشندگان باید عدد صحی
 
 /** Same limits as the API (`apps/api/src/settings/settings.module.ts`). */
 const schema = z.object({
-  platformFeePercent: z.number({ error: 'کارمزد را وارد کنید.' }).min(0, 'کارمزد نمی‌تواند منفی باشد.').max(50, 'کارمزد حداکثر ۵۰٪ است.'),
   withdrawalMin: z
     .number({ error: 'حداقل برداشت را وارد کنید.' })
     .int()
@@ -34,7 +33,6 @@ const schema = z.object({
 type FieldKey = keyof z.infer<typeof schema>;
 
 interface Form {
-  fee: string;
   withdrawalMin: number | null;
   day: string;
   phone: string;
@@ -51,7 +49,6 @@ function toNumber(s: string): number | undefined {
 const digitsOnly = (s: string) => toAsciiDigits(s).replace(/[\s-]/g, '');
 
 const fromSettings = (s: PlatformSettings): Form => ({
-  fee: faNum(String(s.platformFeePercent)),
   withdrawalMin: s.withdrawalMin,
   day: faNum(String(s.tuitionDueDay)),
   phone: s.supportPhone ? faNum(s.supportPhone) : '',
@@ -124,7 +121,6 @@ export default function SettingsPage() {
     e.preventDefault();
     if (!form) return;
     const input = {
-      platformFeePercent: toNumber(form.fee),
       withdrawalMin: form.withdrawalMin ?? undefined,
       tuitionDueDay: toNumber(form.day),
       supportPhone: digitsOnly(form.phone),
@@ -175,11 +171,6 @@ export default function SettingsPage() {
         <form onSubmit={submit} noValidate className="space-y-5">
           <div className="grid gap-5 lg:grid-cols-2">
             <Card title="مالی" icon={Wallet}>
-              <Field label="کارمزد پلتفرم (درصد)" required hint="فعلاً فقط ذخیره می‌شود و از پرداخت‌ها کسر نمی‌شود." error={errors.platformFeePercent}>
-                {(p) => (
-                  <Input {...p} inputMode="decimal" dir="ltr" className="h-12 text-end" value={form.fee} onChange={(e) => patch({ fee: e.target.value })} />
-                )}
-              </Field>
               <Field label="حداقل مبلغ برداشت" required hint="درخواست‌های برداشت کمتر از این مبلغ پذیرفته نمی‌شوند." error={errors.withdrawalMin}>
                 {(p) => <MoneyInput {...p} value={form.withdrawalMin} onChange={(v) => patch({ withdrawalMin: v })} />}
               </Field>

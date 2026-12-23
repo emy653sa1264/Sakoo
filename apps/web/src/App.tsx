@@ -4,6 +4,7 @@ import { useLayoutEffect, useState } from 'react';
 import { RouterProvider } from 'react-router';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { ConsentPrompt } from '@/features/consent/ConsentPrompt';
 import { ApiError } from '@/lib/api';
 import { AuthProvider } from '@/lib/auth';
 import { createAppRouter } from '@/routes/router';
@@ -36,6 +37,7 @@ export function App() {
         <AuthProvider>
           <TooltipProvider>
             <RouterProvider router={router} />
+            <ConsentPrompt go={(to) => void router.navigate(to)} />
             <Toaster />
           </TooltipProvider>
         </AuthProvider>

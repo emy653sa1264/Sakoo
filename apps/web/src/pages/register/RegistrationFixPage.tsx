@@ -18,7 +18,7 @@ import { qk, useMyApplications, useMyIdentity, type ApplicationDto, type Applica
 import {
   DOCS,
   emptyDraft,
-  INFO_FIELDS,
+  infoFieldsOf,
   OPTIONAL_FIELDS,
   ITEM_LABEL,
   MAX_UPLOAD_BYTES,
@@ -35,10 +35,10 @@ import { InfoFields } from './InfoFields';
 const ITEM_BADGE = { ok: 'approved', rejected: 'rejected', pending: 'pending' } as const;
 
 /** Fields an item covers: its file field, or every non-file field for `personal`. */
-function fieldsOf(app: ApplicationDto, key: ApplicationItemKey): string[] {
+function fieldsOf(app: ApplicationDto, key: ApplicationItemKey, draft: Draft): string[] {
   const file = ItemFileField[key];
   if (file) return [file];
-  return app.role === 'student' ? [...INFO_FIELDS.student, 'coachCode'] : INFO_FIELDS[app.role];
+  return app.role === 'student' ? [...infoFieldsOf('student', draft), 'coachCode'] : infoFieldsOf(app.role, draft);
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
@@ -58,15 +58,19 @@ function FixForm({ app }: { app: ApplicationDto }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState('');
   const [busy, setBusy] = useState(false);
-  const identityLocked = !!useMyIdentity().data?.locked;
+  const identity = useMyIdentity().data;
+  const identityLocked = !!identity?.locked;
 
-  const rejected = app.items.filter((i) => i.status === 'rejected');
-  const ordered = [...rejected, ...app.items.filter((i) => i.status !== 'rejected')];
+  // Applications from before the birth date was asked: it has to be added, whatever else is being fixed.
+  const noBirthDate = app.role === 'student' && !original.birthDate;
+  const isOpen = (i: ApplicationItemDto) => i.status === 'rejected' || (noBirthDate && i.key === 'personal');
+  const rejected = app.items.filter(isOpen);
+  const ordered = [...rejected, ...app.items.filter((i) => !isOpen(i))];
   const values = draft as unknown as Record<string, unknown>;
   const base = original as unknown as Record<string, unknown>;
-  const editable = rejected.flatMap((i) => fieldsOf(app, i.key));
+  const editable = rejected.flatMap((i) => fieldsOf(app, i.key, draft));
   const changed = editable.filter((f) => !same(values[f], base[f]));
-  const ready = rejected.every((i) => fieldsOf(app, i.key).some((f) => changed.includes(f) && !!values[f]));
+  const ready = rejected.every((i) => fieldsOf(app, i.key, draft).some((f) => changed.includes(f) && !!values[f]));
 
   const update = (patch: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -79,7 +83,7 @@ function FixForm({ app }: { app: ApplicationDto }) {
 
   async function submit() {
     const personal = rejected.some((i) => i.key === 'personal');
-    const errs = personal ? validateFields(app.role, fieldsOf(app, 'personal').map((name) => ({ name, optional: OPTIONAL_FIELDS.has(name as TextField) })), draft) : {};
+    const errs = personal ? validateFields(app.role, fieldsOf(app, 'personal', draft).map((name) => ({ name, optional: OPTIONAL_FIELDS.has(name as TextField) })), draft) : {};
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -125,7 +129,7 @@ function FixForm({ app }: { app: ApplicationDto }) {
 
         {ordered.map((item) => {
           const titleId = `item-${item.key}`;
-          const isRejected = item.status === 'rejected';
+          const isRejected = isOpen(item);
           const fileField = ItemFileField[item.key] as FileField | undefined;
           const spec = fileField ? DOCS[app.role].find((d) => d.field === fileField) : undefined;
           const replaced = fileField && !same(values[fileField], base[fileField]) && values[fileField];
@@ -142,6 +146,7 @@ function FixForm({ app }: { app: ApplicationDto }) {
                 <StatusBadge status={ITEM_BADGE[item.status]} />
               </div>
               {isRejected && item.note && <p className="mt-2 text-sm text-danger">{item.note}</p>}
+              {item.status !== 'rejected' && isRejected && <p className="mt-2 text-sm text-ink-2">تاریخ تولد را هم وارد کنید؛ برای ثبت‌نام هنرجو لازم است.</p>}
               {isRejected && fileField && (
                 <div className="mt-3">
                   {replaced ? (
@@ -169,7 +174,7 @@ function FixForm({ app }: { app: ApplicationDto }) {
               )}
               {isRejected && item.key === 'personal' && (
                 <div className="mt-4 space-y-5">
-                  <InfoFields role={app.role} draft={draft} errors={errors} onChange={update} identityLocked={identityLocked} />
+                  <InfoFields role={app.role} draft={draft} errors={errors} onChange={update} identityLocked={identityLocked} birthDateLocked={!!identity?.birthDate} />
                   {app.role === 'student' && (
                     <Field label="کد مربی" required error={errors.coachCode}>
                       {(p) => (

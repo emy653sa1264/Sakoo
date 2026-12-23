@@ -6,6 +6,8 @@ import {
   ParentApplication,
   SellerApplication,
   StudentApplication,
+  guardianIssue,
+  isMinor,
   toPersianDigits,
   type ApplicantRole,
   type ApplicationItemKey,
@@ -52,6 +54,9 @@ export type TextField =
   | 'firstName'
   | 'lastName'
   | 'nationalId'
+  | 'birthDate'
+  | 'guardianMobile'
+  | 'guardianConsent'
   | 'provinceId'
   | 'cityId'
   | 'disciplines'
@@ -119,12 +124,16 @@ const LOCATION: TextField[] = ['provinceId', 'cityId'];
 /** Non-file fields of the info step, in form order. */
 export const INFO_FIELDS: Record<ApplicantRole, TextField[]> = {
   coach: ['firstName', 'lastName', 'nationalId', 'disciplines', ...LOCATION],
-  student: ['firstName', 'lastName', 'nationalId'],
+  student: ['firstName', 'lastName', 'nationalId', 'birthDate', 'guardianMobile', 'guardianConsent'],
   club_manager: ['firstName', 'lastName', 'nationalId', ...LOCATION],
   parent: ['firstName', 'lastName', 'nationalId', 'relation', 'studentName', 'disciplineId', ...LOCATION],
   legal_entity: ['firstName', 'lastName', 'nationalId', 'organizationName', 'position', ...LOCATION],
   seller: ['firstName', 'lastName', 'nationalId', 'storeName', 'storeDescription', ...LOCATION],
 };
+const GUARDIAN = new Set<TextField>(['guardianMobile', 'guardianConsent']);
+/** The info fields that apply to this person: a parent's number and consent only under 18. */
+export const infoFieldsOf = (role: ApplicantRole, d: Pick<Draft, 'birthDate'>) =>
+  INFO_FIELDS[role].filter((f) => !GUARDIAN.has(f) || (!!d.birthDate && isMinor(d.birthDate)));
 /** Info fields that may stay empty. */
 export const OPTIONAL_FIELDS = new Set<TextField>(['storeDescription']);
 
@@ -132,6 +141,9 @@ export const FIELD_LABEL: Record<TextField, string> = {
   firstName: 'نام',
   lastName: 'نام خانوادگی',
   nationalId: 'کد ملی',
+  birthDate: 'تاریخ تولد',
+  guardianMobile: 'موبایل پدر یا مادر',
+  guardianConsent: 'رضایت پدر یا مادر',
   provinceId: 'استان',
   cityId: 'شهر',
   disciplines: 'رشتهٔ ورزشی',
@@ -172,6 +184,9 @@ export interface Draft extends Record<TextField, unknown> {
   firstName: string;
   lastName: string;
   nationalId: string;
+  birthDate: string;
+  guardianMobile: string;
+  guardianConsent: boolean;
   provinceId: string;
   cityId: string;
   disciplines: string[];
@@ -203,6 +218,9 @@ export const emptyDraft = (role: ApplicantRole): Draft => ({
   firstName: '',
   lastName: '',
   nationalId: '',
+  birthDate: '',
+  guardianMobile: '',
+  guardianConsent: false,
   provinceId: '',
   cityId: '',
   disciplines: [],
@@ -240,6 +258,8 @@ const SELECT_FIELDS = new Set<string>(['provinceId', 'cityId', 'relation', 'disc
 function requiredMessage(field: string): string {
   if (field === 'disciplines') return 'حداقل یک رشته را انتخاب کنید.';
   if (field === 'coachCode') return 'مربی خود را انتخاب کنید یا کد او را وارد کنید.';
+  if (field === 'birthDate') return 'تاریخ تولد را کامل وارد کنید.';
+  if (field === 'guardianConsent') return 'رضایت پدر یا مادر الزامی است.';
   if (field === 'termsAccepted') return 'پذیرش قوانین الزامی است.';
   if (field.endsWith('FileId')) return 'بارگذاری این مدرک الزامی است.';
   if (SELECT_FIELDS.has(field)) return 'یک گزینه را انتخاب کنید.';
@@ -284,13 +304,17 @@ export function validateFields(role: ApplicantRole, fields: { name: string; opti
   return errors;
 }
 
-export function validateStep(role: ApplicantRole, step: StepKey, draft: Draft): Record<string, string> {
+/** `ownMobile`: a parent's number must be a different one. */
+export function validateStep(role: ApplicantRole, step: StepKey, draft: Draft, ownMobile?: string): Record<string, string> {
   const fields: { name: string; optional?: boolean }[] = [];
-  if (step === 'info') fields.push(...INFO_FIELDS[role].map((name) => ({ name, optional: OPTIONAL_FIELDS.has(name) })));
+  if (step === 'info') fields.push(...infoFieldsOf(role, draft).map((name) => ({ name, optional: OPTIONAL_FIELDS.has(name) })));
   if (step === 'coach') fields.push({ name: 'coachCode' });
   if (step === 'review') fields.push({ name: 'termsAccepted' });
   fields.push(...docsInStep(role, step).map((d) => ({ name: d.field, optional: d.optional })));
-  return validateFields(role, fields, draft);
+  const errors = validateFields(role, fields, draft);
+  const issue = step === 'info' && role === 'student' ? guardianIssue(draft, ownMobile) : null;
+  if (issue) errors[issue.field] ??= issue.message;
+  return errors;
 }
 
 /** The request body for POST /registrations: only the fields of the chosen role. */
@@ -298,14 +322,14 @@ export function buildPayload(draft: Draft): Record<string, unknown> {
   const { role } = draft;
   const out: Record<string, unknown> = { role, termsAccepted: draft.termsAccepted };
   const values = draft as unknown as Record<string, unknown>;
-  for (const f of INFO_FIELDS[role]) if (!(OPTIONAL_FIELDS.has(f) && !values[f])) out[f] = values[f];
+  for (const f of infoFieldsOf(role, draft)) if (!(OPTIONAL_FIELDS.has(f) && !values[f])) out[f] = values[f];
   if (role === 'student') out.coachCode = draft.coachCode;
   for (const d of DOCS[role]) if (draft[d.field]) out[d.field] = draft[d.field];
   return out;
 }
 
 /* ---------- draft storage (per-viewer convenience) ---------- */
-// Drafts live only for this browser session (sessionStorage) and never contain the national id,
+// Drafts live only for this browser session (sessionStorage) and never contain the national id, birth date or a parent's number,
 // so a shared phone does not keep someone's identity data. All drafts are wiped on sign-out.
 
 const DRAFT_PREFIX = 'seko.registerDraft.';
@@ -313,7 +337,7 @@ const draftKey = (userId: string) => `${DRAFT_PREFIX}${userId}`;
 
 export function saveDraft(userId: string, draft: Draft, step: number): void {
   try {
-    sessionStorage.setItem(draftKey(userId), JSON.stringify({ draft: { ...draft, nationalId: '' }, step }));
+    sessionStorage.setItem(draftKey(userId), JSON.stringify({ draft: { ...draft, nationalId: '', birthDate: '', guardianMobile: '' }, step }));
   } catch {
     /* storage unavailable */
   }
@@ -324,7 +348,7 @@ export function loadDraft(userId: string): { draft: Draft; step: number } | null
     const raw = sessionStorage.getItem(draftKey(userId));
     if (!raw) return null;
     const v = JSON.parse(raw) as { draft: Draft; step: number };
-    return v && v.draft && typeof v.step === 'number' ? v : null;
+    return v && v.draft && typeof v.step === 'number' ? { ...v, draft: { ...emptyDraft(v.draft.role), ...v.draft } } : null;
   } catch {
     return null;
   }

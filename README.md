@@ -65,7 +65,7 @@ headless helper `node apps/web/scripts/shot.mjs <url> <out.png> [w] [h] [--full]
 - **Coaches:** classes, attendance, training programs, skill progress (180° arc), badges, finance and payment
   reminders, messages with parents; add new students directly, invite existing students (they accept or decline).
 - **Students / parents:** several coaches per student, classes, programs, progress, tuition payment; parents link
-  children with a code and message each coach.
+  children with a code and message each coach. Under 18, a linked parent approves every payment, booking and competition entry.
 - **Professional clubs:** paid membership, in-browser skill video (15–60 s, ≥720p), review, certificates with QR
   and public verification (`/verify-certificate`); the admin creates and edits clubs.
 - **Wallet:** Zibal top-up, tuition / shop / club fees from the balance, Sheba withdrawals approved by the admin.

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { Field } from '@/components/auth/fields';
+import { JalaliDateInput } from '@/components/common/JalaliDateInput';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,6 +13,7 @@ import { commerceKeys, fetchWallet } from '@/features/commerce/api';
 import { goToGateway } from '@/features/commerce/redirect';
 import { compKeys, fetchCompetition, faIsoDate, registerForCompetition } from '@/features/competitions/api';
 import { familyKeys, fetchChildren } from '@/features/family/api';
+import { useMyConsent } from '@/features/consent/api';
 import { useAuth } from '@/lib/auth';
 import { faMoney, faNum, parseFaNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -41,7 +43,10 @@ export default function RegisterPage() {
   const wallet = useQuery({ queryKey: commerceKeys.wallet, queryFn: fetchWallet });
 
   const [athleteId, setAthleteId] = useState('');
-  const [birthDate, setBirthDate] = useState('');
+  // The athlete's own birth date is known from the account; a parent enters the child's.
+  const own = useMyConsent(!isParent).data?.birthDate ?? '';
+  const [typed, setBirthDate] = useState<string>();
+  const birthDate = typed ?? own;
   const [gender, setGender] = useState('');
   const [weight, setWeight] = useState('');
   const [skill, setSkill] = useState('');
@@ -51,8 +56,7 @@ export default function RegisterPage() {
 
   const c = comp.data;
   const w = parseFaNumber(weight);
-  const ascii = birthDate.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-  const preview = c ? previewCategory(c, { birthDate: /^\d{4}-\d{2}-\d{2}$/.test(ascii) ? ascii : '', gender, weight: w, skill }) : undefined;
+  const preview = c ? previewCategory(c, { birthDate, gender, weight: w, skill }) : undefined;
   const balance = wallet.data?.balance ?? 0;
   const fee = c?.fee ?? 0;
   const short = payWith === 'wallet' && wallet.isSuccess && fee > 0 && balance < fee;
@@ -120,8 +124,8 @@ export default function RegisterPage() {
               )}
             </Field>
           )}
-          <Field label="تاریخ تولد (میلادی، سال-ماه-روز)" required error={fieldErr('birthDate')} hint="مثال: 2008-05-21">
-            {(p) => <Input {...p} dir="ltr" inputMode="numeric" placeholder="YYYY-MM-DD" className="h-12 text-start" value={birthDate} onChange={(e) => setBirthDate(e.target.value.trim())} />}
+          <Field label="تاریخ تولد" required error={fieldErr('birthDate')} hint="سال/ماه/روز، مثل ۱۳۹۲/۰۴/۰۷">
+            {(p) => <JalaliDateInput {...p} years={[-90, 0]} value={birthDate} onChange={setBirthDate} />}
           </Field>
           <Field label="جنسیت" required>
             {(p) => (

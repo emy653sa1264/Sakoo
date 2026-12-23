@@ -4,26 +4,18 @@ State of the project for whoever picks it up next. Last updated 2026-12-23.
 
 ## Resume here (last session, 2026-12-23)
 
-**Last requests:** review the whole project, fix bugs and logic, bring it in line with the owner's revenue / league / gamification spec, then walk through it as every kind of user and report; then push to GitHub.
+**Last request:** build everything the walkthrough had found missing, then push to GitHub.
 
 **Done:**
-- One central revenue engine and ledger, with an admin report by date range in «کارمزد و درآمد».
-- Free gamification (`/game`, `/admin/game`): points, levels, missions, streaks, personal and team boards, sponsor slot.
-- Parents section (`/parent/services`, 85 / 15), league entry fee, parent-confirmed league missions, coach 15% on platform competitions.
-- Payment fixes: settlement and refund jobs that could get stuck or lose a refund, interrupted paid joins, payouts above 100% of a club fee.
-- Phone menu for students and parents, wallet width on phones, no phone tab leads to an unbuilt page.
+- Birth date and parental consent: under 18, a linked parent approves each payment, booking and entry in «اجازه‌های فرزندان» (`/parent/consents`). Code: `apps/api/src/consent`, `apps/web/src/features/consent`.
+- Jalali date fields everywhere (`components/common/JalaliDateInput`).
+- All club manager and legal entity pages work; no «به‌زودی» page is left in any menu (`lib/nav-links.test.ts` guards this).
+- Member menu and bottom tabs on competitions, courses, game and challenges (`layouts/MemberShell`); referee page in the menus; no sideways scrolling at 200% text on the pages checked; unused platform fee removed.
 - Rulings: last section of `docs/superpowers/decisions-phase5.md`.
 
-**Test results (2026-12-23):** API 729/729 (87 files, run in groups), web 623/623, shared 129/129, type checks and build clean.
+**Test results (2026-12-23):** API 742/743; the one failure was an outdated expectation in `identity.e2e-spec.ts`, since corrected but not rerun. Web: first half 305/305; the second half of the final run was stopped because the machine ran low on memory. Shared 134/134, type checks and web build clean.
 
-**Found in the walkthrough, not built (owner to choose):**
-1. No birth date on accounts, so no age rules: a child can spend from their own wallet and register without a parent's consent.
-2. Club manager and legal entity menus still have «به‌زودی» pages: club classes, programs, attendance, progress, finance, registrations, announcements; org profile, members, coaches, classes, programs, performance, finance, access.
-3. Date fields are Gregorian (mm/dd/yyyy) in a Jalali app.
-4. `/game`, `/courses` and `/challenges` use the public layout: the bottom tabs disappear there and «پنل من» is the way back.
-5. At 200% text size, the wallet, income dashboard and game pages scroll sideways.
-6. The referee page `/competitions/refereeing` is in no menu.
-7. «کارمزد پلتفرم» in settings is stored but used nowhere.
+**Known limits:** the first birth date is self-declared; accounts made before this are asked for it at their first payment. Real Zibal payments and Kavenegar SMS have never been called live.
 
 **Not deployed:** no server yet (see «Before going live»).
 

@@ -90,7 +90,7 @@ export class RegistrationsService {
     return out;
   }
 
-  /** A first birth date counts at once; a different one posted later counts only when an admin approves the application. */
+  /** The first birth date stays; only an admin corrects it (audited), so an application can never turn a child into an adult. */
   private async firstBirthDate(userId: Types.ObjectId, birthDate: string) {
     await this.userModel.updateOne({ _id: userId, birthDate: { $exists: false } }, { $set: { birthDate } });
   }
@@ -101,8 +101,7 @@ export class RegistrationsService {
    * the posted ones.
    */
   private async withIdentity<T extends RoleApplicationInput>(user: UserDocument, posted: T): Promise<T> {
-    // Like the names, a birth date on a verified identity stays as it is.
-    const input = user.identityVerified && user.birthDate && posted.role === 'student' ? { ...posted, birthDate: user.birthDate } : posted;
+    const input = user.birthDate && posted.role === 'student' ? { ...posted, birthDate: user.birthDate } : posted;
     if (user.nationalId) {
       if (user.nationalId !== input.nationalId) throw nationalIdMismatch();
       if (!user.identityVerified) return input;

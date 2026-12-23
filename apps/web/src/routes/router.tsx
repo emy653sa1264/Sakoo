@@ -2,6 +2,7 @@ import type { Role } from '@seko/shared';
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { DashboardLayout } from '@/layouts/DashboardLayout';
+import { MemberPage, MemberShell } from '@/layouts/MemberShell';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { useAuth } from '@/lib/auth';
 import { homePathFor, NAV, NAV_FOOTER, ROLE_BASE } from '@/lib/nav';
@@ -21,7 +22,7 @@ import { SELLER_PAGES } from '@/pages/seller/pages';
 import { FullPageLoader, RedirectIfAuthed, RequireAuth, RequireRole } from './guards';
 import { commercePublicRoutes, commerceStandaloneRoutes, walletRolePage } from './commerce';
 import { spacesPublicRoutes } from './spaces';
-import { competitionsPublicRoutes } from './competitions';
+import { memberRoutes } from './competitions';
 
 // Admin code is split into its own chunk so regular users never download it.
 const AdminShell = lazy(() => import('@/pages/admin/AdminShell'));
@@ -85,13 +86,13 @@ export const routes: RouteObject[] = [
       ...clubPublicRoutes,
       ...commercePublicRoutes,
       ...spacesPublicRoutes,
-      ...competitionsPublicRoutes,
       { path: '/terms', lazy: async () => ({ Component: (await import('@/pages/content/TermsPage')).default }), HydrateFallback: FullPageLoader },
       { path: '/privacy', lazy: async () => ({ Component: (await import('@/pages/content/PrivacyPage')).default }), HydrateFallback: FullPageLoader },
       { path: '/faq', lazy: async () => ({ Component: (await import('@/pages/content/FaqPage')).default }), HydrateFallback: FullPageLoader },
       { path: '/about', lazy: async () => ({ Component: (await import('@/pages/content/AboutPage')).default }), HydrateFallback: FullPageLoader },
     ],
   },
+  { element: <MemberShell />, children: [{ element: <MemberPage />, children: memberRoutes }] },
   // Login and registration use the standalone AuthShell (board 03), not the site header; code-split.
   {
     element: <RedirectIfAuthed />,

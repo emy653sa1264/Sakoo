@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, Clock3, Wallet, X, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/common/EmptyState';
+import { JalaliDateInput } from '@/components/common/JalaliDateInput';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EARNING_STATUS_LABEL, earningKeys, fetchMyEarnings } from '@/features/earnings/api';
@@ -32,18 +33,17 @@ export default function MyEarningsPage() {
   const list = useQuery({ queryKey: earningKeys.mine(q), queryFn: () => fetchMyEarnings(q) });
   const d = list.data;
   const pages = d ? Math.max(1, Math.ceil(d.total / d.pageSize)) : 1;
-  const dateInput = 'h-11 rounded-control border border-line bg-white px-3 text-sm text-ink';
   return (
     <div className="space-y-5">
       <h1 className="text-[26px] font-extrabold text-ink">درآمد من</h1>
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm font-bold text-ink">
           از تاریخ
-          <input aria-label="از تاریخ" type="date" dir="ltr" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className={cn(dateInput, 'mt-1 block')} />
+          <JalaliDateInput aria-label="از تاریخ" value={from} onChange={(d) => { setFrom(d); setPage(1); }} className="mt-1 w-40" />
         </label>
         <label className="text-sm font-bold text-ink">
           تا تاریخ
-          <input aria-label="تا تاریخ" type="date" dir="ltr" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} className={cn(dateInput, 'mt-1 block')} />
+          <JalaliDateInput aria-label="تا تاریخ" value={to} onChange={(d) => { setTo(d); setPage(1); }} className="mt-1 w-40" />
         </label>
         {(from || to) && <Button variant="outline" size="sm" onClick={() => { setFrom(''); setTo(''); setPage(1); }}>حذف فیلتر</Button>}
       </div>

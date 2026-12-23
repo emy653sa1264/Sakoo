@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { Field, FormAlert } from '@/components/auth/fields';
+import { JalaliDateInput, JalaliDateTimeInput } from '@/components/common/JalaliDateInput';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -135,8 +136,8 @@ export default function CompetitionFormPage() {
           )}
         </Field>
         <Field label="آدرس" optional className="sm:col-span-2">{(p) => <Input {...p} className="h-12" value={f.address} onChange={(e) => set('address', e.target.value)} />}</Field>
-        <Field label="روز مسابقه (میلادی YYYY-MM-DD)" required>{(p) => <Input {...p} dir="ltr" inputMode="numeric" placeholder="2027-01-20" className="h-12 text-start" value={f.eventDate} onChange={(e) => set('eventDate', e.target.value.trim())} />}</Field>
-        <Field label="مهلت ثبت‌نام (به وقت تهران)" required>{(p) => <Input {...p} type="datetime-local" dir="ltr" className="h-12 text-start" value={f.deadline} onChange={(e) => set('deadline', e.target.value)} />}</Field>
+        <Field label="روز مسابقه" required>{(p) => <JalaliDateInput {...p} value={f.eventDate} onChange={(d) => set('eventDate', d)} />}</Field>
+        <Field label="مهلت ثبت‌نام (به وقت تهران)" required>{(p) => <JalaliDateTimeInput {...p} defaultTime="23:59" value={f.deadline} onChange={(d) => set('deadline', d)} />}</Field>
         <Field label="ظرفیت (نفر)" required>{(p) => <Input {...p} inputMode="numeric" className="h-12" value={f.capacity} onChange={(e) => set('capacity', e.target.value)} />}</Field>
         <Field label="هزینهٔ ثبت‌نام (تومان؛ صفر = رایگان)" required>{(p) => <Input {...p} inputMode="numeric" className="h-12" value={f.fee} onChange={(e) => set('fee', e.target.value)} />}</Field>
         <Field label="توضیحات" optional className="sm:col-span-2">{(p) => <Textarea {...p} rows={4} maxLength={4000} value={f.description} onChange={(e) => set('description', e.target.value)} />}</Field>

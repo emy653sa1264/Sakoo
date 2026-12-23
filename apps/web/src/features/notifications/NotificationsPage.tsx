@@ -36,6 +36,9 @@ import { resolveNotificationLink } from './links';
 import { fetchNotifications, markAllRead, markRead, notificationKeys, PAGE_SIZE, type NotificationDto } from './api';
 
 const ICONS: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
+  consent_requested: { icon: ShieldCheck, tone: 'bg-warning-50 text-warning' },
+  consent_decided: { icon: ShieldCheck, tone: 'bg-primary-50 text-primary' },
+  club_announcement: { icon: BellRing, tone: 'bg-primary-50 text-primary' },
   registration_approved: { icon: ShieldCheck, tone: 'bg-success-50 text-success' },
   registration_rejected: { icon: ShieldX, tone: 'bg-danger-50 text-danger' },
   registration_correction: { icon: FileWarning, tone: 'bg-warning-50 text-warning' },

@@ -107,10 +107,10 @@ describe('national id ↔ account (identity)', () => {
     await t.http().get('/api/v1/registrations/identity').expect(401);
     const bound = await boundCoach();
     const r = await t.http().get('/api/v1/registrations/identity').set(auth(bound)).expect(200);
-    expect(r.body).toEqual({ firstName: 'علی', lastName: 'رضایی', nationalId: NID[0], locked: true });
+    expect(r.body).toEqual({ firstName: 'علی', lastName: 'رضایی', nationalId: NID[0], birthDate: '1990-04-12', locked: true });
     const fresh = await newUser(t, '09121700002');
     const r2 = await t.http().get('/api/v1/registrations/identity').set(auth(fresh)).expect(200);
-    expect(r2.body).toEqual({ locked: false });
+    expect(r2.body).toEqual({ birthDate: '1990-04-12', locked: false });
   });
 
   it('correction resubmit keeps the verified identity', async () => {

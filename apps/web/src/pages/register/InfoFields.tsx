@@ -1,14 +1,16 @@
 import { toAsciiDigits, type ApplicantRole } from '@seko/shared';
 import { Check, Search } from 'lucide-react';
 import { useState } from 'react';
-import { Field } from '@/components/auth/fields';
+import { Field, MobileInput } from '@/components/auth/fields';
+import { JalaliDateInput } from '@/components/common/JalaliDateInput';
 import { REQUIRED_LABEL } from '@/components/common/RequiredMark';
 import { SearchableSelect } from '@/components/common/SearchableSelect';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { faNum } from '@/lib/format';
 import { useCities, useDisciplines, useProvinces, type NamedItem } from '@/lib/queries';
-import { FIELD_LABEL, INFO_FIELDS, RELATION_LABEL, type Draft } from '@/lib/registration';
+import { FIELD_LABEL, infoFieldsOf, RELATION_LABEL, type Draft } from '@/lib/registration';
 import { cn } from '@/lib/utils';
 import { SuggestDiscipline, type SuggestedDiscipline } from './SuggestDiscipline';
 
@@ -24,6 +26,8 @@ export interface InfoFieldsProps {
   onChange: (patch: Partial<Draft>) => void;
   /** Name and national id verified on an earlier role: shown read-only (still readable and focusable). */
   identityLocked?: boolean;
+  /** Already on the account: only support can correct it. */
+  birthDateLocked?: boolean;
 }
 
 export const IDENTITY_LOCKED_HINT =
@@ -32,8 +36,8 @@ const LOCKED_INPUT = 'bg-surface text-ink-2';
 const IDENTITY = new Set(['firstName', 'lastName']);
 
 /** Board 03 «اطلاعات پایه»: the non-file fields of a role's form. Shared by the wizard and the correction page. */
-export function InfoFields({ role, draft, errors, onChange, identityLocked }: InfoFieldsProps) {
-  const fields = new Set(INFO_FIELDS[role]);
+export function InfoFields({ role, draft, errors, onChange, identityLocked, birthDateLocked }: InfoFieldsProps) {
+  const fields = new Set(infoFieldsOf(role, draft));
   const text = (name: 'firstName' | 'lastName' | 'studentName' | 'organizationName' | 'position' | 'storeName', autoComplete?: string) => {
     const locked = identityLocked && IDENTITY.has(name);
     return (
@@ -78,6 +82,32 @@ export function InfoFields({ role, draft, errors, onChange, identityLocked }: In
         )}
       </Field>
 
+      {fields.has('birthDate') && (
+        <Field label={FIELD_LABEL.birthDate} required error={errors.birthDate} hint={birthDateLocked ? 'برای اصلاح تاریخ تولد با پشتیبانی در ارتباط باشید.' : 'سال/ماه/روز، مثل ۱۳۹۲/۰۴/۰۷'}>
+          {(p) => <JalaliDateInput {...p} years={[-100, 0]} readOnly={birthDateLocked} value={draft.birthDate} onChange={(birthDate) => onChange({ birthDate })} />}
+        </Field>
+      )}
+      {fields.has('guardianMobile') && (
+        <div className="space-y-4 rounded-card border border-primary/30 bg-primary-50/50 p-4">
+          <p className="text-sm leading-7 text-ink">چون زیر ۱۸ سال هستید، شماره و رضایت پدر یا مادر لازم است. بعداً خریدها و ثبت‌نام‌های شما را هم آن‌ها تأیید می‌کنند.</p>
+          <Field label={FIELD_LABEL.guardianMobile} required error={errors.guardianMobile}>
+            {(p) => <MobileInput {...p} value={faNum(draft.guardianMobile)} onChange={(e) => onChange({ guardianMobile: toAsciiDigits(e.target.value) })} />}
+          </Field>
+          <div>
+            <label className="flex items-start gap-3 text-sm leading-7 text-ink">
+              <Checkbox
+                checked={draft.guardianConsent}
+                onCheckedChange={(v) => onChange({ guardianConsent: v === true })}
+                aria-invalid={errors.guardianConsent ? true : undefined}
+                aria-required
+                className="mt-1 size-5 bg-white"
+              />
+              <span className={REQUIRED_LABEL}>پدر یا مادرم از این ثبت‌نام خبر دارد و با آن موافق است.</span>
+            </label>
+            {errors.guardianConsent && <p className="mt-1 text-[13px] text-danger">{errors.guardianConsent}</p>}
+          </div>
+        </div>
+      )}
       {fields.has('relation') && (
         <fieldset role="radiogroup" aria-required="true" className="space-y-2">
           <legend className={cn('text-sm font-bold text-ink', REQUIRED_LABEL)}>{FIELD_LABEL.relation}</legend>

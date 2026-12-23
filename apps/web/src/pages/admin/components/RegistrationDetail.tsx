@@ -1,4 +1,4 @@
-import { isValidIranNationalId, ItemFileField, type ApplicationItemKey } from '@seko/shared';
+import { formatJalali, isMinor, isValidIranNationalId, ItemFileField, type ApplicationItemKey } from '@seko/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, FileText, Loader2, RotateCw, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -71,6 +71,7 @@ const RELATION: Record<string, string> = { father: 'پدر', mother: 'مادر' 
 
 function Fields({ d }: { d: RegistrationDetail }) {
   const nid = str(d.data.nationalId);
+  const birth = str(d.data.birthDate);
   const valid = nid ? isValidIranNationalId(nid) : false;
   const place = [d.provinceName, d.cityName].filter(Boolean).join('، ');
   return (
@@ -84,6 +85,17 @@ function Fields({ d }: { d: RegistrationDetail }) {
             {valid ? 'معتبر' : 'نامعتبر'}
             {valid ? <Check className="size-4" aria-hidden="true" /> : <X className="size-4" aria-hidden="true" />}
           </span>
+        </Field>
+      )}
+      {birth && (
+        <Field label="تاریخ تولد">
+          {faNum(formatJalali(birth))}
+          {isMinor(birth) && <span className="ms-1 text-warning">(زیر ۱۸ سال)</span>}
+        </Field>
+      )}
+      {str(d.data.guardianMobile) && (
+        <Field label="موبایل پدر یا مادر">
+          <span dir="ltr">{faNum(String(d.data.guardianMobile))}</span>
         </Field>
       )}
       {d.mobile && (

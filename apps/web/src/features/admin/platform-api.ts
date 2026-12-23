@@ -18,6 +18,7 @@ export interface AdminUserRow {
 
 export interface AdminUserDetail extends AdminUserRow {
   nationalId?: string;
+  birthDate?: string;
   walletBalance: number;
   registrations: { id: string; role: ApplicantRole; status: RegistrationStatus; trackingCode: string; submittedAt: string; decidedAt?: string }[];
   recentTransactions: { id: string; amount: number; kind: WalletEntryKind; description: string; createdAt: string }[];
@@ -31,6 +32,9 @@ export interface UserFilters {
   status?: UserStatusFilter;
   page: number;
 }
+
+export const setUserBirthDate = (id: string, birthDate: string) =>
+  api<{ birthDate: string }>(`/admin/users/${encodeURIComponent(id)}/birth-date`, { method: 'PATCH', body: { birthDate } });
 
 export const USERS_PAGE_SIZE = 20;
 
@@ -104,7 +108,6 @@ export const fetchReport = (months: number) => api<PlatformReport>('/admin/repor
 /* ---------- settings ---------- */
 
 export interface PlatformSettings {
-  platformFeePercent: number;
   withdrawalMin: number;
   tuitionDueDay: number;
   registrationOpen: Record<ApplicantRole, boolean>;

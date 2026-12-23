@@ -167,12 +167,12 @@ describe('parental consent for under-18s', () => {
     expect((await send({ guardianMobile: '09121900021' })).status).toBe(422);
     expect((await send({ guardianMobile: '09121900021', guardianConsent: true })).status).toBe(201);
     expect(await me(token)).toMatchObject({ birthDate: CHILD, minor: true, hasParent: false });
-    // Posting an adult's date after a rejection does not make the account an adult; only an approval does.
+    // Posting an adult's date after a rejection does not make the account an adult.
     const reg = async () => String((await t.mongo.collection('applications').findOne({ role: 'student', status: 'pending', 'data.nationalId': nationalIdFor(mobile) }))!._id);
     await t.http().post(`${API}/admin/registrations/${await reg()}/reject`).set(auth(admin)).send({ message: 'مدارک ناقص است، دوباره بفرستید.' }).expect(200);
-    expect((await send({ birthDate: '1990-01-01' })).status).toBe(201);
-    expect(await me(token)).toMatchObject({ birthDate: CHILD, minor: true });
+    expect((await send({ birthDate: '1990-01-01' })).status).toBe(422);
+    expect((await send({ birthDate: '1990-01-01', guardianMobile: '09121900021', guardianConsent: true })).status).toBe(201);
     await t.http().post(`${API}/admin/registrations/${await reg()}/approve`).set(auth(admin)).expect(200);
-    expect(await me(token)).toMatchObject({ birthDate: '1990-01-01', minor: false });
+    expect(await me(token)).toMatchObject({ birthDate: CHILD, minor: true });
   });
 });

@@ -67,6 +67,7 @@ export interface MyIdentity {
   firstName?: string;
   lastName?: string;
   nationalId?: string;
+  birthDate?: string;
   locked: boolean;
 }
 export const useMyIdentity = () =>

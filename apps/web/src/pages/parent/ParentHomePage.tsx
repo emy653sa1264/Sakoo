@@ -1,6 +1,7 @@
 import { GettingStarted } from '@/features/onboarding/GettingStarted';
 import type { AttendanceStatus } from '@seko/shared';
 import { CalendarCheck, CalendarClock, Check, ClipboardList, Clock, MessageSquare, TrendingUp, X } from 'lucide-react';
+import { ParentApprovals } from '@/features/consent/ParentApprovals';
 import { GameCard } from '@/features/game/GameCard';
 import { PendingMissions } from '@/features/leagues/PendingMissions';
 import { CoachAdsStrip } from '@/features/engagement/CoachAds';
@@ -67,6 +68,7 @@ function ChildOverview({ child }: { child: ChildSummary }) {
 
   return (
     <div className="space-y-4">
+    <ParentApprovals hideEmpty />
     <GettingStarted role="parent" />
     <QueryGate isLoading={q.isLoading} error={q.error} retry={() => q.refetch()}>
       {d && (

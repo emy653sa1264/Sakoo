@@ -8,6 +8,7 @@ const ParentLinkChildPage = lazy(() => import('./ParentLinkChildPage'));
 const ParentPaymentsPage = lazy(() => import('./ParentPaymentsPage'));
 const ParentMessagesPage = lazy(() => import('./ParentMessagesPage'));
 const ParentServicesPage = lazy(() => import('./ParentServicesPage'));
+const ParentConsentsPage = lazy(() => import('./ParentConsentsPage'));
 const ParentProfilePage = lazy(() => import('./ParentProfilePage'));
 
 const page = (el: ReactNode) => <Suspense fallback={<PageFallback />}>{el}</Suspense>;
@@ -23,6 +24,7 @@ export const PARENT_PAGES: Record<string, ReactNode> = {
   link: page(<ParentLinkChildPage />),
   payments: page(<ParentPaymentsPage />),
   messages: page(<ParentMessagesPage />),
+  consents: page(<ParentConsentsPage />),
   services: page(<ParentServicesPage />),
   profile: page(<ParentProfilePage />),
 };

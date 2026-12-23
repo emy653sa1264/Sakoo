@@ -129,15 +129,17 @@ export function JalaliDayPicker({ value, onChange, today, max }: JalaliDayPicker
 const arrowCls =
   'grid size-9 place-items-center rounded-control text-ink hover:bg-surface disabled:opacity-35 focus-visible:ring-3 focus-visible:ring-primary/30 focus-visible:outline-none';
 
-function MonthGrid({ value, today, max, onPick }: { value: string; today: string; max?: string; onPick: (iso: string) => void }) {
-  const [shown, setShown] = useState(monthStart(value));
+/** One month of days. With `month` the parent chooses the month and the arrows are hidden. */
+export function MonthGrid({ value, today, max, month, onPick }: { value: string; today: string; max?: string; month?: string; onPick: (iso: string) => void }) {
+  const [own, setShown] = useState(monthStart(month ?? value));
+  const shown = month ?? own;
   const days = monthDays(shown);
   const lead = weekdayIndex(days[0]);
   const prevMonth = monthStart(shiftDay(shown, -1));
   const nextMonth = shiftDay(days[days.length - 1], 1);
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between">
+      {!month && <div className="mb-2 flex items-center justify-between">
         <button type="button" aria-label="ماه قبل" onClick={() => setShown(prevMonth)} className={arrowCls}>
           <ChevronRight className="size-5" aria-hidden="true" />
         </button>
@@ -147,7 +149,7 @@ function MonthGrid({ value, today, max, onPick }: { value: string; today: string
         <button type="button" aria-label="ماه بعد" disabled={!!max && nextMonth > max} onClick={() => setShown(nextMonth)} className={arrowCls}>
           <ChevronLeft className="size-5" aria-hidden="true" />
         </button>
-      </div>
+      </div>}
       <div className="grid grid-cols-7 gap-1 text-center" role="grid" aria-label={monthLabel(shown)}>
         {WEEKDAYS_SHORT.map((w) => (
           <span key={w} className="py-1 text-xs text-ink-2" aria-hidden="true">
