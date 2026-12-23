@@ -14,7 +14,7 @@ State of the project for whoever picks it up next. Last updated 2026-12-23.
 - Phone menu for students and parents, wallet width on phones, no phone tab leads to an unbuilt page.
 - Rulings: last section of `docs/superpowers/decisions-phase5.md`.
 
-**Test results:** INCOMPLETE. The API suite was stopped by low memory after 16 of 87 files (see the numbers in the commit message); the web and shared suites have not been run in full since the last changes. Finish them before merging to `main` and pushing.
+**Test results (2026-12-23):** API 729/729 (87 files, run in groups), web 623/623, shared 129/129, type checks and build clean.
 
 **Found in the walkthrough, not built (owner to choose):**
 1. No birth date on accounts, so no age rules: a child can spend from their own wallet and register without a parent's consent.
