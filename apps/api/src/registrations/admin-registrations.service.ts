@@ -171,6 +171,8 @@ export class AdminRegistrationsService {
       // Documents checked: the national id now belongs to this account (one person = one account).
       const nationalId = (app.data as Record<string, unknown>).nationalId;
       if (typeof nationalId === 'string' && nationalId) await this.bindNationalId(app, nationalId);
+      const birthDate = (app.data as Record<string, unknown>).birthDate;
+      if (app.role === 'student' && typeof birthDate === 'string') await this.userModel.updateOne({ _id: app.userId }, { $set: { birthDate } });
       if (app.role === 'coach') {
         await this.approveCoachRole(app);
         await this.files.publishPhotos([String((app.data as Record<string, unknown>).photoFileId)]);

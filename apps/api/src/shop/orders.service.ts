@@ -93,10 +93,10 @@ export class OrdersService {
       link: '/shop/cart',
       once: true,
     };
-    return this.consent.guard(user, item, () => this.place(user, input));
+    return this.consent.guard(user, item, () => this.place(user, input, item.amount));
   }
 
-  private async place(user: UserDocument, input: OrderInput) {
+  private async place(user: UserDocument, input: OrderInput, expected: number) {
     const qty = new Map<string, number>();
     for (const i of input.items) {
       if (!isValidObjectId(i.productId)) throw unavailable();
@@ -106,6 +106,9 @@ export class OrdersService {
     const found = await this.products.findActive(ids);
     if (found.length !== ids.length) throw unavailable();
     const byId = new Map(found.map((p) => [p.id as string, p]));
+
+    // The price an approval was given for is the price charged.
+    if ([...qty].reduce((n, [id, q]) => n + byId.get(id)!.price * q, 0) !== expected) throw new AppException('PRICE_CHANGED', 'قیمت کالاها تغییر کرده است. دوباره تلاش کنید.', 409);
 
     const reserved: [Types.ObjectId, number][] = [];
     for (const [id, n] of qty) {

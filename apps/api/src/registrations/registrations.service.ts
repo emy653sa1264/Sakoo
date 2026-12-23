@@ -90,6 +90,11 @@ export class RegistrationsService {
     return out;
   }
 
+  /** A first birth date counts at once; a different one posted later counts only when an admin approves the application. */
+  private async firstBirthDate(userId: Types.ObjectId, birthDate: string) {
+    await this.userModel.updateOne({ _id: userId, birthDate: { $exists: false } }, { $set: { birthDate } });
+  }
+
   /**
    * One person = one account = one national id. The posted id must match the account's own one (if it has one) and
    * must not be bound to another account (pending applications reserve nothing). A verified identity's names replace
@@ -142,8 +147,9 @@ export class RegistrationsService {
     await this.users.addOrUpdateRole(
       user._id,
       { role, status: 'pending', applicationId: app._id },
-      { firstName: data.firstName, lastName: data.lastName, ...('birthDate' in data ? { birthDate: data.birthDate } : {}) },
+      { firstName: data.firstName, lastName: data.lastName },
     );
+    if ('birthDate' in data) await this.firstBirthDate(user._id, data.birthDate);
     this.emit(app);
     return app;
   }
@@ -184,8 +190,9 @@ export class RegistrationsService {
     await this.users.addOrUpdateRole(
       user._id,
       { role, status: 'pending', applicationId: app._id },
-      { firstName: data.firstName, lastName: data.lastName, ...('birthDate' in data ? { birthDate: data.birthDate } : {}) },
+      { firstName: data.firstName, lastName: data.lastName },
     );
+    if ('birthDate' in data) await this.firstBirthDate(user._id, data.birthDate);
     this.emit(app);
     return app;
   }

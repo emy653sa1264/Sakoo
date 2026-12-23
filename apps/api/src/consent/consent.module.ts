@@ -59,11 +59,10 @@ const toDto = (r: HydratedDocument<ConsentRequest>): ConsentRequestDto => ({
   ...(r.decidedAt ? { decidedAt: r.decidedAt.toISOString() } : {}),
 });
 
-/** true / false by birth date; a student whose birth date is unknown is `undefined`; other roles are verified adults. */
+/** true / false by birth date. Without one, only a role an admin gave to an adult counts as adult; anyone else is `undefined` (must say first). */
 export function minorState(user: Pick<UserDocument, 'birthDate' | 'roles'>): boolean | undefined {
   if (user.birthDate) return isMinor(user.birthDate);
-  const adult = user.roles.some((r) => r.status === 'approved' && ADULT_ROLES.includes(r.role));
-  return !adult && user.roles.some((r) => r.role === 'student') ? undefined : false;
+  return user.roles.some((r) => r.status === 'approved' && ADULT_ROLES.includes(r.role)) ? false : undefined;
 }
 
 /** Everything an under-18 pays for, books or enters goes through `guard`: without a parent's approval it does not run. */
@@ -82,7 +81,7 @@ export class ConsentService {
 
   async guard<T>(user: UserDocument, item: ConsentItem, run: () => Promise<T>): Promise<T> {
     const minor = minorState(user);
-    if (minor === undefined) throw new AppException('BIRTH_DATE_REQUIRED', 'ابتدا تاریخ تولد خود را در پروفایل ثبت کنید.', 403);
+    if (minor === undefined) throw new AppException('BIRTH_DATE_REQUIRED', 'ابتدا تاریخ تولد خود را ثبت کنید.', 403);
     if (!minor) return run();
     const spent = await this.claim(user, item);
     try {

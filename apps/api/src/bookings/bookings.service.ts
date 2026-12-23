@@ -17,6 +17,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { EarningsService } from '../earnings/earnings.service.js';
 import { AppException } from '../common/errors.js';
 import { ConsentService } from '../consent/consent.module.js';
+import { formatJalali, toPersianDigits } from '@seko/shared';
 import type { UserDocument } from '../users/user.schema.js';
 import { tehranInstant } from '../training/tehran.js';
 
@@ -128,57 +129,64 @@ export class BookingsService {
       throw e;
     }
     const { offerId } = quote;
-    let booking: BookingDocument;
+    const amount = quote.breakdown.finalPayable;
+    const item = {
+      kind: 'booking' as const,
+      key: `${space.id}:${input.date}:${input.start}:${units}`,
+      title: `رزرو «${space.name}» — ${toPersianDigits(`${formatJalali(input.date)} ساعت ${input.start}`)}`,
+      amount,
+      link: `/spaces/${space.id}`,
+      once: true,
+    };
+    let booked = false;
     try {
-      booking = await this.bookings.create({
-        _id: id,
-        spaceId: space._id,
-        spaceName: space.name,
-        clubName: space.clubName,
-        ownerId: space.ownerId,
-        customerId: user._id,
-        customerName: [user.firstName, user.lastName].filter(Boolean).join(' ') || 'کاربر',
-        date: input.date,
-        start: input.start,
-        end: slot.end,
-        durationMinutes: slot.durationMinutes,
-        startsAt: tehranInstant(input.date, input.start),
-        endsAt: tehranInstant(input.date, slot.end),
-        price: quote.breakdown,
-        ...(offerId ? { offerId: new Types.ObjectId(offerId) } : {}),
-        ...(quote.couponId ? { couponId: new Types.ObjectId(quote.couponId) } : {}),
-        status: 'pending',
-        paymentStatus: 'unpaid',
-        payWith: input.payWith,
-        holdExpiresAt: new Date(now.getTime() + holdMinutes * 60_000),
-      });
-    } catch (e) {
-      await this.slots.release(id);
-      if (offerId) await this.pricing.restoreOffer(offerId, now);
-      await this.coupons.release(id.toHexString());
-      throw e;
-    }
-
-    try {
-      const item = {
-        kind: 'booking' as const,
-        key: `${space.id}:${input.date}:${input.start}:${units}`,
-        title: `رزرو «${booking.spaceName}» — ${booking.date} ساعت ${booking.start}`,
-        amount: booking.price.finalPayable,
-        link: `/spaces/${space.id}`,
-        once: true,
-      };
+      // Asked before the booking exists: an unapproved one must never be payable through «ادامهٔ پرداخت».
       return await this.consent.guard(user, item, async () => {
-        // A free booking (100% off) has nothing to charge: it is settled without a wallet debit or gateway trip.
-        if (input.payWith === 'gateway' && booking.price.finalPayable > 0) return this.startGateway(user, booking);
-        return this.toDto(await this.payFromWallet(user, booking, now));
+        const booking = await this.bookings.create({
+          _id: id,
+          spaceId: space._id,
+          spaceName: space.name,
+          clubName: space.clubName,
+          ownerId: space.ownerId,
+          customerId: user._id,
+          customerName: [user.firstName, user.lastName].filter(Boolean).join(' ') || 'کاربر',
+          date: input.date,
+          start: input.start,
+          end: slot.end,
+          durationMinutes: slot.durationMinutes,
+          startsAt: tehranInstant(input.date, input.start),
+          endsAt: tehranInstant(input.date, slot.end),
+          price: quote.breakdown,
+          ...(offerId ? { offerId: new Types.ObjectId(offerId) } : {}),
+          ...(quote.couponId ? { couponId: new Types.ObjectId(quote.couponId) } : {}),
+          status: 'pending',
+          paymentStatus: 'unpaid',
+          payWith: input.payWith,
+          holdExpiresAt: new Date(now.getTime() + holdMinutes * 60_000),
+        });
+        booked = true;
+        try {
+          // A free booking (100% off) has nothing to charge: it is settled without a wallet debit or gateway trip.
+          if (input.payWith === 'gateway' && amount > 0) return await this.startGateway(user, booking);
+          return this.toDto(await this.payFromWallet(user, booking, now));
+        } catch (e) {
+          // Placing + paying is one step for the customer: a failed first payment leaves no hold behind,
+          // unless a parallel request has paid it: then it is the customer's booking.
+          const gone = await this.bookings.deleteOne({ _id: id, paymentStatus: 'unpaid' });
+          if (gone.deletedCount) booked = false;
+          else {
+            const paid = await this.bookings.findOne({ _id: id, paymentStatus: 'paid' });
+            if (paid) return this.toDto(paid);
+          }
+          throw e;
+        }
       });
     } catch (e) {
-      // Placing + paying is one step for the customer: a failed first payment leaves no hold behind.
-      await this.slots.release(id);
-      await this.bookings.deleteOne({ _id: id, paymentStatus: 'unpaid' });
-      if (offerId) await this.pricing.restoreOffer(offerId, now);
-      await this.coupons.release(id.toHexString());
+      if (!booked) {
+        await this.slots.release(id);
+        if (offerId) await this.pricing.restoreOffer(offerId, now);
+        await this.coupons.release(id.toHexString());
+      }
       throw e;
     }
   }

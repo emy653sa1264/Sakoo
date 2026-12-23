@@ -128,6 +128,13 @@ export class RegistrationsService {
     const res = categorize({ birthDate: input.birthDate, gender: input.gender, weight: input.declaredWeight, skillLevel: input.skillLevel }, this.categoryConfig(comp));
     if (!res.ok) throw new AppException(res.code, res.message, 422);
 
+    // Asked before the registration exists: an unapproved one must never be payable through «ادامهٔ پرداخت».
+    const item = { kind: 'competition' as const, key: comp.id as string, title: `شرکت در مسابقهٔ «${comp.title}»`, amount: comp.fee, link: `/competitions/${comp.id}` };
+    return this.consent.guard(user, item, () => this.enter(user, athlete, comp, input, now));
+  }
+
+  /** Holds a seat for the athlete and takes the payment. */
+  private async enter(user: UserDocument, athlete: { id: Types.ObjectId; name: string }, comp: CompetitionDocument, input: RegisterInput, now: Date): Promise<RegisterResultDto> {
     const { holdMinutes } = (await this.settings.get()).spaces;
     const id = new Types.ObjectId();
     let reg: CompetitionRegistrationDocument;
@@ -169,8 +176,7 @@ export class RegistrationsService {
     }
 
     try {
-      const item = { kind: 'competition' as const, key: comp.id as string, title: `شرکت در مسابقهٔ «${comp.title}»`, amount: comp.fee, link: `/competitions/${comp.id}` };
-      return await this.consent.guard(user, item, () => this.settle(user, reg, comp, input.payWith, now));
+      return await this.settle(user, reg, comp, input.payWith, now);
     } catch (e) {
       // Placing + paying is one step for the payer: a failed first payment leaves no registration behind.
       await this.dropUnpaid(reg);

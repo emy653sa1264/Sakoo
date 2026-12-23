@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type Model, Types, isValidObjectId } from 'mongoose';
-import type { WithdrawalStatus } from '@seko/shared';
+import { toPersianDigits, type WithdrawalStatus } from '@seko/shared';
 import { Withdrawal, WithdrawalDocument } from './withdrawal.schema.js';
 import { WalletService } from './wallet.service.js';
 import { AppException } from '../common/errors.js';
@@ -27,7 +27,7 @@ export class WithdrawalsService {
    * stored; a request can therefore never exist without its hold, so approving it can never pay out unheld money.
    */
   async request(user: UserDocument, input: { amount: number; sheba: string; accountHolder: string }) {
-    const item = { kind: 'withdrawal' as const, key: input.sheba, title: `برداشت به حساب ${input.accountHolder}`, amount: input.amount, link: '/wallet', once: true };
+    const item = { kind: 'withdrawal' as const, key: `${input.sheba}:${input.accountHolder}`, title: `برداشت به حساب ${input.accountHolder}، شبای ${toPersianDigits(input.sheba)}`, amount: input.amount, link: '/wallet', once: true };
     return this.consent.guard(user, item, () => this.hold(user, input));
   }
 

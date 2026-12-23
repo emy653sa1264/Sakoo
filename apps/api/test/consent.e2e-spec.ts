@@ -127,6 +127,26 @@ describe('parental consent for under-18s', () => {
     expect((await buy(id).expect(403)).body.code).toBe('GUARDIAN_APPROVAL_REQUIRED');
   });
 
+  it('an account without any role is asked for its age too', async () => {
+    const mobile = '09121900041';
+    const u = await createUser(t, mobile);
+    await t.mongo.collection('users').updateOne({ _id: u._id }, { $unset: { birthDate: 1 } });
+    await fund(t, u.id, 1_000_000);
+    expect((await buy(await course(), (await login(t, mobile)).token).expect(403)).body.code).toBe('BIRTH_DATE_REQUIRED');
+  });
+
+  it('a held-back booking or withdrawal cannot be reused with other details', async () => {
+    await linkChild(t, parent.id, child.id);
+    await withdraw().expect(403);
+    const [r] = await list();
+    expect(r.title).toContain('IR۸۲۰۵۴۰۱۰۲۶۸۰۰۲۰۸۱۷۹۰۹۰۰۲');
+    await decide(r.id, true).expect(200);
+    const other = (body: object) => t.http().post(`${API}/wallet/withdrawals`).set(auth(child.token)).send({ amount: 100_000, sheba: 'IR820540102680020817909002', accountHolder: 'سارا محمدی', ...body });
+    await other({ accountHolder: 'ناصر دیگری' }).expect(403);
+    await other({ amount: 200_000 }).expect(403);
+    await other({}).expect(201);
+  });
+
   it('only a super admin corrects a birth date, and it is audited', async () => {
     const patch = (token: string, id = child.id) => t.http().patch(`${API}/admin/users/${id}/birth-date`).set(auth(token)).send({ birthDate: '1999-01-01' });
     await patch(child.token).expect(403);
@@ -137,9 +157,9 @@ describe('parental consent for under-18s', () => {
   });
 
   it('a student under 18 registers with a parent number and consent; the birth date is kept', async () => {
-    await t.mongo.collection('users').updateOne({ _id: oid(coach.id) }, { $set: { nationalId: nationalIdFor('09121900001') } });
     const mobile = '09121900031';
-    await createUser(t, mobile);
+    const u = await createUser(t, mobile);
+    await t.mongo.collection('users').updateOne({ _id: u._id }, { $unset: { birthDate: 1 } });
     const token = (await login(t, mobile)).token;
     const send = async (over: Record<string, unknown>) => t.http().post(`${API}/registrations`).set(auth(token)).send({ ...(await studentInput(t, token, '4218')), nationalId: nationalIdFor(mobile), birthDate: CHILD, ...over });
     expect((await send({})).status).toBe(422);
@@ -147,5 +167,12 @@ describe('parental consent for under-18s', () => {
     expect((await send({ guardianMobile: '09121900021' })).status).toBe(422);
     expect((await send({ guardianMobile: '09121900021', guardianConsent: true })).status).toBe(201);
     expect(await me(token)).toMatchObject({ birthDate: CHILD, minor: true, hasParent: false });
+    // Posting an adult's date after a rejection does not make the account an adult; only an approval does.
+    const reg = async () => String((await t.mongo.collection('applications').findOne({ role: 'student', status: 'pending', 'data.nationalId': nationalIdFor(mobile) }))!._id);
+    await t.http().post(`${API}/admin/registrations/${await reg()}/reject`).set(auth(admin)).send({ message: 'مدارک ناقص است، دوباره بفرستید.' }).expect(200);
+    expect((await send({ birthDate: '1990-01-01' })).status).toBe(201);
+    expect(await me(token)).toMatchObject({ birthDate: CHILD, minor: true });
+    await t.http().post(`${API}/admin/registrations/${await reg()}/approve`).set(auth(admin)).expect(200);
+    expect(await me(token)).toMatchObject({ birthDate: '1990-01-01', minor: false });
   });
 });

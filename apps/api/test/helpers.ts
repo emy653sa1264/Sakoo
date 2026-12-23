@@ -11,8 +11,9 @@ export function refreshCookie(res: { headers: Record<string, unknown> }): string
   return c.split(';')[0];
 }
 
-export async function createUser(t: TestApp, mobile: string, password = 'Pass@1234') {
-  return t.app.get(UsersService).create({ mobile, password });
+/** An adult, unless told otherwise. */
+export async function createUser(t: TestApp, mobile: string, password = 'Pass@1234', birthDate = '1990-04-12') {
+  return t.app.get(UsersService).create({ mobile, password, birthDate });
 }
 
 export async function login(t: TestApp, mobile: string, password = 'Pass@1234') {

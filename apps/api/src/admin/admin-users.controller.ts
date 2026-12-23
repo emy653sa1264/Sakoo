@@ -31,6 +31,7 @@ const notFound = () => new AppException('USER_NOT_FOUND', 'کاربر یافت �
 
 /** Only the fields an admin may see: never the password hash or OTP state. */
 type UserLean = {
+  birthDate?: string;
   _id: Types.ObjectId;
   mobile: string;
   firstName?: string;
@@ -44,6 +45,7 @@ type UserLean = {
   createdAt: Date;
 };
 const SAFE_FIELDS = {
+  birthDate: 1,
   mobile: 1,
   firstName: 1,
   lastName: 1,
@@ -144,6 +146,7 @@ export class AdminUsersController {
     return {
       ...toRow(u),
       nationalId,
+      birthDate: u.birthDate,
       walletBalance: (wallet?.balance as number | undefined) ?? 0,
       registrations: apps.map((a) => ({
         id: String(a._id),
