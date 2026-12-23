@@ -26,6 +26,7 @@ import type { PaymentDocument } from '../payments/payment.schema.js';
 import { SettingsService } from '../settings/settings.module.js';
 import { DomainEvents, type GameActivityEvent } from '../notifications/domain-events.js';
 import { AppException } from '../common/errors.js';
+import { ConsentService } from '../consent/consent.module.js';
 import type { UserDocument } from '../users/user.schema.js';
 
 const holdExpired = () => new AppException('HOLD_EXPIRED', 'مهلت پرداخت این ثبت‌نام تمام شده است. دوباره ثبت‌نام کنید.', 409);
@@ -50,6 +51,7 @@ export class RegistrationsService {
     private readonly payments: PaymentsService,
     private readonly settings: SettingsService,
     private readonly events: EventEmitter2,
+    private readonly consent: ConsentService,
   ) {}
 
   // ── dto ────────────────────────────────────────────────────────────────
@@ -167,7 +169,8 @@ export class RegistrationsService {
     }
 
     try {
-      return await this.settle(user, reg, comp, input.payWith, now);
+      const item = { kind: 'competition' as const, key: comp.id as string, title: `شرکت در مسابقهٔ «${comp.title}»`, amount: comp.fee, link: `/competitions/${comp.id}` };
+      return await this.consent.guard(user, item, () => this.settle(user, reg, comp, input.payWith, now));
     } catch (e) {
       // Placing + paying is one step for the payer: a failed first payment leaves no registration behind.
       await this.dropUnpaid(reg);

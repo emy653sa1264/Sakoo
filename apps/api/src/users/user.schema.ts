@@ -24,6 +24,8 @@ export class User {
   @Prop({ type: String }) nationalId?: string;
   /** true once an admin approved an application carrying `nationalId`: names and id are then locked. */
   @Prop() identityVerified?: boolean;
+  /** YYYY-MM-DD. Asked from students; under 18 a parent approves what they pay for (see consent module). */
+  @Prop() birthDate?: string;
   @Prop({ type: [RoleEntrySchema], default: [] }) roles: RoleEntry[];
   @Prop({ type: String }) activeRole?: Role;
   /** Set by a super admin: the user cannot sign in, refresh or use an access token. */

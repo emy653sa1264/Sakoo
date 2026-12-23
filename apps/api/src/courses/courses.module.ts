@@ -9,6 +9,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { User, UserSchema, type UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 import { AppException } from '../common/errors.js';
+import { ConsentService } from '../consent/consent.module.js';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { RevenueService } from '../revenue/revenue.module.js';
 import { DomainEvents, type GameActivityEvent } from '../notifications/domain-events.js';
@@ -83,6 +84,7 @@ export class CoursesService implements OnModuleInit {
     private readonly revenue: RevenueService,
     private readonly events: EventEmitter2,
     private readonly files: FilesService,
+    private readonly consent: ConsentService,
   ) {}
 
   onModuleInit() {
@@ -215,6 +217,14 @@ export class CoursesService implements OnModuleInit {
     if (c.coachId.equals(user._id)) throw new AppException('OWN_COURSE', 'این دورهٔ خود شماست.', 409);
     await this.enrollments.updateOne(key, { $setOnInsert: { coachId: c.coachId, paid: false } }, { upsert: true });
     const e = (await this.enrollments.findOne(key))!;
+    if (c.price > 0) {
+      const item = { kind: 'course' as const, key: c.id as string, title: `خرید دورهٔ «${c.title}»`, amount: c.price, link: `/courses/${c.id}` };
+      return this.consent.guard(user, item, () => this.charge(user, c, e, payWith));
+    }
+    return this.charge(user, c, e, payWith);
+  }
+
+  private async charge(user: UserDocument, c: CourseDocument, e: EnrollmentDocument, payWith: 'wallet' | 'gateway') {
     if (payWith === 'gateway' && c.price > 0) {
       const { redirectUrl } = await this.payments.start(user, { purpose: 'course', amount: c.price, refId: e.id, description: `خرید دورهٔ «${c.title}»` });
       return { course: await this.dto(c, user), redirectUrl };

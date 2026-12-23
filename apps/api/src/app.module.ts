@@ -32,6 +32,7 @@ import { OffersModule } from './offers/offers.module.js';
 import { AnalyticsModule } from './analytics/analytics.module.js';
 import { CompetitionsModule } from './competitions/competitions.module.js';
 
+import { ConsentModule } from './consent/consent.module.js';
 import { RevenueModule } from './revenue/revenue.module.js';
 import { GameModule } from './game/game.module.js';
 import { ChallengesModule } from './challenges/challenges.module.js';
@@ -49,6 +50,7 @@ import { CoachAdsModule } from './coach-ads/coach-ads.module.js';
     AuditModule,
     SettingsModule,
     RevenueModule,
+    ConsentModule,
     SmsModule,
     ReferenceModule,
     FilesModule,

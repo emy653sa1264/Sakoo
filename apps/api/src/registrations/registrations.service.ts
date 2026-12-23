@@ -10,6 +10,7 @@ import {
   ApplicationItemKey,
   ItemFileField,
   RoleApplicationInput,
+  guardianIssue,
   normalizePersianText,
   RegistrationStatus,
 } from '@seko/shared';
@@ -81,10 +82,11 @@ export class RegistrationsService {
 
   /** The caller's identity for prefilling the form; `locked` = verified by an admin, so it cannot be changed. */
   identity(user: UserDocument) {
-    const out: { firstName?: string; lastName?: string; nationalId?: string; locked: boolean } = { locked: !!user.identityVerified };
+    const out: { firstName?: string; lastName?: string; nationalId?: string; birthDate?: string; locked: boolean } = { locked: !!user.identityVerified };
     if (user.firstName) out.firstName = user.firstName;
     if (user.lastName) out.lastName = user.lastName;
     if (user.nationalId) out.nationalId = user.nationalId;
+    if (user.birthDate) out.birthDate = user.birthDate;
     return out;
   }
 
@@ -93,7 +95,9 @@ export class RegistrationsService {
    * must not be bound to another account (pending applications reserve nothing). A verified identity's names replace
    * the posted ones.
    */
-  private async withIdentity<T extends RoleApplicationInput>(user: UserDocument, input: T): Promise<T> {
+  private async withIdentity<T extends RoleApplicationInput>(user: UserDocument, posted: T): Promise<T> {
+    // Like the names, a birth date on a verified identity stays as it is.
+    const input = user.identityVerified && user.birthDate && posted.role === 'student' ? { ...posted, birthDate: user.birthDate } : posted;
     if (user.nationalId) {
       if (user.nationalId !== input.nationalId) throw nationalIdMismatch();
       if (!user.identityVerified) return input;
@@ -138,7 +142,7 @@ export class RegistrationsService {
     await this.users.addOrUpdateRole(
       user._id,
       { role, status: 'pending', applicationId: app._id },
-      { firstName: data.firstName, lastName: data.lastName },
+      { firstName: data.firstName, lastName: data.lastName, ...('birthDate' in data ? { birthDate: data.birthDate } : {}) },
     );
     this.emit(app);
     return app;
@@ -180,7 +184,7 @@ export class RegistrationsService {
     await this.users.addOrUpdateRole(
       user._id,
       { role, status: 'pending', applicationId: app._id },
-      { firstName: data.firstName, lastName: data.lastName },
+      { firstName: data.firstName, lastName: data.lastName, ...('birthDate' in data ? { birthDate: data.birthDate } : {}) },
     );
     this.emit(app);
     return app;
@@ -234,6 +238,8 @@ export class RegistrationsService {
     }
     await this.files.assertOwned(fileIdsOf(d), user._id);
     if (input.role === 'student') {
+      const issue = guardianIssue(input, user.mobile);
+      if (issue) throw new AppException('GUARDIAN_REQUIRED', issue.message, 422);
       const coach = await this.userModel.findOne({
         roles: { $elemMatch: { role: 'coach', status: 'approved', coachCode: input.coachCode } },
       });

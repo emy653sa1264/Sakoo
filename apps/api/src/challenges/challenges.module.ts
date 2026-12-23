@@ -8,6 +8,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 import { AppException } from '../common/errors.js';
+import { ConsentService } from '../consent/consent.module.js';
 import { addDays, tehranDate } from '../training/tehran.js';
 import { DomainEvents, type GameActivityEvent } from '../notifications/domain-events.js';
 import { WalletModule } from '../wallet/wallet.module.js';
@@ -57,6 +58,7 @@ export class ChallengesService {
     private readonly wallet: WalletService,
     private readonly events: EventEmitter2,
     private readonly shares: CoachShareService,
+    private readonly consent: ConsentService,
   ) {}
 
   private async find(id: string) {
@@ -89,7 +91,10 @@ export class ChallengesService {
       const first = c.startDate > tehranDate() ? c.startDate : tehranDate();
       if (addDays(first, c.target - 1) > c.endDate) throw new AppException('CHALLENGE_TOO_LATE', 'روزهای باقی‌مانده برای رسیدن به هدف این چالش کافی نیست.', 409);
       if (c.fee > 0) {
-        await this.wallet.debit(user._id, c.fee, { kind: 'challenge_fee', description: `ثبت‌نام چالش «${c.title}»`, idempotencyKey: debitKey, ref: { type: 'challenge', id: c.id } });
+        const title = `ثبت‌نام چالش «${c.title}»`;
+        await this.consent.guard(user, { kind: 'challenge', key: c.id as string, title, amount: c.fee, link: '/challenges' }, () =>
+          this.wallet.debit(user._id, c.fee, { kind: 'challenge_fee', description: title, idempotencyKey: debitKey, ref: { type: 'challenge', id: c.id } }),
+        );
       }
     }
     // Only a paid join writes the entry, so a failed attempt can never undo a successful one.

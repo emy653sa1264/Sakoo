@@ -3,7 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type Connection, type Model, Types, isValidObjectId } from 'mongoose';
 import type { OrderPartStatus, OrderStatus } from '@seko/shared';
-import { percentOf } from '@seko/shared';
+import { percentOf, toPersianDigits } from '@seko/shared';
 import { Order, OrderDocument, OrderPart, Shipping, partKey } from './shop.schema.js';
 import { ProductsService } from './products.service.js';
 import { WalletService } from '../wallet/wallet.service.js';
@@ -11,6 +11,7 @@ import { PaymentsService } from '../payments/payments.service.js';
 import type { PaymentDocument } from '../payments/payment.schema.js';
 import { SettingsService } from '../settings/settings.module.js';
 import { AppException } from '../common/errors.js';
+import { ConsentService } from '../consent/consent.module.js';
 import {
   DomainEvents,
   type OrderPartChangedEvent,
@@ -66,6 +67,7 @@ export class OrdersService {
     private readonly payments: PaymentsService,
     private readonly settings: SettingsService,
     private readonly events: EventEmitter2,
+    private readonly consent: ConsentService,
   ) {}
 
   private async nextNumber(): Promise<string> {
@@ -78,6 +80,23 @@ export class OrdersService {
 
   /** Places an order: prices from the DB, stock reserved atomically, then paid by wallet or sent to the gateway. */
   async create(user: UserDocument, input: OrderInput) {
+    const ids = [...new Set(input.items.map((i) => i.productId))];
+    if (!ids.every((id) => isValidObjectId(id))) throw unavailable();
+    const found = await this.products.findActive(ids.map((id) => new Types.ObjectId(id)));
+    if (found.length !== ids.length) throw unavailable();
+    const lines = found.map((p) => ({ p, qty: input.items.filter((i) => i.productId === p.id).reduce((n, i) => n + i.qty, 0) }));
+    const item = {
+      kind: 'order' as const,
+      key: lines.map((l) => `${l.p.id}x${l.qty}`).sort().join(','),
+      title: `خرید ${lines.map((l) => (l.qty > 1 ? `${l.p.title} (${toPersianDigits(l.qty)} عدد)` : l.p.title)).join('، ')}`,
+      amount: lines.reduce((n, l) => n + l.p.price * l.qty, 0),
+      link: '/shop/cart',
+      once: true,
+    };
+    return this.consent.guard(user, item, () => this.place(user, input));
+  }
+
+  private async place(user: UserDocument, input: OrderInput) {
     const qty = new Map<string, number>();
     for (const i of input.items) {
       if (!isValidObjectId(i.productId)) throw unavailable();

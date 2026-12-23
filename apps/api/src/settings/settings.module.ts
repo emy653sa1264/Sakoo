@@ -24,8 +24,6 @@ export const SettingSchema = SchemaFactory.createForClass(Setting);
 const APPLICANT_ROLES = [...ApplicantRoles];
 
 export interface PlatformSettings {
-  /** Stored only (no fee is charged yet). */
-  platformFeePercent: number;
   /** Enforced on new withdrawal requests; never below the hard floor in WALLET_LIMITS. */
   withdrawalMin: number;
   /** Day of the Jalali month tuition is due; drives overdue status (finance, dashboard, /tuition). */
@@ -49,7 +47,6 @@ export interface PlatformSettings {
 }
 
 export const DEFAULT_SETTINGS: PlatformSettings = {
-  platformFeePercent: 0,
   withdrawalMin: WALLET_LIMITS.minWithdrawal,
   tuitionDueDay: TUITION_DUE_DAY,
   registrationOpen: Object.fromEntries(APPLICANT_ROLES.map((r) => [r, true])) as Record<ApplicantRole, boolean>,
@@ -67,7 +64,6 @@ const digits = (v: unknown) => (typeof v === 'string' ? toAsciiDigits(v).replace
 
 export const SettingsPatch = z
   .object({
-    platformFeePercent: z.number().min(0, 'کارمزد نمی‌تواند منفی باشد.').max(50, 'کارمزد حداکثر ۵۰٪ است.'),
     withdrawalMin: z
       .number()
       .int('حداقل برداشت باید عدد صحیح باشد.')

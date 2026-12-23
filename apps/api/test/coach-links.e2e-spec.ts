@@ -130,7 +130,7 @@ describe('a student with several coaches (coach_links)', () => {
 
   describe('coach invites an existing student account', () => {
     const invite = (mobile: string, u: U = maryam) =>
-      post(u, 'coach/students', { firstName: 'سارا', lastName: 'محمدی', mobile, nationalId: nationalIdFor(mobile) });
+      post(u, 'coach/students', { firstName: 'سارا', lastName: 'محمدی', mobile, nationalId: nationalIdFor(mobile), birthDate: '2012-04-12' });
 
     it('creates an invited link that grants nothing until the student accepts', async () => {
       const r = await invite('09121700011').expect(201);

@@ -59,6 +59,11 @@ const base = (firstName: string, lastName: string, n: number) => ({
   termsAccepted: true as const,
 });
 
+/** A birth date `years` years ago. */
+const bornYearsAgo = (years: number) => `${new Date().getFullYear() - years}-01-15`;
+/** What a student under 18 also gives. */
+const guardian = { guardianMobile: '09120000016', guardianConsent: true };
+
 const personas: Persona[] = [
   {
     mobile: '09120000001',
@@ -70,15 +75,16 @@ const personas: Persona[] = [
     }),
   },
   ...[
-    ['سارا', 'محمدی', '09120000011'],
-    ['امیرعلی', 'کاظمی', '09120000012'],
-    ['محمد', 'صادقی', '09120000013'],
-    ['نیایش', 'احمدی', '09120000014'],
-    ['پارسا', 'نوری', '09120000015'],
-  ].map(([fn, ln, mobile], i): Persona => ({
+    // Sara is a child with a linked parent, Niayesh a teenager without one, the others are adults.
+    ['سارا', 'محمدی', '09120000011', 11] as const,
+    ['امیرعلی', 'کاظمی', '09120000012', 21] as const,
+    ['محمد', 'صادقی', '09120000013', 24] as const,
+    ['نیایش', 'احمدی', '09120000014', 15] as const,
+    ['پارسا', 'نوری', '09120000015', 33] as const,
+  ].map(([fn, ln, mobile, age], i): Persona => ({
     mobile,
     decide: 'approve',
-    input: (f) => ({ role: 'student', ...base(fn, ln, 310000100 + i), photoFileId: f.photo, coachCode: '4218' }),
+    input: (f) => ({ role: 'student', ...base(fn, ln, 310000100 + i), birthDate: bornYearsAgo(age), ...(age < 18 ? guardian : {}), photoFileId: f.photo, coachCode: '4218' }),
   })),
   {
     // Second approved coach: Sara also trains with her (a student with two coaches), and she invited Amirali.
@@ -138,7 +144,7 @@ const personas: Persona[] = [
   },
   {
     mobile: '09120000025',
-    input: (f) => ({ role: 'student', ...base('کیان', 'مرادی', 410000600), photoFileId: f.photo, coachCode: '4218' }),
+    input: (f) => ({ role: 'student', ...base('کیان', 'مرادی', 410000600), birthDate: bornYearsAgo(19), photoFileId: f.photo, coachCode: '4218' }),
   },
 ];
 

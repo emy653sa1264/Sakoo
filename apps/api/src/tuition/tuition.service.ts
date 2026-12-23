@@ -12,6 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { toPersianDigits } from '@seko/shared';
 import { RevenueService } from '../revenue/revenue.module.js';
 import { AppException } from '../common/errors.js';
+import { ConsentService } from '../consent/consent.module.js';
 import { SettingsService } from '../settings/settings.module.js';
 import { addDays, jalaliMonthStart, tehranDate } from '../training/tehran.js';
 
@@ -35,6 +36,7 @@ export class TuitionService {
     private readonly notifications: NotificationsService,
     private readonly settings: SettingsService,
     private readonly revenue: RevenueService,
+    private readonly consent: ConsentService,
   ) {}
 
   private async notifyCoach(doc: TuitionPaymentDocument, amount: number) {
@@ -82,7 +84,13 @@ export class TuitionService {
       return { created: false, body: { alreadyPaid: true, tuition: toTuitionDto(doc) } };
     }
     const description = `شهریهٔ ${cls.title} — ${periodName(period)}`;
-    if (input.payWith === 'gateway') {
+    return this.consent.guard(user, { kind: 'tuition', key: doc.id as string, title: description, amount: doc.amount, link: '/student/payments' }, () =>
+      this.charge(user, doc, cls.title, description, input.payWith),
+    );
+  }
+
+  private async charge(user: UserDocument, doc: TuitionPaymentDocument, classTitle: string, description: string, payWith: PayWith) {
+    if (payWith === 'gateway') {
       const { paymentId, redirectUrl } = await this.payments.start(user, { purpose: 'tuition', amount: doc.amount, refId: doc.id, description });
       return { created: true, body: { tuition: toTuitionDto(doc), paymentId, redirectUrl } };
     }
@@ -97,7 +105,7 @@ export class TuitionService {
       return { created: false, body: { alreadyPaid: true, tuition: toTuitionDto(current) } };
     }
     try {
-      await this.debitPayer(claimed, user._id, cls.title);
+      await this.debitPayer(claimed, user._id, classTitle);
     } catch (e) {
       await this.tuition.updateOne(
         { _id: doc._id, status: 'paid', method: 'wallet', payerId: user._id },
@@ -106,7 +114,7 @@ export class TuitionService {
       throw e;
     }
     // The payer has paid: from here nothing may reopen the fee.
-    await this.transfer(claimed, user._id, cls.title);
+    await this.transfer(claimed, user._id, classTitle);
     await this.notifyCoach(claimed, claimed.coachAmount!).catch(() => undefined);
     return { created: true, body: { tuition: toTuitionDto(claimed), balance: await this.wallet.balance(user._id) } };
   }

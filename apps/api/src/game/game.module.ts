@@ -18,6 +18,7 @@ import {
   type GameMetric,
   type GameMissionDto,
   type GamePeriod,
+  isMinor,
 } from '@seko/shared';
 import { Roles } from '../auth/roles.decorator.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -75,8 +76,8 @@ const STREAK_BADGES = [7, 30, 100];
 
 const isDup = (e: unknown) => (e as { code?: number })?.code === 11000;
 const has = (u: UserDocument, ...roles: string[]) => u.roles.some((r) => roles.includes(r.role) && r.status === 'approved');
-/** Accounts hold no birth date and students are often children, so the weight game is for roles only adults have. */
-const isAdult = (u: UserDocument) => has(u, 'parent', 'coach', 'club_manager', 'legal_entity', 'seller');
+/** The weight game is for adults. By birth date; accounts without one count as adults only through a role adults hold. */
+const isAdult = (u: UserDocument) => (u.birthDate ? !isMinor(u.birthDate) : has(u, 'parent', 'coach', 'club_manager', 'legal_entity', 'seller'));
 
 function periodRange(period: GamePeriod, day: string): { from: string; to: string } {
   if (period === 'day') return { from: day, to: day };

@@ -84,6 +84,7 @@ export class CoachStudentsService {
         lastName: input.lastName,
         nationalId: input.nationalId,
         identityVerified: false,
+        birthDate: input.birthDate,
       });
     } catch (e) {
       // Someone created this number in the meantime (another coach, or the person signing up): the unique mobile wins.
@@ -105,6 +106,7 @@ export class CoachStudentsService {
         firstName: input.firstName,
         lastName: input.lastName,
         nationalId: input.nationalId,
+        birthDate: input.birthDate,
         coachCode: (await this.roster.coachCode(coach._id)) ?? '',
         coachUserId: coach._id,
         addedByCoach: true,

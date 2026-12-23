@@ -127,8 +127,8 @@ export async function seedClubs(app: INestApplicationContext, superAdmin: UserDo
     role: 'coach', ...base('علی', 'رضایی', 228019476), photoFileId: f.photo, certificateFileId: f.doc,
     disciplines: ['taekwondo', 'wushu'], provinceId: 'fars', cityId: 'fars-shiraz',
   }), COACH_CODE);
-  const sara = await persona('09120000011', (f) => ({ role: 'student', ...base('سارا', 'محمدی', 310000100), photoFileId: f.photo, coachCode: COACH_CODE }));
-  const amir = await persona('09120000012', (f) => ({ role: 'student', ...base('امیرعلی', 'کاظمی', 310000101), photoFileId: f.photo, coachCode: COACH_CODE }));
+  const sara = await persona('09120000011', (f) => ({ role: 'student', ...base('سارا', 'محمدی', 310000100), birthDate: `${new Date().getFullYear() - 11}-01-15`, guardianMobile: '09120000016', guardianConsent: true, photoFileId: f.photo, coachCode: COACH_CODE }));
+  const amir = await persona('09120000012', (f) => ({ role: 'student', ...base('امیرعلی', 'کاظمی', 310000101), birthDate: `${new Date().getFullYear() - 21}-01-15`, photoFileId: f.photo, coachCode: COACH_CODE }));
   const manager = await persona('09120000026', (f) => ({
     role: 'club_manager', ...base('حمید', 'آرین', 410000900), photoFileId: f.photo, licenseFileId: f.doc,
     provinceId: 'fars', cityId: 'fars-shiraz',
@@ -159,6 +159,8 @@ export async function seedClubs(app: INestApplicationContext, superAdmin: UserDo
   if (!(await memberships.findMine(amir, club))) await submitted(amir, 'wushu');
 
   async function submitted(user: UserDocument, disciplineId: string) {
+    // Sara is a child: her demo payment is taken as already approved (this document is never saved).
+    user.birthDate = '1990-01-01';
     await memberships.join(user, club, { disciplineId });
     const { trackId } = await memberships.startPayment(user, club);
     // Dev data: the payer completes the mock Zibal page, then the club fee is verified through PaymentsService.

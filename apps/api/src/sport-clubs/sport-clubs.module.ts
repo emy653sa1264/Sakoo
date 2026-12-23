@@ -1,9 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Module, Param, Post, Put, Query } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { z } from 'zod';
-import { AddClubCoachInput, SportClubProfileInput } from '@seko/shared';
+import { AddClubCoachInput, AnnouncementInput, SportClubProfileInput } from '@seko/shared';
 import { SportClub, SportClubSchema } from './sport-club.schema.js';
 import { SportClubsService } from './sport-clubs.service.js';
+import { ClubAnnouncement, ClubAnnouncementSchema, ClubReportsService } from './club-reports.service.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { Application, ApplicationSchema } from '../registrations/application.schema.js';
 import { CoachLink, CoachLinkSchema } from '../training/training.schemas.js';
 import { UsersModule } from '../users/users.module.js';
@@ -13,13 +15,45 @@ import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 
 const StudentQuery = z.object({ coachId: z.string().optional(), q: z.string().max(60).optional() });
+/** How many Jalali months ago (0 = this month). */
+const MonthQuery = z.object({ back: z.coerce.number().int().min(0).max(11).default(0) });
+const FinanceQuery = z.object({ months: z.enum(['1', '3', '6', '12']).default('6') });
+const JoinsQuery = z.object({ days: z.enum(['30', '90', '365']).default('30') });
 const OrgClubsQuery = z.object({ cityId: z.string().optional(), q: z.string().max(60).optional() });
 
 /** Club manager panel (پنل مدیر باشگاه): own club profile and roster only. */
 @Controller('club')
 @Roles('club_manager')
 export class ClubManagerController {
-  constructor(private readonly clubs: SportClubsService) {}
+  constructor(
+    private readonly clubs: SportClubsService,
+    private readonly reports: ClubReportsService,
+  ) {}
+
+  @Get('classes') classes(@CurrentUser() user: UserDocument) {
+    return this.reports.classes(user);
+  }
+  @Get('programs') programs(@CurrentUser() user: UserDocument) {
+    return this.reports.programs(user);
+  }
+  @Get('attendance') attendance(@CurrentUser() user: UserDocument, @Query() query: unknown) {
+    return this.reports.attendance(user, parse(MonthQuery, query).back);
+  }
+  @Get('progress') progress(@CurrentUser() user: UserDocument) {
+    return this.reports.progress(user);
+  }
+  @Get('finance') finance(@CurrentUser() user: UserDocument, @Query() query: unknown) {
+    return this.reports.finance(user, Number(parse(FinanceQuery, query).months));
+  }
+  @Get('registrations') joins(@CurrentUser() user: UserDocument, @Query() query: unknown) {
+    return this.reports.joins(user, Number(parse(JoinsQuery, query).days));
+  }
+  @Get('announcements') announcements(@CurrentUser() user: UserDocument) {
+    return this.reports.announcementList(user);
+  }
+  @Post('announcements') announce(@CurrentUser() user: UserDocument, @Body() body: unknown) {
+    return this.reports.announce(user, parse(AnnouncementInput, body));
+  }
 
   @Get('profile')
   profile(@CurrentUser() user: UserDocument) {
@@ -57,7 +91,20 @@ export class ClubManagerController {
 @Controller('org')
 @Roles('legal_entity')
 export class OrgController {
-  constructor(private readonly clubs: SportClubsService) {}
+  constructor(
+    private readonly clubs: SportClubsService,
+    private readonly reports: ClubReportsService,
+  ) {}
+
+  @Get('profile') profile(@CurrentUser() user: UserDocument) {
+    return this.clubs.orgProfile(user);
+  }
+  @Get('coaches') coaches(@CurrentUser() user: UserDocument) {
+    return this.clubs.orgCoaches(user);
+  }
+  @Get('report') report(@CurrentUser() user: UserDocument, @Query() query: unknown) {
+    return this.reports.orgReport(user, parse(MonthQuery, query).back);
+  }
 
   @Get('summary')
   summary(@CurrentUser() user: UserDocument) {
@@ -105,10 +152,12 @@ export class CoachClubInvitesController {
       { name: SportClub.name, schema: SportClubSchema },
       { name: Application.name, schema: ApplicationSchema },
       { name: CoachLink.name, schema: CoachLinkSchema },
+      { name: ClubAnnouncement.name, schema: ClubAnnouncementSchema },
     ]),
     UsersModule,
+    NotificationsModule,
   ],
-  providers: [SportClubsService],
+  providers: [SportClubsService, ClubReportsService],
   controllers: [ClubManagerController, OrgController, CoachClubInvitesController],
   exports: [SportClubsService],
 })

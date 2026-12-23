@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { nationalIdSchema, digitsSchema, mobileSchema } from './validators';
 import { normalizePersianText } from './normalize';
+import { birthDateSchema, isMinor } from './consent';
 
 const persianText = (max = 80) => z.string().transform(normalizePersianText).pipe(z.string().min(2).max(max));
 const id = z.string().min(1);
@@ -25,6 +26,10 @@ export const CoachApplication = z.object({
 export const StudentApplication = z.object({
   role: z.literal('student'),
   ...common,
+  birthDate: birthDateSchema,
+  /** Required (with the consent) when the student is under 18: checked in `guardianIssue`. */
+  guardianMobile: mobileSchema.optional(),
+  guardianConsent: z.boolean().optional(),
   photoFileId: id,
   coachCode: digitsSchema(4),
 });
@@ -94,5 +99,18 @@ export const CoachAddStudentInput = z.object({
   lastName: persianText(),
   mobile: mobileSchema,
   nationalId: nationalIdSchema,
+  birthDate: birthDateSchema,
 });
 export type CoachAddStudentInput = z.infer<typeof CoachAddStudentInput>;
+
+/** What a student under 18 still has to give: a parent's own number and their consent. Null when nothing is missing. */
+export function guardianIssue(
+  d: { birthDate?: string; guardianMobile?: string; guardianConsent?: boolean },
+  ownMobile?: string,
+): { field: 'guardianMobile' | 'guardianConsent'; message: string } | null {
+  if (!d.birthDate || !isMinor(d.birthDate)) return null;
+  if (!d.guardianMobile) return { field: 'guardianMobile', message: 'برای هنرجوی زیر ۱۸ سال، شمارهٔ پدر یا مادر الزامی است.' };
+  if (ownMobile && d.guardianMobile === ownMobile) return { field: 'guardianMobile', message: 'شمارهٔ پدر یا مادر باید با شمارهٔ خودتان فرق داشته باشد.' };
+  if (!d.guardianConsent) return { field: 'guardianConsent', message: 'رضایت پدر یا مادر الزامی است.' };
+  return null;
+}

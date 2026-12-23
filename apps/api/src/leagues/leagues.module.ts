@@ -8,6 +8,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { parse } from '../common/zod.js';
 import { AppException } from '../common/errors.js';
+import { ConsentService } from '../consent/consent.module.js';
 import { groupBy } from '../common/group-by.js';
 import { tehranDate } from '../training/tehran.js';
 import { WalletModule } from '../wallet/wallet.module.js';
@@ -51,6 +52,7 @@ export class LeaguesService {
     @InjectConnection() private readonly connection: Connection,
     private readonly wallet: WalletService,
     private readonly shares: CoachShareService,
+    private readonly consent: ConsentService,
   ) {}
 
   private col(name: string) {
@@ -140,7 +142,10 @@ export class LeaguesService {
     // A payment whose join was interrupted is always completed, also after the league closed.
     if (!isOpen(l) && !(await this.wallet.hasEntry(`league:${refId}`))) throw closed();
     if (l.fee > 0 && !(await this.entries.exists({ leagueId: l._id, userId: user._id }))) {
-      await this.wallet.debit(user._id, l.fee, { kind: 'league_fee', description: `ورود به لیگ «${l.title}»`, idempotencyKey: `league:${refId}`, ref: { type: 'league', id: refId } });
+      const pay = () => this.wallet.debit(user._id, l.fee, { kind: 'league_fee', description: `ورود به لیگ «${l.title}»`, idempotencyKey: `league:${refId}`, ref: { type: 'league', id: refId } });
+      // Already paid: only the entry is missing, no new approval is needed.
+      if (await this.wallet.hasEntry(`league:${refId}`)) await pay();
+      else await this.consent.guard(user, { kind: 'league', key: l.id as string, title: `ورود به لیگ «${l.title}»`, amount: l.fee, link: '/student/leagues' }, pay);
       await this.shares.onFee('league', { payerId: user._id, refId, refType: 'league', title: `لیگ ${l.title}`, amount: l.fee });
     }
     await this.entries.updateOne({ leagueId: l._id, userId: user._id }, { $setOnInsert: { joinedAt: new Date(), approved: [] } }, { upsert: true });

@@ -16,6 +16,7 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { AuditService } from '../audit/audit.service.js';
 import { EarningsService } from '../earnings/earnings.service.js';
 import { AppException } from '../common/errors.js';
+import { ConsentService } from '../consent/consent.module.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { tehranInstant } from '../training/tehran.js';
 
@@ -46,6 +47,7 @@ export class BookingsService {
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
     private readonly earnings: EarningsService,
+    private readonly consent: ConsentService,
   ) {}
 
   // ── dto ────────────────────────────────────────────────────────────────
@@ -158,9 +160,19 @@ export class BookingsService {
     }
 
     try {
-      // A free booking (100% off) has nothing to charge: it is settled without a wallet debit or gateway trip.
-      if (input.payWith === 'gateway' && booking.price.finalPayable > 0) return await this.startGateway(user, booking);
-      return this.toDto(await this.payFromWallet(user, booking, now));
+      const item = {
+        kind: 'booking' as const,
+        key: `${space.id}:${input.date}:${input.start}:${units}`,
+        title: `رزرو «${booking.spaceName}» — ${booking.date} ساعت ${booking.start}`,
+        amount: booking.price.finalPayable,
+        link: `/spaces/${space.id}`,
+        once: true,
+      };
+      return await this.consent.guard(user, item, async () => {
+        // A free booking (100% off) has nothing to charge: it is settled without a wallet debit or gateway trip.
+        if (input.payWith === 'gateway' && booking.price.finalPayable > 0) return this.startGateway(user, booking);
+        return this.toDto(await this.payFromWallet(user, booking, now));
+      });
     } catch (e) {
       // Placing + paying is one step for the customer: a failed first payment leaves no hold behind.
       await this.slots.release(id);

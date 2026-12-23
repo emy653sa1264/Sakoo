@@ -27,11 +27,11 @@ describe('p25 security review', () => {
       const nid = nationalIdFor('09121700011');
       await t.mongo.collection('users').updateOne({ _id: new Types.ObjectId(s.id) }, { $set: { nationalId: nid, identityVerified: true } });
 
-      const wrong = await addStudent(coach.token, { firstName: 'نام', lastName: 'دیگر', mobile: '09121700011', nationalId: nationalIdFor('09121700099') }).expect(409);
+      const wrong = await addStudent(coach.token, { firstName: 'نام', lastName: 'دیگر', mobile: '09121700011', nationalId: nationalIdFor('09121700099'), birthDate: '2012-04-12' }).expect(409);
       expect(wrong.body.code).toBe('HAS_ACCOUNT');
       expect(JSON.stringify(wrong.body)).not.toContain('سارا');
 
-      const ok = await addStudent(coach.token, { firstName: 'سارا', lastName: 'رضوی', mobile: '09121700011', nationalId: nid }).expect(201);
+      const ok = await addStudent(coach.token, { firstName: 'سارا', lastName: 'رضوی', mobile: '09121700011', nationalId: nid, birthDate: '2012-04-12' }).expect(201);
       expect(ok.body).toMatchObject({ invited: true, name: 'سارا رضوی' }); // the name the coach typed, not the stored one
       expect(JSON.stringify(ok.body)).not.toContain('محمدی');
     });
@@ -56,7 +56,7 @@ describe('p25 security review', () => {
       const app = await t.http().post('/api/v1/registrations').set(auth(holder)).send(await coachInput(t, holder, { nationalId: nationalIdFor('09121700070') })).expect(201);
       const admin = (await adminLogin(t)).token;
       await t.http().post(`/api/v1/admin/registrations/${app.body.id}/approve`).set(auth(admin)).expect(200);
-      const r = await addStudent(coach.token, { firstName: 'نیما', lastName: 'احمدی', mobile: '09121700071', nationalId: nationalIdFor('09121700070') }).expect(409);
+      const r = await addStudent(coach.token, { firstName: 'نیما', lastName: 'احمدی', mobile: '09121700071', nationalId: nationalIdFor('09121700070'), birthDate: '2012-04-12' }).expect(409);
       expect(r.body.code).toBe('NATIONAL_ID_IN_USE');
       expect(r.body.message).not.toMatch(/[0-9۰-۹]/);
     });
@@ -69,7 +69,7 @@ describe('p25 security review', () => {
       for (let i = 0; i < 3; i++) expect((await guess(i).expect(409)).body.code).toBe('HAS_ACCOUNT');
       expect((await guess(3).expect(429)).body.code).toBe('TOO_MANY_REQUESTS');
       // Even the right id is refused once the tries are used up.
-      expect((await addStudent(coach.token, { firstName: 'سارا', lastName: 'رضوی', mobile: '09121700011', nationalId: nationalIdFor('09121700011') }).expect(429)).body.code).toBe('TOO_MANY_REQUESTS');
+      expect((await addStudent(coach.token, { firstName: 'سارا', lastName: 'رضوی', mobile: '09121700011', nationalId: nationalIdFor('09121700011'), birthDate: '2012-04-12' }).expect(429)).body.code).toBe('TOO_MANY_REQUESTS');
     });
   });
 
@@ -78,7 +78,7 @@ describe('p25 security review', () => {
       const coach = await makeCoach(t, '09121700001', '4218');
       const nid = nationalIdFor('09121700050');
       // A coach creates an account and types someone else's national id.
-      await addStudent(coach.token, { firstName: 'نیما', lastName: 'احمدی', mobile: '09121700051', nationalId: nid }).expect(201);
+      await addStudent(coach.token, { firstName: 'نیما', lastName: 'احمدی', mobile: '09121700051', nationalId: nid, birthDate: '2012-04-12' }).expect(201);
 
       // The real owner registers with their own id: not blocked.
       const owner = await newUser(t, '09121700050');

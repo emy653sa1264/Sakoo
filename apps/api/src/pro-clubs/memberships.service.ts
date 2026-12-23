@@ -14,6 +14,7 @@ import { toFileDto } from '../files/file.schema.js';
 import { UsersService } from '../users/users.service.js';
 import type { UserDocument } from '../users/user.schema.js';
 import { AppException } from '../common/errors.js';
+import { ConsentService } from '../consent/consent.module.js';
 
 const DAY = 86_400_000;
 
@@ -82,6 +83,7 @@ export class MembershipsService {
     private readonly files: FilesService,
     private readonly users: UsersService,
     private readonly events: EventEmitter2,
+    private readonly consent: ConsentService,
   ) {}
 
   dto(m: ClubMembershipDocument, club: ClubLike) {
@@ -150,13 +152,14 @@ export class MembershipsService {
       return { membership: done, amount: 0 };
     }
     // The shared payments module (purpose club_fee) owns the gateway; its handler advances this membership.
-    const { paymentId, redirectUrl, payment } = await this.payments.start(user, {
-      purpose: 'club_fee',
-      amount: club.fee,
-      refId: m.id,
-      clubSlug: club.slug,
-      description: `حق عضویت ${club.title}`,
-    });
+    const title = `حق عضویت ${club.title}`;
+    // Joining again after a rejection is a new attempt and needs a new approval.
+    const attempt = m.history.filter((h) => h.status === 'registered').length;
+    const { paymentId, redirectUrl, payment } = await this.consent.guard(
+      user,
+      { kind: 'club', key: `${m.id}:${attempt}`, title, amount: club.fee, link: `/professional-clubs/${club.slug}` },
+      () => this.payments.start(user, { purpose: 'club_fee', amount: club.fee, refId: m.id, clubSlug: club.slug, description: title }),
+    );
     const trackId = payment.trackId!;
     const updated = await this.transition(m, [m.status], {
       $set: { status: 'payment_pending', payment: { amount: club.fee, trackId, status: 'pending' } },

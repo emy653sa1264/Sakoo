@@ -39,6 +39,9 @@ export const NotificationType = {
   BookingRejected: 'booking_rejected',
   BookingCancelled: 'booking_cancelled',
   BookingCompleted: 'booking_completed',
+  ConsentRequested: 'consent_requested',
+  ConsentDecided: 'consent_decided',
+  ClubAnnouncement: 'club_announcement',
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 

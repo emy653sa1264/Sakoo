@@ -127,7 +127,7 @@ describe('national id ↔ account (identity)', () => {
 
   describe('coach-created student accounts', () => {
     const add = (token: string, over: Record<string, unknown> = {}) =>
-      t.http().post('/api/v1/coach/students').set(auth(token)).send({ firstName: 'نیما', lastName: 'احمدی', mobile: '09121600011', nationalId: NID[4], ...over });
+      t.http().post('/api/v1/coach/students').set(auth(token)).send({ firstName: 'نیما', lastName: 'احمدی', mobile: '09121600011', nationalId: NID[4], birthDate: '2012-04-12', ...over });
 
     it('a bound id → 409 NATIONAL_ID_IN_USE with no phone number (the coach is not the owner), no account created', async () => {
       const coach = await makeCoach(t, '09121600001', '4218');

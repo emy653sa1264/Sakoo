@@ -24,29 +24,28 @@ describe('admin settings', () => {
   it('is super-admin only', async () => {
     const user = await newUser(t, '09120000501');
     await get(user).expect(403);
-    await patch({ platformFeePercent: 5 }, user).expect(403);
+    await patch({ tuitionDueDay: 5 }, user).expect(403);
     await t.http().get('/api/v1/admin/settings').expect(401);
   });
 
   it('returns defaults, then saves a partial update', async () => {
     const d = await get().expect(200);
     expect(d.body).toMatchObject({
-      platformFeePercent: 0,
       withdrawalMin: 50_000,
       tuitionDueDay: 10,
       supportPhone: '',
       registrationOpen: { coach: true, student: true, parent: true, club_manager: true, legal_entity: true },
     });
-    const r = await patch({ platformFeePercent: 7.5, supportPhone: '۰۲۱-۸۸۸۸۷۷۷۷', registrationOpen: { coach: false } }).expect(200);
-    expect(r.body).toMatchObject({ platformFeePercent: 7.5, supportPhone: '02188887777', registrationOpen: { coach: false, student: true } });
-    expect((await get().expect(200)).body).toMatchObject({ platformFeePercent: 7.5, registrationOpen: { coach: false, parent: true } });
+    const r = await patch({ tuitionDueDay: 7, supportPhone: '۰۲۱-۸۸۸۸۷۷۷۷', registrationOpen: { coach: false } }).expect(200);
+    expect(r.body).toMatchObject({ tuitionDueDay: 7, supportPhone: '02188887777', registrationOpen: { coach: false, student: true } });
+    expect((await get().expect(200)).body).toMatchObject({ tuitionDueDay: 7, registrationOpen: { coach: false, parent: true } });
     expect(r.body.updatedAt).toBeTruthy();
   });
 
   it('validates values', async () => {
     for (const bad of [
-      { platformFeePercent: -1 },
-      { platformFeePercent: 60 },
+      { sellerCommissionPercent: -1 },
+      { platformFeePercent: 5 },
       { withdrawalMin: 1000 },
       { tuitionDueDay: 31 },
       { tuitionDueDay: 2.5 },

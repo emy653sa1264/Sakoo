@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { type Model, Types, isValidObjectId } from 'mongoose';
-import { normalizePersianText, type SportClubProfileInput } from '@seko/shared';
+import { normalizePersianText, type OrgCoachRow, type OrgProfileDto, type SportClubProfileInput } from '@seko/shared';
 import { SportClub, SportClubDocument } from './sport-club.schema.js';
 import { Application } from '../registrations/application.schema.js';
 import { User, UserDocument } from '../users/user.schema.js';
@@ -155,6 +155,37 @@ export class SportClubsService {
     };
   }
 
+  /** The clubs of the organization's province. */
+  async orgClubDocs(user: UserDocument): Promise<SportClubDocument[]> {
+    const org = await this.orgOf(user);
+    return this.clubs.find({ provinceId: org.provinceId }).sort({ searchName: 1 }).exec();
+  }
+
+  async orgProfile(user: UserDocument): Promise<OrgProfileDto> {
+    const org = await this.orgOf(user);
+    return {
+      organizationName: org.organizationName,
+      position: org.position,
+      representative: fullName(user),
+      provinceName: this.ref.provinceName(org.provinceId) ?? '',
+      cityName: this.ref.cityName(org.cityId) ?? '',
+      ...(org.approvedAt ? { approvedAt: org.approvedAt.toISOString() } : {}),
+    };
+  }
+
+  /** Every coach of the province's clubs, once, with the clubs they work at (no user ids). */
+  async orgCoaches(user: UserDocument): Promise<OrgCoachRow[]> {
+    const clubs = await this.orgClubDocs(user);
+    const rows = await this.coachRows({ coachIds: uniqueIds(clubs.flatMap((c) => c.coachIds)) });
+    return rows.map((r) => ({
+      name: r.name,
+      coachCode: r.coachCode,
+      disciplines: r.disciplines.map((d) => d.name),
+      clubs: clubs.filter((c) => c.coachIds.some((id) => String(id) === r.id)).map((c) => c.name),
+      students: r.studentCount,
+    }));
+  }
+
   async orgClubs(user: UserDocument, q: { cityId?: string; q?: string }) {
     const org = await this.orgOf(user);
     const filter: Record<string, unknown> = { provinceId: org.provinceId };
@@ -182,9 +213,9 @@ export class SportClubsService {
   private async orgOf(user: UserDocument) {
     const entry = user.roles.find((r) => r.role === 'legal_entity' && r.status === 'approved');
     const app = entry?.applicationId ? await this.applications.findById(entry.applicationId).exec() : null;
-    const data = app?.data as { provinceId?: string; organizationName?: string } | undefined;
+    const data = app?.data as { provinceId?: string; cityId?: string; organizationName?: string; position?: string } | undefined;
     if (!data?.provinceId) throw new AppException('FORBIDDEN', 'به این بخش دسترسی ندارید.', 403);
-    return { provinceId: data.provinceId, organizationName: data.organizationName ?? '' };
+    return { provinceId: data.provinceId, organizationName: data.organizationName ?? '', cityId: data.cityId ?? '', position: data.position ?? '', approvedAt: app?.decidedAt };
   }
 
   // ── shared projections ─────────────────────────────────────────────────

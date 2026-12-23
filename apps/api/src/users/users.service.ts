@@ -90,6 +90,7 @@ export class UsersService {
     lastName?: string;
     nationalId?: string;
     identityVerified?: boolean;
+    birthDate?: string;
   }): Promise<UserDocument> {
     const mobile = normalizeMobile(input.mobile);
     if (!mobile) throw new AppException('VALIDATION_ERROR', 'شماره موبایل معتبر نیست.', 400);
@@ -103,6 +104,7 @@ export class UsersService {
         passwordHash,
         firstName: input.firstName,
         lastName: input.lastName,
+        ...(input.birthDate ? { birthDate: input.birthDate } : {}),
         ...(nationalId ? { nationalId, identityVerified: !!identityVerified } : {}),
         roles: [],
       });
@@ -143,12 +145,13 @@ export class UsersService {
   async addOrUpdateRole(
     userId: string | Types.ObjectId,
     entry: RoleEntry,
-    extra: Partial<Pick<User, 'firstName' | 'lastName'>> = {},
+    extra: Partial<Pick<User, 'firstName' | 'lastName' | 'birthDate'>> = {},
   ): Promise<UserDocument> {
     // Atomic updates (no read-modify-save) so concurrent writes never hit a VersionError.
     const names: Record<string, string> = {};
     if (extra.firstName) names.firstName = extra.firstName;
     if (extra.lastName) names.lastName = extra.lastName;
+    if (extra.birthDate) names.birthDate = extra.birthDate;
     const _id = new Types.ObjectId(String(userId));
     const clean = Object.fromEntries(Object.entries(entry).filter(([, v]) => v !== undefined));
     const replaced = await this.users.updateOne({ _id, 'roles.role': entry.role }, { $set: { 'roles.$': clean, ...names } });

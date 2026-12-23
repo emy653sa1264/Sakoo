@@ -6,6 +6,7 @@ import type { WithdrawalStatus } from '@seko/shared';
 import { Withdrawal, WithdrawalDocument } from './withdrawal.schema.js';
 import { WalletService } from './wallet.service.js';
 import { AppException } from '../common/errors.js';
+import { ConsentService } from '../consent/consent.module.js';
 import { DomainEvents, type WithdrawalDecidedEvent } from '../notifications/domain-events.js';
 import type { UserDocument } from '../users/user.schema.js';
 
@@ -18,6 +19,7 @@ export class WithdrawalsService {
     @InjectModel(Withdrawal.name) private readonly withdrawals: Model<Withdrawal>,
     private readonly wallet: WalletService,
     private readonly events: EventEmitter2,
+    private readonly consent: ConsentService,
   ) {}
 
   /**
@@ -25,6 +27,11 @@ export class WithdrawalsService {
    * stored; a request can therefore never exist without its hold, so approving it can never pay out unheld money.
    */
   async request(user: UserDocument, input: { amount: number; sheba: string; accountHolder: string }) {
+    const item = { kind: 'withdrawal' as const, key: input.sheba, title: `برداشت به حساب ${input.accountHolder}`, amount: input.amount, link: '/wallet', once: true };
+    return this.consent.guard(user, item, () => this.hold(user, input));
+  }
+
+  private async hold(user: UserDocument, input: { amount: number; sheba: string; accountHolder: string }) {
     const _id = new Types.ObjectId();
     await this.wallet.debit(user._id, input.amount, {
       kind: 'withdrawal',

@@ -5,7 +5,7 @@ import {
 
 const base = { firstName: 'علی', lastName: 'رضایی', nationalId: '0499370899', termsAccepted: true as const };
 const validCoach = { ...base, role: 'coach', photoFileId: 'p', certificateFileId: 'c', disciplines: ['taekwondo'], provinceId: 'fars', cityId: 'fars-shiraz' };
-const validStudent = { ...base, role: 'student', photoFileId: 'p', coachCode: '4218' };
+const validStudent = { birthDate: '1995-05-01', ...base, role: 'student', photoFileId: 'p', coachCode: '4218' };
 
 describe('normalize', () => {
   it('converts Persian and Arabic-Indic digits', () => {

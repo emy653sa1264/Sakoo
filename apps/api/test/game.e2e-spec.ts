@@ -59,7 +59,7 @@ describe('gamification', () => {
 
   it('weight is for adults, pays for logging only, and never appears on the leaderboard', async () => {
     const coach = await makeCoach(t, '09121900001', '4218');
-    const sara = await makeStudent(t, '09121900011', coach.id);
+    const sara = await makeStudent(t, '09121900011', coach.id, 'سارا', 'محمدی', '2014-04-12');
     await log(sara.token, { kind: 'weight', value: 40 }).expect(403);
     expect((await me(sara.token)).missions.some((m: { metric: string }) => m.metric === 'weight')).toBe(false);
     await log(coach.token, { kind: 'weight', value: 82.5 }).expect(200);

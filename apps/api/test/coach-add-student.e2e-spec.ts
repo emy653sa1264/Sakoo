@@ -24,7 +24,7 @@ describe('coach adds own students (POST /coach/students)', () => {
     other = await makeCoach(t, '09121600002', '5218', 'مهدی', 'کریمی');
   });
 
-  const body = (over: Record<string, unknown> = {}) => ({ firstName: 'نیما', lastName: 'احمدی', mobile: '۰۹۱۲۱۶۰۰۰۱۱', nationalId: '0084575948', ...over });
+  const body = (over: Record<string, unknown> = {}) => ({ firstName: 'نیما', lastName: 'احمدی', mobile: '۰۹۱۲۱۶۰۰۰۱۱', nationalId: '0084575948', birthDate: '2012-04-12', ...over });
   const add = (b: Record<string, unknown>, token = coach.token) => t.http().post('/api/v1/coach/students').set(auth(token)).send(b);
   const roster = async (token = coach.token) => (await t.http().get('/api/v1/coach/students').set(auth(token)).expect(200)).body as { id: string; name: string }[];
 

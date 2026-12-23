@@ -39,13 +39,13 @@ export async function makeCoach(t: TestApp, mobile: string, coachCode: string, f
 }
 
 /** Approved student registered under `coachId`. */
-export async function makeStudent(t: TestApp, mobile: string, coachId: string, firstName = 'سارا', lastName = 'محمدی') {
+export async function makeStudent(t: TestApp, mobile: string, coachId: string, firstName = 'سارا', lastName = 'محمدی', birthDate = '1996-04-12') {
   const users = t.app.get(UsersService);
   const user = await users.create({ mobile, password: PASSWORD });
   await insertApplication(t, user._id, 'student', {
     firstName, lastName, nationalId: nationalIdFor(mobile), coachCode: '0000', coachUserId: new Types.ObjectId(coachId),
   });
-  await users.addOrUpdateRole(user._id, { role: 'student', status: 'approved' }, { firstName, lastName });
+  await users.addOrUpdateRole(user._id, { role: 'student', status: 'approved' }, { firstName, lastName, birthDate });
   // What an admin approval does through its event (the direct insert above skips it).
   await t.mongo.collection('coach_links').insertOne({
     studentId: user._id, coachId: new Types.ObjectId(coachId), status: 'active', source: 'registration', createdAt: new Date(),
