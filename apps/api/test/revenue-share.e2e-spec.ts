@@ -103,6 +103,8 @@ describe('revenue shares (business owner and other beneficiaries)', () => {
     await t.mongo.collection('coach_links').updateMany({}, { $set: { createdAt: new Date(Date.now() - 8 * 86_400_000) } });
     const owner = await createUser(t, '09121700001');
     const org = await createUser(t, '09121700002');
+    const judges = (clubJudgesPercent: number) => t.http().patch('/api/v1/admin/settings').set(auth(admin)).send({ revenue: { clubJudgesPercent } }).expect(200);
+    await judges(0);
     await coachRules({ club_fee: on('percent', 20) }).expect(200);
     await create({ rules: { club_fee: on('percent', 10) } }).expect(201);
     await create({ name: 'بنیاد', kind: 'other', mobile: '09121700002', rules: { club_fee: on('fixed', 50_000) } }).expect(201);
@@ -112,13 +114,15 @@ describe('revenue shares (business owner and other beneficiaries)', () => {
     expect((await history(String(org.id)))[0]).toMatchObject({ kind: 'revenue_share', amount: 50_000 });
 
     // fixed amounts above the base: 20 + 50 000 + 10% of 40 000 = 4 000 → total raw 54 000 > 40 000 → scaled down
+    // and the judges' 30% (12 000) is never shared out: at most 28 000 is left.
+    await judges(30);
     await purchase(stu.id, 'm2', 40_000, 'club_fee');
     const got = [
       (await history(coach.id))[0]!.amount,
       (await history(String(owner.id)))[0]!.amount,
       (await history(String(org.id)))[0]!.amount,
     ];
-    expect(got.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(40_000);
+    expect(got.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(28_000);
     expect(got[2]).toBeGreaterThan(got[1]!); // proportions preserved (fixed 50k vs 4k)
   }, 120_000);
 

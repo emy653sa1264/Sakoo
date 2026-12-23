@@ -1,32 +1,34 @@
 # SEKO — handoff
 
-State of the project for whoever picks it up next. Last updated 2026-12-05.
+State of the project for whoever picks it up next. Last updated 2026-12-23.
 
-## Resume here (last session, 2026-12-05)
+## Resume here (last session, 2026-12-23)
 
-**Last request:** "update HANDOFF.md so that when I come back you remember the last prompt and what you have done."
+**Last requests:** review the whole project, fix bugs and logic, bring it in line with the owner's revenue / league / gamification spec, then walk through it as every kind of user and report; then push to GitHub.
 
-**What was asked, in order, and done** (all pushed to `main`, latest feature commit `9536049`):
+**Done:**
+- One central revenue engine and ledger, with an admin report by date range in «کارمزد و درآمد».
+- Free gamification (`/game`, `/admin/game`): points, levels, missions, streaks, personal and team boards, sponsor slot.
+- Parents section (`/parent/services`, 85 / 15), league entry fee, parent-confirmed league missions, coach 15% on platform competitions.
+- Payment fixes: settlement and refund jobs that could get stuck or lose a refund, interrupted paid joins, payouts above 100% of a club fee.
+- Phone menu for students and parents, wallet width on phones, no phone tab leads to an unbuilt page.
+- Rulings: last section of `docs/superpowers/decisions-phase5.md`.
 
-| Request | Done | Commit |
-|---|---|---|
-| Admin revenue splits, challenges, coach ad box, courses (5% to teaching coach), coach income dashboard | Yes | `b98427c` |
-| New users need to see a process and progress bar | Getting-started checklist, progress bars, next-step buttons | `1df0f88` |
-| Coach gets 100% of tuition, admin can change the cut | Yes | `4327bb2` |
-| Coach earns from store sales only through their link; each store has its own contract cut | Yes | `dbf011f` |
-| Build leagues | Yes (admin creates them) | `602973a` |
-| Judges get 30% of each club fee (coach 10, platform 60), editable | Yes | `01e1ce8` |
-| "Recent update is messy and confusing for new users, use expert design" | Grouped menus, one money-split table, current-stage league view, coach «ابزارهای رشد» card | `9536049` |
+**Test results:** INCOMPLETE. The API suite was stopped by low memory after 16 of 87 files (see the numbers in the commit message); the web and shared suites have not been run in full since the last changes. Finish them before merging to `main` and pushing.
 
-**Last test results:** web 611/611 and type check (after `9536049`); API 714, shared 118 and full build (at `01e1ce8`).
+**Found in the walkthrough, not built (owner to choose):**
+1. No birth date on accounts, so no age rules: a child can spend from their own wallet and register without a parent's consent.
+2. Club manager and legal entity menus still have «به‌زودی» pages: club classes, programs, attendance, progress, finance, registrations, announcements; org profile, members, coaches, classes, programs, performance, finance, access.
+3. Date fields are Gregorian (mm/dd/yyyy) in a Jalali app.
+4. `/game`, `/courses` and `/challenges` use the public layout: the bottom tabs disappear there and «پنل من» is the way back.
+5. At 200% text size, the wallet, income dashboard and game pages scroll sideways.
+6. The referee page `/competitions/refereeing` is in no menu.
+7. «کارمزد پلتفرم» in settings is stored but used nowhere.
 
-**Waiting on the owner / next steps:**
-- On any database with older saved settings, set the coach's club share to 10 in «کارمزد و درآمد» (the demo shows 0).
-- Check the menu, money table and coach home on a real phone (only the league page was viewed at mobile width).
-- Offered, not requested: coaches creating their own leagues.
-- Not deployed: no server yet (see «Before going live»).
+**Not deployed:** no server yet (see «Before going live»).
 
-**Local demo:** start the Docker Mongo / Redis containers; API `node dist/main.js` in `apps/api` with `MONGO_URI=mongodb://localhost:27017/seko_demo REDIS_URL=redis://localhost:6379/8 PORT=3077 WEB_ORIGIN=http://localhost:5301`; web vite on port 5301.
+**Local demo:** start the Docker Mongo / Redis containers; API `node dist/main.js` in `apps/api` with `MONGO_URI=mongodb://localhost:27017/seko_demo REDIS_URL=redis://localhost:6379/8 PORT=3077 WEB_ORIGIN=http://localhost:5301`; web `VITE_API_TARGET=http://localhost:3077 npx vite --port 5301` in `apps/web`.
+This machine's disk is full: run one test suite at a time (API in groups of about 8 files, web with `--maxWorkers=2`).
 
 ## Where things are
 

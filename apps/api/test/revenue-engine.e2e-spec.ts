@@ -120,6 +120,23 @@ describe('revenue engine', () => {
     expect(await balance(t, student.id)).toBe(40_000);
   });
 
+  it('a join interrupted after the payment is completed later, even when the challenge or league has closed', async () => {
+    const { student } = await pair();
+    await fund(t, student.id, 50_000);
+    const today = tehranDate();
+    const c = (await t.http().post(`${API}/admin/challenges`).set(auth(admin)).send({ title: 'چالش', fee: 10_000, startDate: today, endDate: today, target: 1 }).expect(201)).body;
+    const l = (await t.http().post(`${API}/admin/leagues`).set(auth(admin)).send({ title: 'لیگ', fee: 5_000, stages: [{ title: 'اول', missions: [{ kind: 'coach', title: 'ارزیابی', target: 1 }] }] }).expect(201)).body;
+    const urls = [`challenges/${c.id}`, `leagues/${l.id}`];
+    for (const u of urls) await t.http().post(`${API}/${u}/join`).set(auth(student.token)).expect(200);
+    await t.mongo.collection('challenge_entries').deleteMany({});
+    await t.mongo.collection('league_entries').deleteMany({});
+    for (const u of urls) await t.http().patch(`${API}/admin/${u}`).set(auth(admin)).send({ active: false }).expect(200);
+    for (const u of urls) await t.http().post(`${API}/${u}/join`).set(auth(student.token)).expect(200);
+    expect(await balance(t, student.id)).toBe(35_000);
+    expect(await t.mongo.collection('challenge_entries').countDocuments({ paid: true })).toBe(1);
+    expect(await t.mongo.collection('league_entries').countDocuments({})).toBe(1);
+  });
+
   it('the job finishes a booking refund that a crash interrupted, once', async () => {
     const { student } = await pair();
     const b = { _id: new Types.ObjectId(), customerId: oid(student.id), ownerId: new Types.ObjectId(), spaceId: new Types.ObjectId(), spaceName: 'سالن', customerName: 'x', date: tehranDate(), start: '10:00', end: '11:00', durationMinutes: 60, startsAt: new Date(), endsAt: new Date(), price: { originalPrice: 70_000, clubDiscount: 0, couponDiscount: 0, totalDiscount: 0, finalPayable: 70_000 }, status: 'cancelled', paymentStatus: 'paid', refundAmount: 70_000, paidAt: new Date() };

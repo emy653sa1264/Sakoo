@@ -53,6 +53,11 @@ export class WalletService {
     return this.post(userId, -amount, opts);
   }
 
+  /** Whether the operation with this key has already been posted. */
+  async hasEntry(idempotencyKey: string): Promise<boolean> {
+    return !!(await this.entries.exists({ idempotencyKey }));
+  }
+
   /** Debit payer then credit payee. Replaying the same key finishes a half-done transfer and never doubles it. */
   async transfer(input: TransferInput): Promise<{ debit: WalletEntryDocument; credit: WalletEntryDocument }> {
     if (oid(input.fromUserId).equals(oid(input.toUserId))) {

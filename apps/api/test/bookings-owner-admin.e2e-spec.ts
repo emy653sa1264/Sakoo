@@ -4,6 +4,7 @@ import { adminLogin, auth, createUser, login } from './helpers.js';
 import { approvedUser, clubManagerInput, coachRegistration, makeClub, spaceBody } from './space-helpers.js';
 import { WalletService } from '../src/wallet/wallet.service.js';
 import { addDays, tehranDate, weekdayOf } from '../src/training/tehran.js';
+import { eventually } from './training-helpers.js';
 
 const nextSaturday = () => {
   let d = addDays(tehranDate(), 7);
@@ -76,7 +77,8 @@ describe('bookings: owner and admin management', () => {
     expect(b.status).toBe('pending');
     const r = await ownerPost(manager, b.id, 'confirm').expect(200);
     expect(r.body).toMatchObject({ status: 'confirmed', paymentStatus: 'paid' });
-    expect(await t.mongo.collection('notifications').countDocuments({ userId: new Types.ObjectId(alice.id), type: 'booking_confirmed' })).toBe(1);
+    // Sent in the background after the response.
+    await eventually(async () => expect(await t.mongo.collection('notifications').countDocuments({ userId: new Types.ObjectId(alice.id), type: 'booking_confirmed' })).toBe(1));
     expect(await audits('booking.confirm')).toBe(1);
     await ownerPost(manager, b.id, 'confirm').expect(409);
     expect(await audits('booking.confirm')).toBe(1);

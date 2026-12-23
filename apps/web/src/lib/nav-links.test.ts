@@ -37,6 +37,12 @@ describe('navigation has no dead links', () => {
   });
 });
 
+it.each(roles)('%s can open the full menu on a phone', (role) => {
+  expect(MOBILE_TABS[role].at(-1)?.more).toBe(true);
+  // The few phone tabs never lead to a page that is not built yet.
+  expect(MOBILE_TABS[role].map((i) => i.to).filter((to) => LEGACY_PLACEHOLDERS[role]?.includes(to))).toEqual([]);
+});
+
 describe('customer marketplace entries', () => {
   it.each(roles.filter((r) => r !== 'super_admin'))('%s can find spaces and reach «رزروهای من»', (role) => {
     const tos = NAV[role].map((i) => i.to);

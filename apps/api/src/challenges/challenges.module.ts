@@ -79,26 +79,25 @@ export class ChallengesService {
   async join(user: UserDocument, id: string) {
     const c = await this.find(id);
     const key = { challengeId: c._id, userId: user._id };
-    let entry = await this.entries.findOne(key);
-    if (entry?.paid) return toDto(c, entry);
-    if (!c.active || c.endDate < tehranDate()) throw new AppException('CHALLENGE_CLOSED', 'ثبت‌نام این چالش بسته شده است.', 409);
-    // Nobody pays for a challenge that can no longer be finished.
-    const first = c.startDate > tehranDate() ? c.startDate : tehranDate();
-    if (!entry && addDays(first, c.target - 1) > c.endDate) throw new AppException('CHALLENGE_TOO_LATE', 'روزهای باقی‌مانده برای رسیدن به هدف این چالش کافی نیست.', 409);
-    await this.entries.updateOne(key, { $setOnInsert: { paid: false, days: [] } }, { upsert: true });
-    if (c.fee > 0) {
-      await this.wallet.debit(user._id, c.fee, {
-        kind: 'challenge_fee',
-        description: `ثبت‌نام چالش «${c.title}»`,
-        idempotencyKey: `challenge:${c.id}:${user.id}`,
-        ref: { type: 'challenge', id: c.id },
-      }).catch(async (e: unknown) => {
-        // Not paid (usually too little money): leave no half-made entry behind.
-        await this.entries.deleteOne({ ...key, paid: false });
-        throw e;
-      });
+    const joined = await this.entries.findOne(key);
+    if (joined?.paid) return toDto(c, joined);
+    const debitKey = `challenge:${c.id}:${user.id}`;
+    // A payment whose join was interrupted is always completed, whatever happened to the challenge since.
+    if (!(await this.wallet.hasEntry(debitKey))) {
+      if (!c.active || c.endDate < tehranDate()) throw new AppException('CHALLENGE_CLOSED', 'ثبت‌نام این چالش بسته شده است.', 409);
+      // Nobody pays for a challenge that can no longer be finished.
+      const first = c.startDate > tehranDate() ? c.startDate : tehranDate();
+      if (addDays(first, c.target - 1) > c.endDate) throw new AppException('CHALLENGE_TOO_LATE', 'روزهای باقی‌مانده برای رسیدن به هدف این چالش کافی نیست.', 409);
+      if (c.fee > 0) {
+        await this.wallet.debit(user._id, c.fee, { kind: 'challenge_fee', description: `ثبت‌نام چالش «${c.title}»`, idempotencyKey: debitKey, ref: { type: 'challenge', id: c.id } });
+      }
     }
-    entry = await this.entries.findOneAndUpdate(key, { $set: { paid: true } }, { returnDocument: 'after' });
+    // Only a paid join writes the entry, so a failed attempt can never undo a successful one.
+    const join = () => this.entries.findOneAndUpdate(key, { $set: { paid: true }, $setOnInsert: { days: [] } }, { upsert: true, returnDocument: 'after' });
+    const entry = await join().catch((e: { code?: number }) => {
+      if (e?.code !== 11000) throw e;
+      return join();
+    });
     await this.shares.onFee('challenge', { payerId: user._id, refId: `${c.id}:${user.id}`, refType: 'challenge', title: `چالش ${c.title}`, amount: c.fee });
     return toDto(c, entry);
   }

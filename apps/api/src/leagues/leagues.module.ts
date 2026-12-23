@@ -136,10 +136,10 @@ export class LeaguesService {
 
   async join(user: UserDocument, id: string) {
     const l = await this.find(id);
-    if (!isOpen(l)) throw closed();
+    const refId = `${l.id}:${user.id}`;
+    // A payment whose join was interrupted is always completed, also after the league closed.
+    if (!isOpen(l) && !(await this.wallet.hasEntry(`league:${refId}`))) throw closed();
     if (l.fee > 0 && !(await this.entries.exists({ leagueId: l._id, userId: user._id }))) {
-      const refId = `${l.id}:${user.id}`;
-      // Idempotent: a retry after a crash finds the money already paid and goes on to the entry.
       await this.wallet.debit(user._id, l.fee, { kind: 'league_fee', description: `ورود به لیگ «${l.title}»`, idempotencyKey: `league:${refId}`, ref: { type: 'league', id: refId } });
       await this.shares.onFee('league', { payerId: user._id, refId, refType: 'league', title: `لیگ ${l.title}`, amount: l.fee });
     }
